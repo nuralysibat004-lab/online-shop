@@ -1,18 +1,26 @@
-# GumStars — Telegram Bot (Stars, Premium, Crypto)
+# GumStars Bot v2
 
-Очищенная и обновлённая версия бота **GumStars** на `aiogram 3` + `PostgreSQL` (Neon/Render) + `aiohttp` для вебхука и UptimeRobot.
+Telegram-бот и Mini App витрина на **aiogram 3 + aiohttp + PostgreSQL (Neon)**.
 
-## Платёжные системы
-- **Lava.top** — оплата картой РФ (МИР) от 50 ₽ (`/lava/webhook`)
-- **CryptoBot** — моментальная оплата в USDT и авто-выдача чеков
-- **Telegram Stars (XTR)** — обмен звёзд на USDT
-- **Gramix API** — автовыдача Telegram Stars после оплаты
+## Разделы
+- ⭐ **Telegram Stars & Premium** — автовыдача Stars через Gramix/Fragment API, Premium на 3/6/12 мес.
+- 🛡 **VPN (Нидерланды · Амстердам)** — VLESS Reality (1, 3, 6 мес, лимит 2 устройства).
+- 🌍 **eSIM** — Турция, Китай, Таиланд, Грузия, Вьетнам, Европа+UK, Global (199 стран, только крипта).
+- 🎬 **Подписки (1 месяц)** — YouTube Premium, Spotify Premium, Netflix Basic.
+- 💸 **Продать звёзды (полуавтомат)** — приём ⭐ в бота + заявка на выплату USDT на TON-кошелёк.
+
+## Оплата и вебхуки
+- **Coinso.io (СБП / карты РФ):** `POST /coinso/webhook` (проверка `X-Signature` HMAC-SHA256)
+- **CryptoBot (USDT)**
+- **xRocket Pay (USDT):** `POST /xrocket/webhook`
+- **Прямые переводы TON / USDT-TON / GRAM-TON** с автопроверкой по MEMO через TonAPI
+- **Mini App витрина:** `GET /webapp` (подключите `WEBAPP_URL=https://ваш-домен.onrender.com`)
+- **UptimeRobot:** `GET /health`
 
 ## Админ-команды
-- `/banners` — статус баннеров всех разделов
-- `/banner <раздел>` — установить новый баннер (прикрепите фото или ответьте на фото)
-- `/broadcast <текст>` — рассылка всем пользователям
-- `/refund <ID>` — возврат Telegram Stars
-- `/setbalance <ID> <число>` — изменить реферальный баланс звёзд
+- `/reply <@username | user_id> <текст>` (или Reply на уведомление о заказе) — отправить ключ/инвайт клиенту
+- `/templates` — просмотр готовых шаблонов ответов
 - `/complete <order_id>` — перевести заказ в «Выполненные»
-- `/test_add_order`, `/test_progress`, `/test_cancel`, `/debug_db` — тесты истории заказов и диагностика БД
+- `/banner <раздел>` / `/banners` — загрузка баннеров в облачную БД
+- `/broadcast <текст>` — рассылка по всем пользователям
+- `/refund_stars <user_id>` — возврат Stars

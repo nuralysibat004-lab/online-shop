@@ -1,40 +1,269 @@
 import asyncio
+import hashlib
+import hmac
+import json
 import logging
-from aiohttp import web
+import os
+import urllib.parse
+import uuid
 from aiogram import Bot, Dispatcher
-from aiogram.enums import ParseMode
 from aiogram.client.default import DefaultBotProperties
-from handlers import rt, handle_lava_webhook
-from config import TOKEN, PORT
+from aiogram.enums import ParseMode
+from aiogram.types import LabeledPrice
+from aiohttp import web
+
+from catalog import PRICES, get_miniapp_catalog
+from config import (
+    PORT,
+    SELL_STARS_MAX,
+    SELL_STARS_MIN,
+    SELL_STARS_RATE_RUB,
+    SELL_STARS_RATE_USDT,
+    TOKEN,
+)
+from handlers import (
+    PENDING_ORDERS,
+    bot_db,
+    create_unified_checkout_data,
+    cryptopay,
+    handle_coinso_webhook,
+    handle_xrocket_webhook,
+    process_successful_gateway_payment,
+    rt,
+)
+from payments import (
+    check_coinso_status,
+    check_ton_direct_transfer,
+    check_xrocket_invoice,
+    is_coinso_configured,
+    is_ton_direct_configured,
+    is_xrocket_configured,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+WEBAPP_HTML_PATH = os.path.join(BASE_DIR, "webapp", "index.html")
+WEBAPP_LOGO_PATH = os.path.join(BASE_DIR, "webapp", "logo.jpg")
 
-async def handle(_request):
+
+def verify_telegram_init_data(init_data: str) -> dict | None:
+    """Проверяет подпись Telegram WebApp initData по HMAC-SHA256 с BOT_TOKEN."""
+    if not init_data or not TOKEN:
+        return None
+    try:
+        parsed = dict(urllib.parse.parse_qsl(init_data, strict_parsing=True))
+        received_hash = parsed.pop("hash", "")
+        if not received_hash:
+            return None
+        data_check_string = "\n".join(f"{k}={parsed[k]}" for k in sorted(parsed.keys()))
+        secret_key = hmac.new(b"WebAppData", TOKEN.encode("utf-8"), hashlib.sha256).digest()
+        calculated_hash = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(calculated_hash, received_hash):
+            return None
+        user_raw = parsed.get("user")
+        user_obj = json.loads(user_raw) if user_raw else {}
+        return {"user": user_obj, "raw": parsed}
+    except Exception:
+        return None
+
+
+async def handle_health(_request: web.Request):
     return web.Response(text="Bot is running!")
 
 
 async def start_web_server(bot: Bot):
     app = web.Application()
-    app.router.add_get("/", handle)
-    app.router.add_get("/health", handle)
+    app.router.add_get("/", handle_health)
+    app.router.add_get("/health", handle_health)
 
-    async def lava_webhook(request: web.Request):
+    async def coinso_webhook(request: web.Request):
+        raw_body = await request.read()
+        status_code, resp_json = await handle_coinso_webhook(bot, raw_body, dict(request.headers))
+        return web.json_response(resp_json, status=status_code)
+
+    async def xrocket_webhook(request: web.Request):
+        raw_body = await request.read()
+        status_code, resp_json = await handle_xrocket_webhook(bot, raw_body, dict(request.headers))
+        return web.json_response(resp_json, status=status_code)
+
+    async def serve_webapp(_request: web.Request):
+        if os.path.exists(WEBAPP_HTML_PATH):
+            return web.FileResponse(WEBAPP_HTML_PATH)
+        return web.Response(text="Mini App not found", status=404)
+
+    async def serve_webapp_logo(_request: web.Request):
+        if os.path.exists(WEBAPP_LOGO_PATH):
+            return web.FileResponse(WEBAPP_LOGO_PATH)
+        return web.Response(text="Logo not found", status=404)
+
+    async def api_miniapp_catalog(_request: web.Request):
+        cat = get_miniapp_catalog()
+        cat["gateways"] = {
+            "coinso": is_coinso_configured(),
+            "cryptobot": cryptopay is not None,
+            "xrocket": is_xrocket_configured(),
+            "ton_direct": is_ton_direct_configured(),
+        }
+        cat["sell_stars"] = {
+            "rate_usdt": SELL_STARS_RATE_USDT,
+            "rate_rub": SELL_STARS_RATE_RUB,
+            "min": SELL_STARS_MIN,
+            "max": SELL_STARS_MAX,
+        }
+        return web.json_response(cat)
+
+    async def api_miniapp_order(request: web.Request):
         try:
             body = await request.json()
         except Exception:
-            body = {}
-        status_code, resp_json = await handle_lava_webhook(bot, body, dict(request.headers))
-        return web.json_response(resp_json, status=status_code)
+            return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
 
-    app.router.add_post("/lava/webhook", lava_webhook)
+        init_data = str(body.get("initData") or "")
+        verified = verify_telegram_init_data(init_data)
+        if not verified or not verified.get("user", {}).get("id"):
+            return web.json_response({"ok": False, "error": "Откройте витрину внутри Telegram-бота"}, status=401)
+
+        user_obj = verified["user"]
+        buyer_id = int(user_obj["id"])
+        buyer_username = str(user_obj.get("username") or "")
+        bot_db.add_user(buyer_id, username=buyer_username)
+
+        prod_key = str(body.get("prod_key") or "").strip()
+        if prod_key not in PRICES:
+            return web.json_response({"ok": False, "error": "Товар не найден"}, status=404)
+
+        target_user = str(body.get("target_user") or (f"@{buyer_username}" if buyer_username else str(buyer_id))).strip()
+        details = str(body.get("details") or "").strip()
+
+        checkout = await create_unified_checkout_data(
+            buyer_id=buyer_id,
+            buyer_username=buyer_username,
+            prod_key=prod_key,
+            target_user=target_user,
+            details=details,
+        )
+        if not checkout.get("ok"):
+            return web.json_response(checkout, status=400)
+
+        return web.json_response({
+            "ok": True,
+            "order_id": checkout["order_id"],
+            "product": checkout["product"],
+            "options": checkout["options"],
+            "ton_options": checkout["ton_options"],
+            "crypto_only": checkout["crypto_only"],
+        })
+
+    async def api_miniapp_order_status(request: web.Request):
+        order_id = str(request.query.get("order_id") or "").strip()
+        init_data = str(request.headers.get("X-Telegram-Init-Data") or "")
+        verified = verify_telegram_init_data(init_data)
+        if not verified:
+            return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+
+        meta = bot_db.get_order_meta(order_id) or {}
+        if meta.get("user_id") and int(meta["user_id"]) != int(verified["user"].get("id", 0)):
+            return web.json_response({"ok": False, "error": "Forbidden"}, status=403)
+
+        st = bot_db.get_transaction_status(order_id)
+        if st == "completed":
+            return web.json_response({"ok": True, "status": "completed"})
+
+        pending = PENDING_ORDERS.get(order_id) or {}
+        # Проверяем шлюзы по запросу из Mini App
+        coinso_id = pending.get("options", {}).get("coinso", {}).get("invoice_id") or meta.get("payment_id")
+        if coinso_id and is_coinso_configured():
+            c_res = await check_coinso_status(str(coinso_id))
+            if c_res.get("is_paid"):
+                await process_successful_gateway_payment(bot, order_id, "СБП / Карта РФ (Coinso)")
+                return web.json_response({"ok": True, "status": "paid"})
+
+        cbot_id = pending.get("options", {}).get("cryptobot", {}).get("invoice_id")
+        if cbot_id and cryptopay is not None:
+            try:
+                res = await cryptopay.get_invoices(invoice_ids=int(cbot_id))
+                inv = res[0] if isinstance(res, list) else res
+                if inv and inv.status == "paid":
+                    await process_successful_gateway_payment(bot, order_id, "CryptoBot (USDT)")
+                    return web.json_response({"ok": True, "status": "paid"})
+            except Exception:
+                pass
+
+        xr_id = pending.get("options", {}).get("xrocket", {}).get("invoice_id")
+        if xr_id and is_xrocket_configured():
+            xr_res = await check_xrocket_invoice(str(xr_id))
+            if xr_res.get("is_paid"):
+                await process_successful_gateway_payment(bot, order_id, "xRocket (USDT)")
+                return web.json_response({"ok": True, "status": "paid"})
+
+        memo = pending.get("ton_options", {}).get("USDT", {}).get("memo") or meta.get("memo_code")
+        if memo:
+            for coin in ("USDT", "GRAM", "TON"):
+                info = (pending.get("ton_options") or {}).get(coin)
+                if info:
+                    t_res = await check_ton_direct_transfer(memo, coin, float(info["amount"]))
+                    if t_res.get("is_paid"):
+                        await process_successful_gateway_payment(bot, order_id, f"{coin} (TON)")
+                        return web.json_response({"ok": True, "status": "paid"})
+
+        return web.json_response({"ok": True, "status": st or "in_progress"})
+
+    async def api_miniapp_sell_stars(request: web.Request):
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
+
+        verified = verify_telegram_init_data(str(body.get("initData") or ""))
+        if not verified or not verified.get("user", {}).get("id"):
+            return web.json_response({"ok": False, "error": "Откройте витрину внутри Telegram-бота"}, status=401)
+
+        user_obj = verified["user"]
+        uid = int(user_obj["id"])
+        uname = str(user_obj.get("username") or "")
+        qty = int(body.get("stars_amount") or 0)
+        wallet = str(body.get("ton_wallet") or "").strip()
+        phone = str(body.get("phone") or "").strip()
+
+        if qty < SELL_STARS_MIN or qty > SELL_STARS_MAX:
+            return web.json_response({"ok": False, "error": f"От {SELL_STARS_MIN} до {SELL_STARS_MAX} звёзд"}, status=400)
+        if not wallet or len(wallet) != 48 or not wallet.startswith(("EQ", "UQ", "kQ", "0Q")):
+            return web.json_response({"ok": False, "error": "Неверный TON-адрес (48 символов, EQ/UQ...)"}, status=400)
+
+        payout_usdt = round(qty * SELL_STARS_RATE_USDT, 2)
+        req_id = f"SELL_{uuid.uuid4().hex[:8].upper()}"
+        bot_db.create_sell_request(req_id, uid, uname, phone, qty, payout_usdt, wallet)
+
+        invoice_link = await bot.create_invoice_link(
+            title=f"Продажа {qty} Telegram Stars",
+            description=f"Выплата {payout_usdt} USDT на {wallet[:12]}... (#{req_id})",
+            payload=f"sell_stars:{req_id}",
+            currency="XTR",
+            prices=[LabeledPrice(label=f"{qty} Stars", amount=qty)],
+        )
+        return web.json_response({
+            "ok": True,
+            "request_id": req_id,
+            "payout_usdt": payout_usdt,
+            "invoice_link": invoice_link,
+        })
+
+    app.router.add_post("/coinso/webhook", coinso_webhook)
+    app.router.add_post("/xrocket/webhook", xrocket_webhook)
+    app.router.add_get("/webapp", serve_webapp)
+    app.router.add_get("/webapp/logo.jpg", serve_webapp_logo)
+    app.router.add_get("/api/miniapp/catalog", api_miniapp_catalog)
+    app.router.add_post("/api/miniapp/order", api_miniapp_order)
+    app.router.add_get("/api/miniapp/order/status", api_miniapp_order_status)
+    app.router.add_post("/api/miniapp/sell-stars", api_miniapp_sell_stars)
 
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
-    logger.info(f"Health & Lava.top webhook server running on port {PORT}")
+    logger.info(f"GumStars v2 web server & Mini App running on port {PORT}")
 
 
 async def main():
@@ -48,7 +277,7 @@ async def main():
     dp.include_router(rt)
 
     await bot.delete_webhook(drop_pending_updates=True)
-    logger.info("Bot polling started successfully!")
+    logger.info("GumStars v2 bot polling started!")
     await dp.start_polling(bot, drop_pending_updates=True)
 
 

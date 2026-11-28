@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 class BotDB:
     """
-    Универсальная база данных для Telegram-магазина GumStars (Stars / Premium / Crypto).
+    Универсальная база данных для Telegram-магазина GumStars v2.
     - Если задана переменная DATABASE_URL -> использует PostgreSQL (Neon / Render).
     - Если DATABASE_URL не задана -> автоматически использует локальный SQLite (bot_db.db).
     """
@@ -91,7 +91,8 @@ class BotDB:
                 CREATE TABLE IF NOT EXISTS users (
                     user_id BIGINT PRIMARY KEY,
                     balance INTEGER DEFAULT 0,
-                    referrer_id BIGINT DEFAULT NULL
+                    referrer_id BIGINT DEFAULT NULL,
+                    username TEXT DEFAULT ''
                 );
             """)
             self._run("""
@@ -104,6 +105,7 @@ class BotDB:
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS user_id BIGINT;",
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS balance INTEGER DEFAULT 0;",
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS referrer_id BIGINT DEFAULT NULL;",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT DEFAULT '';",
             ]:
                 try:
                     self._run(stmt)
@@ -153,7 +155,38 @@ class BotDB:
                     target_user TEXT,
                     rub_price NUMERIC,
                     payment_id TEXT,
+                    payment_provider TEXT DEFAULT '',
+                    memo_code TEXT DEFAULT '',
+                    coin TEXT DEFAULT '',
+                    coin_amount NUMERIC DEFAULT 0,
+                    details TEXT DEFAULT '',
                     paid INTEGER DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
+            for stmt in [
+                "ALTER TABLE pending_order_meta ADD COLUMN IF NOT EXISTS payment_provider TEXT DEFAULT '';",
+                "ALTER TABLE pending_order_meta ADD COLUMN IF NOT EXISTS memo_code TEXT DEFAULT '';",
+                "ALTER TABLE pending_order_meta ADD COLUMN IF NOT EXISTS coin TEXT DEFAULT '';",
+                "ALTER TABLE pending_order_meta ADD COLUMN IF NOT EXISTS coin_amount NUMERIC DEFAULT 0;",
+                "ALTER TABLE pending_order_meta ADD COLUMN IF NOT EXISTS details TEXT DEFAULT '';",
+            ]:
+                try:
+                    self._run(stmt)
+                except Exception as ex:
+                    logger.warning(f"Meta migration notice: {ex}")
+
+            self._run("""
+                CREATE TABLE IF NOT EXISTS sell_stars_requests (
+                    request_id TEXT PRIMARY KEY,
+                    user_id BIGINT,
+                    username TEXT DEFAULT '',
+                    phone TEXT DEFAULT '',
+                    stars_amount INTEGER,
+                    payout_usdt NUMERIC,
+                    ton_wallet TEXT,
+                    status TEXT DEFAULT 'awaiting_stars',
+                    telegram_charge_id TEXT DEFAULT '',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
@@ -162,9 +195,17 @@ class BotDB:
                 CREATE TABLE IF NOT EXISTS users (
                     user_id INTEGER PRIMARY KEY,
                     balance INTEGER DEFAULT 0,
-                    referrer_id INTEGER DEFAULT NULL
+                    referrer_id INTEGER DEFAULT NULL,
+                    username TEXT DEFAULT ''
                 );
             """)
+            try:
+                cols = [r[1] for r in (self._run("PRAGMA table_info(users);", fetch="all") or [])]
+                if "username" not in cols:
+                    self._run("ALTER TABLE users ADD COLUMN username TEXT DEFAULT '';")
+            except Exception:
+                pass
+
             self._run("""
                 CREATE TABLE IF NOT EXISTS completed_purchases (
                     user_id INTEGER PRIMARY KEY
@@ -196,7 +237,40 @@ class BotDB:
                     target_user TEXT,
                     rub_price REAL,
                     payment_id TEXT,
+                    payment_provider TEXT DEFAULT '',
+                    memo_code TEXT DEFAULT '',
+                    coin TEXT DEFAULT '',
+                    coin_amount REAL DEFAULT 0,
+                    details TEXT DEFAULT '',
                     paid INTEGER DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
+            try:
+                pcols = [r[1] for r in (self._run("PRAGMA table_info(pending_order_meta);", fetch="all") or [])]
+                for col, decl in [
+                    ("payment_provider", "TEXT DEFAULT ''"),
+                    ("memo_code", "TEXT DEFAULT ''"),
+                    ("coin", "TEXT DEFAULT ''"),
+                    ("coin_amount", "REAL DEFAULT 0"),
+                    ("details", "TEXT DEFAULT ''"),
+                ]:
+                    if col not in pcols:
+                        self._run(f"ALTER TABLE pending_order_meta ADD COLUMN {col} {decl};")
+            except Exception:
+                pass
+
+            self._run("""
+                CREATE TABLE IF NOT EXISTS sell_stars_requests (
+                    request_id TEXT PRIMARY KEY,
+                    user_id INTEGER,
+                    username TEXT DEFAULT '',
+                    phone TEXT DEFAULT '',
+                    stars_amount INTEGER,
+                    payout_usdt REAL,
+                    ton_wallet TEXT,
+                    status TEXT DEFAULT 'awaiting_stars',
+                    telegram_charge_id TEXT DEFAULT '',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
@@ -210,15 +284,53 @@ class BotDB:
             fetch="one",
         )
 
-    def add_user(self, user_id: int, referrer_id: int = None):
+    def add_user(self, user_id: int, referrer_id: int = None, username: str = ""):
+        clean_u = (username or "").lstrip("@").lower()
         if not self.get_user(user_id):
             ref = referrer_id if referrer_id and referrer_id != user_id else None
             q = (
-                "INSERT INTO users (user_id, balance, referrer_id) VALUES (%s, 0, %s)"
+                "INSERT INTO users (user_id, balance, referrer_id, username) VALUES (%s, 0, %s, %s)"
                 if self.is_postgres
-                else "INSERT INTO users (user_id, balance, referrer_id) VALUES (?, 0, ?)"
+                else "INSERT INTO users (user_id, balance, referrer_id, username) VALUES (?, 0, ?, ?)"
             )
-            self._run(q, (user_id, ref))
+            self._run(q, (user_id, ref, clean_u))
+        elif clean_u:
+            self.update_username(user_id, clean_u)
+
+    def update_username(self, user_id: int, username: str):
+        clean_u = (username or "").lstrip("@").lower()
+        if not clean_u:
+            return
+        q = (
+            "UPDATE users SET username = %s WHERE user_id = %s"
+            if self.is_postgres
+            else "UPDATE users SET username = ? WHERE user_id = ?"
+        )
+        self._run(q, (clean_u, user_id))
+
+    def resolve_user_id(self, target: str) -> int | None:
+        raw = str(target or "").strip()
+        if not raw:
+            return None
+        if raw.isdigit():
+            return int(raw)
+        clean_u = raw.lstrip("@").lower()
+        q = (
+            "SELECT user_id FROM users WHERE LOWER(username) = %s LIMIT 1"
+            if self.is_postgres
+            else "SELECT user_id FROM users WHERE LOWER(username) = ? LIMIT 1"
+        )
+        row = self._run(q, (clean_u,), fetch="one")
+        if row and row[0]:
+            return int(row[0])
+        # Fallback по pending_order_meta
+        q2 = (
+            "SELECT user_id FROM pending_order_meta WHERE LOWER(username) = %s ORDER BY created_at DESC LIMIT 1"
+            if self.is_postgres
+            else "SELECT user_id FROM pending_order_meta WHERE LOWER(username) = ? ORDER BY created_at DESC LIMIT 1"
+        )
+        row2 = self._run(q2, (clean_u,), fetch="one")
+        return int(row2[0]) if row2 and row2[0] else None
 
     def update_balance(self, user_id: int, new_balance: int):
         q = (
@@ -401,9 +513,6 @@ class BotDB:
                         "INSERT INTO transactions (order_id, user_id, amount, provider, status) VALUES (?, ?, ?, ?, ?)",
                         (order_str, uid, amt, provider, status),
                     )
-            logger.info(
-                f"Transaction saved: order={order_str}, user={uid}, amount={amt}, status={status}"
-            )
         except Exception as e:
             logger.error(f"add_transaction error: {e}", exc_info=True)
 
@@ -438,9 +547,6 @@ class BotDB:
                 elif st_lower in ("cancelled", "canceled", "failed", "отменённые", "отмененные", "отменен", "отменено", "отменён"):
                     st_cond_pg = "AND LOWER(status) IN ('cancelled', 'canceled', 'failed', 'отменённые', 'отмененные', 'отменен', 'отменено', 'отменён')"
                     st_cond_sq = "AND LOWER(status) IN ('cancelled', 'canceled', 'failed', 'отменённые', 'отмененные', 'отменен', 'отменено', 'отменён')"
-                else:
-                    st_cond_pg = f"AND LOWER(status) = '{st_lower}'"
-                    st_cond_sq = f"AND LOWER(status) = '{st_lower}'"
 
             q = (
                 "SELECT order_id, amount, provider, status, created_at FROM transactions WHERE (user_id::text = %s OR user_id = %s) "
@@ -454,18 +560,8 @@ class BotDB:
             rows = self._run(q, (uid_str, uid_int), fetch="all")
             return rows or []
         except Exception as e:
-            logger.error(f"get_user_orders error with ORDER BY: {e}, attempting fallback")
-            try:
-                q_fallback = (
-                    "SELECT order_id, amount, provider, status, created_at FROM transactions WHERE (user_id::text = %s OR user_id = %s)"
-                    if self.is_postgres
-                    else "SELECT order_id, amount, provider, status, created_at FROM transactions WHERE (CAST(user_id AS TEXT) = ? OR user_id = ?)"
-                )
-                rows = self._run(q_fallback, (uid_str, uid_int), fetch="all")
-                return list(reversed(rows or []))
-            except Exception as e2:
-                logger.error(f"get_user_orders fatal fallback error: {e2}")
-                return []
+            logger.error(f"get_user_orders error: {e}")
+            return []
 
     def get_user_orders_stats(self, user_id: int) -> dict:
         try:
@@ -520,9 +616,6 @@ class BotDB:
     def cancel_order(self, order_id: str):
         return self.cancel_pending_orders(user_id=0, order_id=order_id)
 
-    def cancel_latest_pending_order(self, user_id: int):
-        return self.cancel_pending_orders(user_id=user_id)
-
     def complete_order(self, order_id: str):
         order_str = str(order_id)
         try:
@@ -553,25 +646,41 @@ class BotDB:
         target_user: str,
         rub_price: float,
         payment_id: str = "",
+        payment_provider: str = "",
+        memo_code: str = "",
+        coin: str = "",
+        coin_amount: float = 0.0,
+        details: str = "",
     ):
-        """Сохраняет метаданные заказа (для автовыдачи по вебхуку Lava.top даже после рестарта)"""
+        """Сохраняет полные метаданные заказа (для автопроверки вебхуками и Mini App)"""
         try:
             if self.is_postgres:
                 q = """
-                    INSERT INTO pending_order_meta (order_id, user_id, username, prod_key, target_user, rub_price, payment_id, paid)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, 0)
+                    INSERT INTO pending_order_meta (
+                        order_id, user_id, username, prod_key, target_user, rub_price,
+                        payment_id, payment_provider, memo_code, coin, coin_amount, details, paid
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0)
                     ON CONFLICT (order_id) DO UPDATE SET
                         user_id = EXCLUDED.user_id,
                         username = EXCLUDED.username,
                         prod_key = EXCLUDED.prod_key,
                         target_user = EXCLUDED.target_user,
                         rub_price = EXCLUDED.rub_price,
-                        payment_id = EXCLUDED.payment_id;
+                        payment_id = EXCLUDED.payment_id,
+                        payment_provider = EXCLUDED.payment_provider,
+                        memo_code = EXCLUDED.memo_code,
+                        coin = EXCLUDED.coin,
+                        coin_amount = EXCLUDED.coin_amount,
+                        details = EXCLUDED.details;
                 """
             else:
                 q = """
-                    INSERT OR REPLACE INTO pending_order_meta (order_id, user_id, username, prod_key, target_user, rub_price, payment_id, paid)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                    INSERT OR REPLACE INTO pending_order_meta (
+                        order_id, user_id, username, prod_key, target_user, rub_price,
+                        payment_id, payment_provider, memo_code, coin, coin_amount, details, paid
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
                 """
             self._run(
                 q,
@@ -583,6 +692,11 @@ class BotDB:
                     str(target_user or ""),
                     float(rub_price or 0),
                     str(payment_id or ""),
+                    str(payment_provider or ""),
+                    str(memo_code or ""),
+                    str(coin or ""),
+                    float(coin_amount or 0),
+                    str(details or ""),
                 ),
             )
         except Exception as e:
@@ -591,9 +705,17 @@ class BotDB:
     def get_order_meta(self, order_id: str) -> dict | None:
         try:
             q = (
-                "SELECT order_id, user_id, username, prod_key, target_user, rub_price, payment_id, paid FROM pending_order_meta WHERE order_id = %s"
+                """
+                SELECT order_id, user_id, username, prod_key, target_user, rub_price,
+                       payment_id, payment_provider, memo_code, coin, coin_amount, details, paid
+                FROM pending_order_meta WHERE order_id = %s
+                """
                 if self.is_postgres
-                else "SELECT order_id, user_id, username, prod_key, target_user, rub_price, payment_id, paid FROM pending_order_meta WHERE order_id = ?"
+                else """
+                SELECT order_id, user_id, username, prod_key, target_user, rub_price,
+                       payment_id, payment_provider, memo_code, coin, coin_amount, details, paid
+                FROM pending_order_meta WHERE order_id = ?
+                """
             )
             row = self._run(q, (str(order_id),), fetch="one")
             if not row:
@@ -606,14 +728,32 @@ class BotDB:
                 "target_user": row[4] or "",
                 "rub_price": float(row[5] or 0),
                 "payment_id": row[6] or "",
-                "paid": bool(row[7]),
+                "payment_provider": row[7] or "",
+                "memo_code": row[8] or "",
+                "coin": row[9] or "",
+                "coin_amount": float(row[10] or 0),
+                "details": row[11] or "",
+                "paid": bool(row[12]),
             }
         except Exception as e:
             logger.warning(f"get_order_meta error: {e}")
             return None
 
+    def get_order_meta_by_payment_id(self, payment_id: str) -> dict | None:
+        try:
+            q = (
+                "SELECT order_id FROM pending_order_meta WHERE payment_id = %s LIMIT 1"
+                if self.is_postgres
+                else "SELECT order_id FROM pending_order_meta WHERE payment_id = ? LIMIT 1"
+            )
+            row = self._run(q, (str(payment_id),), fetch="one")
+            if row and row[0]:
+                return self.get_order_meta(row[0])
+            return None
+        except Exception:
+            return None
+
     def mark_order_meta_paid(self, order_id: str, payment_id: str = ""):
-        """Помечает заказ как оплаченный через вебхук Lava.top"""
         try:
             if self.is_postgres:
                 q = "UPDATE pending_order_meta SET paid = 1, payment_id = COALESCE(NULLIF(%s, ''), payment_id) WHERE order_id = %s"
@@ -624,3 +764,88 @@ class BotDB:
             self._run(q, params)
         except Exception as e:
             logger.warning(f"mark_order_meta_paid error: {e}")
+
+    # === ВЫКУП ЗВЁЗД (SELL STARS) ===
+    def create_sell_request(
+        self,
+        request_id: str,
+        user_id: int,
+        username: str,
+        phone: str,
+        stars_amount: int,
+        payout_usdt: float,
+        ton_wallet: str,
+    ):
+        try:
+            if self.is_postgres:
+                q = """
+                    INSERT INTO sell_stars_requests (request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet, status)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, 'awaiting_stars')
+                    ON CONFLICT (request_id) DO NOTHING;
+                """
+            else:
+                q = """
+                    INSERT OR REPLACE INTO sell_stars_requests (request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'awaiting_stars')
+                """
+            self._run(
+                q,
+                (
+                    str(request_id),
+                    int(user_id),
+                    str(username or ""),
+                    str(phone or ""),
+                    int(stars_amount),
+                    float(payout_usdt),
+                    str(ton_wallet),
+                ),
+            )
+        except Exception as e:
+            logger.error(f"create_sell_request error: {e}")
+
+    def get_sell_request(self, request_id: str) -> dict | None:
+        try:
+            q = (
+                "SELECT request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet, status, telegram_charge_id FROM sell_stars_requests WHERE request_id = %s"
+                if self.is_postgres
+                else "SELECT request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet, status, telegram_charge_id FROM sell_stars_requests WHERE request_id = ?"
+            )
+            row = self._run(q, (str(request_id),), fetch="one")
+            if not row:
+                return None
+            return {
+                "request_id": row[0],
+                "user_id": int(row[1]),
+                "username": row[2] or "",
+                "phone": row[3] or "",
+                "stars_amount": int(row[4]),
+                "payout_usdt": float(row[5]),
+                "ton_wallet": row[6] or "",
+                "status": row[7] or "",
+                "telegram_charge_id": row[8] or "",
+            }
+        except Exception as e:
+            logger.warning(f"get_sell_request error: {e}")
+            return None
+
+    def mark_sell_stars_received(self, request_id: str, charge_id: str):
+        try:
+            q = (
+                "UPDATE sell_stars_requests SET status = 'waiting_payout', telegram_charge_id = %s WHERE request_id = %s"
+                if self.is_postgres
+                else "UPDATE sell_stars_requests SET status = 'waiting_payout', telegram_charge_id = ? WHERE request_id = ?"
+            )
+            self._run(q, (str(charge_id or ""), str(request_id)))
+        except Exception as e:
+            logger.error(f"mark_sell_stars_received error: {e}")
+
+    def mark_sell_payout_completed(self, request_id: str):
+        try:
+            q = (
+                "UPDATE sell_stars_requests SET status = 'paid' WHERE request_id = %s"
+                if self.is_postgres
+                else "UPDATE sell_stars_requests SET status = 'paid' WHERE request_id = ?"
+            )
+            self._run(q, (str(request_id),))
+        except Exception as e:
+            logger.error(f"mark_sell_payout_completed error: {e}")

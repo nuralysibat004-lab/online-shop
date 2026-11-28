@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Витрина</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #120d1e;
+      --surface: #1b142d;
+      --surface-2: #251c3d;
+      --border: rgba(255, 92, 184, 0.24);
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --text: #fff7fc;
+      --muted: #b6a6d1;
+      --pink: #ff5cb8;
+      --gold: #ffc815;
+      --cyan: #2cc5f6;
+      --teal: #19b292;
+      --ink: #140a1d;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 0 0 80px;
+      background: radial-gradient(circle at top right, rgba(255, 92, 184, 0.14), transparent 42%),
+                  radial-gradient(circle at top left, rgba(44, 197, 246, 0.10), transparent 40%),
+                  var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px; line-height: 1.4;
+      min-height: 100vh;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(18, 13, 30, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .section-title {
+      font-size: 17px; font-weight: 800; letter-spacing: 0.01em;
+      background: linear-gradient(90deg, var(--pink), var(--gold));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .user-lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .tabs {
+      display: flex; gap: 6px; padding: 12px 16px 8px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs.hidden { display: none; }
+    .tab-btn {
+      flex: 0 0 auto; min-height: 40px; padding: 8px 14px; border-radius: 12px;
+      border: 1px solid var(--border-soft); background: var(--surface); color: var(--muted);
+      font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--pink), #e23e9d);
+      color: #fff; border-color: var(--pink);
+      box-shadow: 0 4px 14px rgba(255, 92, 184, 0.35);
+    }
+    .wrap { padding: 12px 16px; max-width: 720px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 560px) { .grid { grid-template-columns: 1fr 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .card:hover { border-color: var(--border); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .mode-tag {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px;
+      display: inline-block;
+    }
+    .mode-auto { background: rgba(25, 178, 146, 0.16); color: #5ef0cf; border: 1px solid rgba(25, 178, 146, 0.35); }
+    .mode-semi { background: rgba(255, 92, 184, 0.15); color: #ff9fd6; border: 1px solid rgba(255, 92, 184, 0.35); }
+    .time-tag { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .card-title { font-weight: 700; font-size: 15px; color: var(--text); margin-top: 6px; }
+    .card-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .card-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+    .price-rub { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 16px; color: var(--gold); }
+    .price-usd { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--cyan); font-weight: 600; }
+    .btn {
+      min-height: 42px; padding: 10px 14px; border-radius: 12px; border: 0;
+      background: linear-gradient(135deg, var(--gold), #ffb300);
+      color: var(--ink); font-weight: 800; font-size: 13px;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 12px rgba(255, 200, 21, 0.25);
+    }
+    .btn.pink {
+      background: linear-gradient(135deg, var(--pink), #e23e9d);
+      color: #fff; box-shadow: 0 3px 12px rgba(255, 92, 184, 0.3);
+    }
+    .btn.teal { background: linear-gradient(135deg, var(--teal), #129176); color: #fff; box-shadow: none; }
+    .btn.cyan { background: linear-gradient(135deg, var(--cyan), #0da4d8); color: var(--ink); box-shadow: none; }
+    .btn.sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-soft); box-shadow: none; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .field input {
+      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--text); font-size: 14px;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--pink); }
+    .country-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .toggle-btn {
+      min-height: 36px; padding: 6px 8px; border-radius: 10px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--muted); cursor: pointer;
+    }
+    .toggle-btn.active { background: var(--pink); color: #fff; border-color: var(--pink); }
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 50; background: rgba(10, 6, 18, 0.78);
+      backdrop-filter: blur(4px);
+      display: none; align-items: flex-end; justify-content: center; padding: 12px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 520px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 16px; max-height: 88vh; overflow-y: auto;
+    }
+    .pay-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .mono {
+      font-family: ui-monospace, monospace; word-break: break-all; font-size: 12px;
+      background: var(--bg); padding: 10px; border-radius: 10px; border: 1px solid var(--border-soft);
+      margin-top: 8px;
+    }
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="section-title" id="sectionTitle">VPN</div>
+    <div class="user-lbl" id="userLabel"></div>
+  </div>
+
+  <div class="tabs" id="tabsBar">
+    <button class="tab-btn active" data-tab="vpn">🛡 VPN</button>
+    <button class="tab-btn" data-tab="esim">🌍 eSIM</button>
+    <button class="tab-btn" data-tab="subs">🎬 Подписки</button>
+    <button class="tab-btn" data-tab="sell">💸 Продать ⭐</button>
+  </div>
+
+  <div class="wrap" id="appRoot">Загрузка...</div>
+
+  <div class="modal-bg" id="checkoutModal">
+    <div class="modal">
+      <div class="card-top" style="margin-bottom:10px;">
+        <strong id="modalTitle">Оплата</strong>
+        <button class="btn sec" style="min-height:34px;padding:6px 10px;" onclick="closeModal()">Закрыть</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const allowedTabs = ["vpn", "esim", "subs", "sell"];
+    let currentTab = allowedTabs.includes(urlParams.get("tab")) ? urlParams.get("tab") : "vpn";
+    const singleMode = urlParams.get("single") === "1";
+    let currentEsimCountry = "turkey";
+    let ytKind = "Первая подписка";
+    let catalog = null;
+
+    const sectionTitles = {
+      vpn: "VPN · Нидерланды",
+      esim: "eSIM · Интернет",
+      subs: "Подписки · 1 мес",
+      sell: "Продать звёзды"
+    };
+
+    if (singleMode) {
+      document.getElementById("tabsBar").classList.add("hidden");
+    }
+
+    if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      const u = tg.initDataUnsafe.user;
+      document.getElementById("userLabel").textContent = u.username ? "@" + u.username : (u.first_name || "");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === currentTab);
+      btn.addEventListener("click", () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        render();
+      });
+    });
+
+    async function init() {
+      const res = await fetch("/api/miniapp/catalog");
+      catalog = await res.json();
+      render();
+    }
+
+    function priceHtml(p) {
+      if (p.crypto_only || !p.amount) {
+        return `<div class="price-rub">$${Number(p.usdt).toFixed(2)}</div><div class="price-usd">Только крипта</div>`;
+      }
+      return `<div class="price-rub">${p.amount} ₽</div><div class="price-usd">$${Number(p.usdt).toFixed(2)} USDT</div>`;
+    }
+
+    function modeBadge(isAuto, timeStr) {
+      return isAuto
+        ? `<span class="mode-tag mode-auto">⚡ Автомат</span><span class="time-tag">${timeStr}</span>`
+        : `<span class="mode-tag mode-semi">⏳ Полуавтомат</span><span class="time-tag">${timeStr}</span>`;
+    }
+
+    function render() {
+      document.getElementById("sectionTitle").textContent = sectionTitles[currentTab] || "Витрина";
+      if (!catalog) return;
+      const root = document.getElementById("appRoot");
+
+      if (currentTab === "vpn") {
+        const items = catalog.products.filter(p => p.type === "vpn");
+        root.innerHTML = `
+          <div class="grid">
+            ${items.map(p => `
+              <div class="card">
+                <div>
+                  <div class="card-top">${modeBadge(true, "1–5 мин")}</div>
+                  <div class="card-title">${p.title}</div>
+                  <div class="card-meta">До 2 устройств · Безлимит</div>
+                </div>
+                <div class="card-row">
+                  <div>${priceHtml(p)}</div>
+                  <button class="btn" onclick="openBuy('${p.key}')">Подключить</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>`;
+      } else if (currentTab === "esim") {
+        const countries = catalog.countries || {};
+        const items = catalog.products.filter(p => p.type === "esim" && p.country === currentEsimCountry);
+        root.innerHTML = `
+          <div class="country-bar">
+            ${Object.entries(countries).map(([code, c]) => `
+              <button class="tab-btn ${code === currentEsimCountry ? "active" : ""}" onclick="currentEsimCountry='${code}';render();">${c.name}</button>
+            `).join("")}
+          </div>
+          <div class="grid">
+            ${items.map(p => `
+              <div class="card">
+                <div>
+                  <div class="card-top">${modeBadge(false, "5–20 мин (до 2 ч)")}</div>
+                  <div class="card-title">${p.title}</div>
+                  <div class="card-meta">Только интернет</div>
+                </div>
+                <div class="card-row">
+                  <div>${priceHtml(p)}</div>
+                  <button class="btn" onclick="openBuy('${p.key}')">Купить</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>`;
+      } else if (currentTab === "subs") {
+        const items = catalog.products.filter(p => p.type === "subscription");
+        root.innerHTML = `
+          <div class="grid">
+            ${items.map(p => {
+              const isYt = p.service === "youtube";
+              const isSp = p.service === "spotify";
+              const lbl = isYt
+                ? "Почта Google (аккаунт YouTube)"
+                : isSp
+                ? "Почта и пароль от Spotify"
+                : "Почта и пароль Netflix (или желаемые)";
+              const ph = isYt ? "name@gmail.com" : "email : password";
+              return `
+              <div class="card">
+                <div>
+                  <div class="card-top">${modeBadge(false, "1–15 мин (до 4 ч)")}</div>
+                  <div class="card-title">${p.title}</div>
+                  <div class="field" style="margin:8px 0 0;">
+                    <label>${lbl}</label>
+                    <input id="subInput_${p.key}" placeholder="${ph}" />
+                  </div>
+                  ${isYt ? `
+                    <div class="toggle-row">
+                      <button type="button" class="toggle-btn ${ytKind === "Первая подписка" ? "active" : ""}" onclick="ytKind='Первая подписка';render();">Первая подписка</button>
+                      <button type="button" class="toggle-btn ${ytKind === "Продление" ? "active" : ""}" onclick="ytKind='Продление';render();">Продление</button>
+                    </div>
+                  ` : ""}
+                </div>
+                <div class="card-row">
+                  <div>${priceHtml(p)}</div>
+                  <button class="btn" onclick="submitSub('${p.key}', '${p.service || ""}')">Заказать</button>
+                </div>
+              </div>`;
+            }).join("")}
+          </div>`;
+      } else if (currentTab === "sell") {
+        const s = catalog.sell_stars || { rate_usdt: 0.0108, min: 100, max: 2000 };
+        root.innerHTML = `
+          <div class="card">
+            <div class="card-top">${modeBadge(false, "5–30 мин (до 2 ч)")}<span class="price-usd">1 ⭐ = $${s.rate_usdt}</span></div>
+            <div class="preset-row">
+              ${[100, 250, 500, 1000].map(q => `<button class="btn sec" style="min-height:38px;padding:6px;" onclick="document.getElementById('sellQty').value=${q};updateSellCalc();">${q} ⭐</button>`).join("")}
+            </div>
+            <div class="field">
+              <label>Количество звёзд (${s.min}–${s.max})</label>
+              <input id="sellQty" type="number" min="${s.min}" max="${s.max}" value="250" oninput="updateSellCalc()" />
+            </div>
+            <div class="card-row" style="border-top:0;padding-top:0;margin-bottom:8px;">
+              <span class="card-meta">К выплате в USDT (TON):</span>
+              <strong class="price-rub" id="sellOutUsdt">$${(250 * s.rate_usdt).toFixed(2)}</strong>
+            </div>
+            <div class="field">
+              <label>TON-кошелёк (UQ / EQ, 48 символов)</label>
+              <input id="sellWallet" placeholder="UQ..." />
+            </div>
+            <div class="field">
+              <label>Телефон или @username</label>
+              <input id="sellPhone" placeholder="+7..." />
+            </div>
+            <div class="card-meta" style="margin-bottom:6px;">Переписка не нужна: после оплаты счёта в Telegram выплата придёт на указанный кошелёк.</div>
+            <button class="btn pink" onclick="submitSellStars()">Продать звёзды</button>
+          </div>`;
+      }
+    }
+
+    function submitSub(prodKey, service) {
+      const val = (document.getElementById("subInput_" + prodKey).value || "").trim();
+      if (!val) {
+        alert("Заполните данные для оформления");
+        return;
+      }
+      const details = service === "youtube" ? `${val} (${ytKind})` : val;
+      openBuy(prodKey, "", details);
+    }
+
+    function updateSellCalc() {
+      const qty = Number(document.getElementById("sellQty").value || 0);
+      const rate = (catalog.sell_stars && catalog.sell_stars.rate_usdt) || 0.0108;
+      document.getElementById("sellOutUsdt").textContent = "$" + (qty * rate).toFixed(2);
+    }
+
+    let currentTonData = {};
+
+    function showTonDetails(coin) {
+      const box = document.getElementById("tonDetailsBox");
+      const info = currentTonData[coin];
+      if (!box || !info) return;
+      box.innerHTML = `
+        <div class="mono">
+          <strong>${coin} (TON)</strong><br>
+          Сумма: <b>${info.amount} ${coin}</b><br>
+          Кошелёк: ${info.wallet}<br>
+          MEMO: <b>${info.memo}</b>
+        </div>
+        <a class="btn ${coin === "USDT" ? "teal" : "cyan"}" style="width:100%;margin-top:8px;" href="${info.ton_link}">Оплатить ${coin} (TON)</a>
+      `;
+    }
+
+    async function openBuy(prodKey, targetUser = "", details = "") {
+      const product = catalog.products.find(x => x.key === prodKey);
+      const modal = document.getElementById("checkoutModal");
+      const body = document.getElementById("modalBody");
+      document.getElementById("modalTitle").textContent = product ? product.title : "Оплата";
+      body.innerHTML = "Загрузка...";
+      modal.classList.add("open");
+
+      const res = await fetch("/api/miniapp/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          initData: tg ? tg.initData : "",
+          prod_key: prodKey,
+          target_user: targetUser.trim(),
+          details: details.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        body.innerHTML = `<div class="card-meta">${data.error || "Ошибка"}</div>`;
+        return;
+      }
+      const opts = data.options || {};
+      currentTonData = data.ton_options || {};
+      let html = `<div class="card-meta">Заказ #${data.order_id}</div><div class="pay-list">`;
+      if (opts.coinso) {
+        html += `<a class="btn pink" href="${opts.coinso.url}" target="_blank">🇷🇺 СБП (Coinso) · ${data.product.amount} ₽</a>`;
+      }
+      if (opts.cryptobot) {
+        html += `<a class="btn cyan" href="${opts.cryptobot.url}" target="_blank">💎 CryptoBot · ${data.product.usdt} USDT</a>`;
+      }
+      if (opts.xrocket) {
+        html += `<a class="btn" href="${opts.xrocket.url}" target="_blank">🚀 xRocket · ${data.product.usdt} USDT</a>`;
+      }
+      if (currentTonData.USDT) {
+        html += `<button class="btn teal" onclick="showTonDetails('USDT')">🟢 USDT (TON) · ${currentTonData.USDT.amount} USDT</button>`;
+      }
+      if (currentTonData.GRAM) {
+        html += `<button class="btn sec" onclick="showTonDetails('GRAM')">🔵 GRAM (TON) · ${currentTonData.GRAM.amount} GRAM</button>`;
+      }
+      html += `<div id="tonDetailsBox"></div>`;
+      html += `<button class="btn sec" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить оплату</button>`;
+      html += `<div id="statusRes" class="card-meta"></div></div>`;
+      body.innerHTML = html;
+    }
+
+    async function checkOrderStatus(orderId) {
+      const el = document.getElementById("statusRes");
+      el.textContent = "Проверяем...";
+      const res = await fetch("/api/miniapp/order/status?order_id=" + encodeURIComponent(orderId), {
+        headers: { "X-Telegram-Init-Data": tg ? tg.initData : "" }
+      });
+      const data = await res.json();
+      if (data.status === "paid" || data.status === "completed") {
+        el.innerHTML = "<strong style='color:#5ef0cf'>✅ Оплачено! Проверьте чат с ботом.</strong>";
+      } else {
+        el.textContent = "⏳ Оплата пока не поступила.";
+      }
+    }
+
+    async function submitSellStars() {
+      const qty = Number(document.getElementById("sellQty").value || 0);
+      const wallet = document.getElementById("sellWallet").value.trim();
+      const phone = document.getElementById("sellPhone").value.trim();
+      const res = await fetch("/api/miniapp/sell-stars", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          initData: tg ? tg.initData : "",
+          stars_amount: qty,
+          ton_wallet: wallet,
+          phone: phone,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        alert(data.error || "Ошибка");
+        return;
+      }
+      if (tg && tg.openInvoice) {
+        tg.openInvoice(data.invoice_link, function(status) {
+          if (status === "paid") {
+            alert("Готово! Ожидайте " + data.payout_usdt + " USDT (5–30 мин, до 2 часов).");
+          }
+        });
+      } else {
+        window.open(data.invoice_link, "_blank");
+      }
+    }
+
+    function closeModal() {
+      document.getElementById("checkoutModal").classList.remove("open");
+    }
+
+    init();
+  </script>
+</body>
+</html>
