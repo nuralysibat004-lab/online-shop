@@ -53,7 +53,7 @@ def verify_telegram_init_data(init_data: str) -> dict | None:
     if not init_data or not TOKEN:
         return None
     try:
-        parsed = dict(urllib.parse.parse_qsl(init_data, strict_parsing=True))
+        parsed = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True, strict_parsing=False))
         received_hash = parsed.pop("hash", "")
         if not received_hash:
             return None
@@ -67,6 +67,30 @@ def verify_telegram_init_data(init_data: str) -> dict | None:
         return {"user": user_obj, "raw": parsed}
     except Exception:
         return None
+
+
+def verify_webapp_fallback_auth(uid_raw, un_raw: str, sig_raw: str) -> dict | None:
+    """Fallback-проверка подписи URL при запуске Mini App из ReplyKeyboardMarkup (где Telegram не передаёт initData)."""
+    if not uid_raw or not sig_raw or not TOKEN:
+        return None
+    try:
+        uid = int(str(uid_raw).strip())
+        clean_un = str(un_raw or "").strip().lstrip("@")
+        msg = f"gs:{uid}:{clean_un}".encode("utf-8")
+        key = hashlib.sha256(f"GumStarsWebApp:{TOKEN}".encode("utf-8")).digest()
+        expected = hmac.new(key, msg, hashlib.sha256).hexdigest()[:32]
+        if not hmac.compare_digest(expected, str(sig_raw).strip().lower()):
+            return None
+        return {"user": {"id": uid, "username": clean_un}}
+    except Exception:
+        return None
+
+
+def resolve_webapp_user(init_data: str, uid_raw="", un_raw: str = "", sig_raw: str = "") -> dict | None:
+    verified = verify_telegram_init_data(init_data)
+    if verified and verified.get("user", {}).get("id"):
+        return verified
+    return verify_webapp_fallback_auth(uid_raw, un_raw, sig_raw)
 
 
 async def handle_health(_request: web.Request):
@@ -90,7 +114,7 @@ async def start_web_server(bot: Bot):
 
     async def serve_webapp(_request: web.Request):
         if os.path.exists(WEBAPP_HTML_PATH):
-            return web.FileResponse(WEBAPP_HTML_PATH)
+            return web.FileResponse(WEBAPP_HTML_PATH, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
         return web.Response(text="Mini App not found", status=404)
 
     async def serve_webapp_logo(_request: web.Request):
@@ -121,9 +145,14 @@ async def start_web_server(bot: Bot):
             return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
 
         init_data = str(body.get("initData") or "")
-        verified = verify_telegram_init_data(init_data)
+        verified = resolve_webapp_user(
+            init_data,
+            body.get("uid") or "",
+            str(body.get("un") or ""),
+            str(body.get("sig") or ""),
+        )
         if not verified or not verified.get("user", {}).get("id"):
-            return web.json_response({"ok": False, "error": "Откройте витрину внутри Telegram-бота"}, status=401)
+            return web.json_response({"ok": False, "error": "Откройте витрину через /start в Telegram-боте"}, status=401)
 
         user_obj = verified["user"]
         buyer_id = int(user_obj["id"])
@@ -159,7 +188,12 @@ async def start_web_server(bot: Bot):
     async def api_miniapp_order_status(request: web.Request):
         order_id = str(request.query.get("order_id") or "").strip()
         init_data = str(request.headers.get("X-Telegram-Init-Data") or "")
-        verified = verify_telegram_init_data(init_data)
+        verified = resolve_webapp_user(
+            init_data,
+            request.headers.get("X-Webapp-Uid") or "",
+            str(request.headers.get("X-Webapp-Un") or ""),
+            str(request.headers.get("X-Webapp-Sig") or ""),
+        )
         if not verified:
             return web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
 
@@ -216,9 +250,14 @@ async def start_web_server(bot: Bot):
         except Exception:
             return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
 
-        verified = verify_telegram_init_data(str(body.get("initData") or ""))
+        verified = resolve_webapp_user(
+            str(body.get("initData") or ""),
+            body.get("uid") or "",
+            str(body.get("un") or ""),
+            str(body.get("sig") or ""),
+        )
         if not verified or not verified.get("user", {}).get("id"):
-            return web.json_response({"ok": False, "error": "Откройте витрину внутри Telegram-бота"}, status=401)
+            return web.json_response({"ok": False, "error": "Откройте витрину через /start в Telegram-боте"}, status=401)
 
         user_obj = verified["user"]
         uid = int(user_obj["id"])

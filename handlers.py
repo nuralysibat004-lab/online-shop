@@ -1,10 +1,13 @@
 import asyncio
+import hashlib
+import hmac
 import html
 import json
 import logging
 import os
 import random
 import re
+import urllib.parse
 import uuid
 from datetime import datetime
 from types import SimpleNamespace
@@ -46,6 +49,7 @@ from config import (
     SELL_STARS_MIN,
     SELL_STARS_RATE_RUB,
     SELL_STARS_RATE_USDT,
+    TOKEN,
     WEBAPP_URL,
 )
 from db import BotDB
@@ -429,25 +433,38 @@ async def send_section(
         await event.answer(caption, reply_markup=reply_markup, parse_mode="HTML")
 
 
-def _reply_webapp_btn(label: str, tab: str) -> KeyboardButton:
+def make_webapp_auth_params(user_id: int | None = None, username: str = "") -> str:
+    if not user_id:
+        return ""
+    clean_un = (username or "").strip().lstrip("@")
+    if not TOKEN:
+        return f"&uid={int(user_id)}&un={urllib.parse.quote(clean_un)}"
+    msg = f"gs:{int(user_id)}:{clean_un}".encode("utf-8")
+    key = hashlib.sha256(f"GumStarsWebApp:{TOKEN}".encode("utf-8")).digest()
+    sig = hmac.new(key, msg, hashlib.sha256).hexdigest()[:32]
+    return f"&uid={int(user_id)}&un={urllib.parse.quote(clean_un)}&sig={sig}"
+
+
+def _reply_webapp_btn(label: str, tab: str, user_id: int | None = None, username: str = "") -> KeyboardButton:
     if WEBAPP_URL:
-        return KeyboardButton(text=label, web_app=WebAppInfo(url=f"{WEBAPP_URL}/webapp?tab={tab}&single=1"))
+        auth_q = make_webapp_auth_params(user_id, username)
+        return KeyboardButton(text=label, web_app=WebAppInfo(url=f"{WEBAPP_URL}/webapp?tab={tab}&single=1{auth_q}"))
     return KeyboardButton(text=label)
 
 
-def get_main_reply_keyboard():
+def get_main_reply_keyboard(user_id: int | None = None, username: str = ""):
     return ReplyKeyboardMarkup(
         keyboard=[
             [
                 KeyboardButton(text="⭐ Звёзды и Premium"),
-                _reply_webapp_btn("🛡 VPN", "vpn"),
+                _reply_webapp_btn("🛡 VPN", "vpn", user_id, username),
             ],
             [
-                _reply_webapp_btn("🌍 eSIM", "esim"),
-                _reply_webapp_btn("🎬 Подписки", "subs"),
+                _reply_webapp_btn("🌍 eSIM", "esim", user_id, username),
+                _reply_webapp_btn("🎬 Подписки", "subs", user_id, username),
             ],
             [
-                _reply_webapp_btn("💸 Продать звёзды", "sell"),
+                _reply_webapp_btn("💸 Продать звёзды", "sell", user_id, username),
                 KeyboardButton(text="📦 История заказов"),
             ],
             [
@@ -464,7 +481,7 @@ def get_main_reply_keyboard():
     )
 
 
-def get_webapp_inline_button(section: str = "") -> list[InlineKeyboardButton]:
+def get_webapp_inline_button(section: str = "", user_id: int | None = None, username: str = "") -> list[InlineKeyboardButton]:
     if not WEBAPP_URL or not section:
         return []
     labels = {
@@ -476,7 +493,8 @@ def get_webapp_inline_button(section: str = "") -> list[InlineKeyboardButton]:
     label = labels.get(section)
     if not label:
         return []
-    url = f"{WEBAPP_URL}/webapp?tab={section}&single=1"
+    auth_q = make_webapp_auth_params(user_id, username)
+    url = f"{WEBAPP_URL}/webapp?tab={section}&single=1{auth_q}"
     return [InlineKeyboardButton(text=label, web_app=WebAppInfo(url=url))]
 
 
@@ -1080,7 +1098,7 @@ async def start_handler(message: Message, state: FSMContext, command: CommandObj
     ref_link = f"https://t.me/{bot_username}?start=ref_{user_id}"
     text = _format_menu_caption(user_name, balance, ref_link)
 
-    await send_section(message, "menu", text, get_main_reply_keyboard())
+    await send_section(message, "menu", text, get_main_reply_keyboard(user_id, username))
 
 
 @rt.callback_query(F.data == "back_to_menu")
@@ -1121,7 +1139,7 @@ async def back_to_menu_callback(callback: CallbackQuery, state: FSMContext):
         await callback.message.delete()
     except Exception:
         pass
-    await send_section(callback, "menu", text, get_main_reply_keyboard())
+    await send_section(callback, "menu", text, get_main_reply_keyboard(user_id, callback.from_user.username or ""))
 
 
 @rt.message(F.text.in_({"🏠 Главное меню", "Главное меню", "В главное меню", "Меню", "меню", "/menu"}))
@@ -1136,7 +1154,7 @@ async def text_main_menu(message: Message, state: FSMContext):
     await state.clear()
     user_name = html.escape(message.from_user.first_name or "друг")
     text = _format_menu_caption(user_name, get_balance(user_id))
-    await send_section(message, "menu", text, get_main_reply_keyboard())
+    await send_section(message, "menu", text, get_main_reply_keyboard(user_id, message.from_user.username or ""))
 
 
 # === 1. ЗВЁЗДЫ И TELEGRAM PREMIUM ===
@@ -1234,7 +1252,7 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>⭐ Выберите пакет Telegram Stars</b>\n\n<blockquote>⚡ Автомат (1–3 мин) · Первая цена — крипта, вторая — СБП.</blockquote>"
+        text = "<b>⭐ Выберите пакет Telegram Stars</b>"
     else:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
@@ -1244,7 +1262,7 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>💎 Выберите срок Telegram Premium</b>\n\n<blockquote>⏳ Полуавтомат (5–20 мин) · Только крипта · Подарок на @username.</blockquote>"
+        text = "<b>💎 Выберите срок Telegram Premium</b>"
     await state.set_state(BuySteps.choosing_product)
     if isinstance(event, CallbackQuery):
         await safe_edit(event, text, kb)
@@ -1261,7 +1279,7 @@ async def text_vpn(message: Message, state: FSMContext):
         [InlineKeyboardButton(text="🛡 3 месяца — 429 ₽ / $4.80", callback_data="prod_vpn_3")],
         [InlineKeyboardButton(text="🛡 6 месяцев — 799 ₽ / $8.90", callback_data="prod_vpn_6")],
     ]
-    wbtn = get_webapp_inline_button("vpn")
+    wbtn = get_webapp_inline_button("vpn", message.from_user.id, message.from_user.username or "")
     if wbtn:
         rows.append(wbtn)
     rows.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
@@ -1293,7 +1311,7 @@ async def send_esim_countries(event: Message | CallbackQuery):
     for code, info in ESIM_COUNTRIES.items():
         suffix = " (только крипта)" if info.get("crypto_only") else ""
         rows.append([InlineKeyboardButton(text=f"{info['name']}{suffix}", callback_data=f"esim_country_{code}")])
-    wbtn = get_webapp_inline_button("esim")
+    wbtn = get_webapp_inline_button("esim", event.from_user.id, event.from_user.username or "")
     if wbtn:
         rows.append(wbtn)
     rows.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
@@ -1347,7 +1365,7 @@ async def text_subscriptions(message: Message, state: FSMContext):
         [InlineKeyboardButton(text="🎧 Spotify Premium (1 мес) — 439 ₽ / $4.85", callback_data="sub_pick_prod_sub_sp_1")],
         [InlineKeyboardButton(text="🍿 Netflix Basic (1 мес) — 479 ₽ / $5.30", callback_data="sub_pick_prod_sub_nf_1")],
     ]
-    wbtn = get_webapp_inline_button("subs")
+    wbtn = get_webapp_inline_button("subs", message.from_user.id, message.from_user.username or "")
     if wbtn:
         rows.append(wbtn)
     rows.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
@@ -1565,8 +1583,6 @@ async def present_payment_checkout(
                 callback_data=f"chk_coinso_{order_id}",
             )
         ])
-        price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{int(rub_price)} ₽</b>")
-    elif not crypto_only and rub_price > 0:
         price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{int(rub_price)} ₽</b>")
 
     if "cryptobot" in options:
@@ -2101,7 +2117,7 @@ async def text_sell_stars(message: Message, state: FSMContext):
                 InlineKeyboardButton(text="⭐ 500", callback_data="sell_qty_500"),
                 InlineKeyboardButton(text="⭐ 1000", callback_data="sell_qty_1000"),
             ],
-            *([get_webapp_inline_button("sell")] if WEBAPP_URL else []),
+            *([get_webapp_inline_button("sell", message.from_user.id, message.from_user.username or "")] if WEBAPP_URL else []),
             [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_menu")],
         ]
     )
@@ -2214,7 +2230,7 @@ async def sell_stars_contact_received(message: Message, state: FSMContext):
 
     await message.answer(
         "✅ Контакт подтверждён! Отправляю счёт для списания звёзд 👇",
-        reply_markup=get_main_reply_keyboard(),
+        reply_markup=get_main_reply_keyboard(message.from_user.id, message.from_user.username or ""),
     )
     await message.bot.send_invoice(
         chat_id=message.chat.id,
@@ -2263,7 +2279,7 @@ async def successful_payment_handler(message: Message):
             f"👛 <b>Кошелёк:</b> <code>{html.escape(wallet)}</code>\n"
             f"⏳ Ожидайте перевод от администратора (обычно 5–20 минут)."
             f"</blockquote>",
-            reply_markup=get_main_reply_keyboard(),
+            reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or ""),
             parse_mode="HTML",
         )
 
@@ -2302,7 +2318,7 @@ async def successful_payment_handler(message: Message):
     )
     await message.answer(
         f"✅ Оплата <b>{payment_info.total_amount} ⭐</b> получена (Заказ #{ord_id}).",
-        reply_markup=get_main_reply_keyboard(),
+        reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or ""),
         parse_mode="HTML",
     )
 
@@ -2537,7 +2553,7 @@ async def process_withdraw_amount(message: Message, state: FSMContext):
         return
     set_balance(message.from_user.id, bal - amt)
     await state.clear()
-    await message.answer(f"✅ Заявка на вывод <b>{amt} ⭐</b> отправлена администратору!", reply_markup=get_main_reply_keyboard(), parse_mode="HTML")
+    await message.answer(f"✅ Заявка на вывод <b>{amt} ⭐</b> отправлена администратору!", reply_markup=get_main_reply_keyboard(message.from_user.id, message.from_user.username or ""), parse_mode="HTML")
     for aid in list(set([ADMIN_ID] + ADMIN_IDS)):
         try:
             await message.bot.send_message(
@@ -2621,5 +2637,5 @@ async def process_support_message(message: Message, state: FSMContext):
                 await message.copy_to(aid)
         except Exception:
             pass
-    await message.answer("✅ Сообщение отправлено в поддержку!", reply_markup=get_main_reply_keyboard())
+    await message.answer("✅ Сообщение отправлено в поддержку!", reply_markup=get_main_reply_keyboard(uid, message.from_user.username or ""))
     await state.clear()

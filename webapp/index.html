@@ -5,269 +5,515 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Витрина</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #121216;
-      --surface: #1b1b22;
-      --surface-2: #24242e;
+      --bg: #0a0b0f;
+      --surface: #13151d;
+      --surface-hover: #181b25;
+      --inset: #1a1d27;
       --border: rgba(255, 255, 255, 0.08);
-      --border-active: rgba(232, 92, 169, 0.55);
-      --text: #f6f6f9;
-      --muted: #9896a8;
+      --border-active: rgba(232, 92, 169, 0.52);
+      --text: #f4f5f8;
+      --muted: #8c8fa1;
       --pink: #e85ca9;
-      --gold: #f3bf2e;
+      --gold: #f4c242;
       --teal: #24b496;
-      --ink: #121216;
+      --ink: #0a0b0f;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0; padding: 0 0 84px;
+      margin: 0;
+      padding: 0 0 84px;
       background:
-        radial-gradient(ellipse 90% 34% at 50% -6%, rgba(232, 92, 169, 0.11), transparent 70%),
-        radial-gradient(ellipse 70% 24% at 85% 4%, rgba(243, 191, 46, 0.06), transparent 65%),
+        radial-gradient(ellipse 85% 30% at 50% -6%, rgba(232, 92, 169, 0.09), transparent 72%),
         var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 14px; line-height: 1.42;
+      font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
       min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .num { font-variant-numeric: tabular-nums; }
+
     .topbar {
-      position: sticky; top: 0; z-index: 20;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 13px 16px;
-      background: rgba(18, 18, 22, 0.86);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      background: rgba(10, 11, 15, 0.84);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
-    .section-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+    .topbar-inner {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .section-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
     .user-lbl {
-      font-size: 12px; font-weight: 600; color: var(--muted);
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      padding: 4px 10px; border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 160px;
     }
     .user-lbl:empty { display: none; }
+
     .tabs {
-      display: flex; gap: 7px; padding: 12px 16px 4px;
-      max-width: 640px; margin: 0 auto;
-      overflow-x: auto; scrollbar-width: none;
+      display: flex;
+      gap: 6px;
+      padding: 12px 16px 2px;
+      max-width: 720px;
+      margin: 0 auto;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
     .tabs::-webkit-scrollbar { display: none; }
     .tabs.hidden { display: none; }
     .tab-btn {
-      flex: 1 0 auto; min-height: 38px; padding: 7px 14px; border-radius: 12px;
+      flex: 1 0 auto;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 12px;
       border: 1px solid var(--border);
-      background: linear-gradient(180deg, #1f1f27 0%, #191920 100%);
-      color: var(--muted); font-size: 13px; font-weight: 600;
-      cursor: pointer; white-space: nowrap;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-      transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+      background: var(--surface);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
     }
     .tab-btn:active { transform: scale(0.97); }
     .tab-btn.active {
-      background: linear-gradient(180deg, rgba(232, 92, 169, 0.16) 0%, rgba(232, 92, 169, 0.08) 100%);
-      color: #fff; border-color: var(--border-active);
-      box-shadow: 0 4px 14px rgba(232, 92, 169, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      background: rgba(232, 92, 169, 0.12);
+      color: #fff;
+      border-color: var(--border-active);
     }
-    .wrap { padding: 14px 16px; max-width: 640px; margin: 0 auto; }
-    .step-head {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; margin: 0 0 11px;
+
+    .wrap {
+      padding: 16px;
+      max-width: 720px;
+      margin: 0 auto;
     }
-    .step-left { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-    .step-num {
-      width: 21px; height: 21px; border-radius: 999px;
-      background: rgba(232, 92, 169, 0.16); color: var(--pink);
-      border: 1px solid rgba(232, 92, 169, 0.3);
-      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 0 12px;
     }
-    .step-time { font-size: 12px; color: var(--muted); }
+    .section-kicker {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+    .section-meta {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
     .search-wrap { position: relative; margin-bottom: 12px; }
     .search-ico {
-      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
-      color: var(--muted); pointer-events: none;
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
     }
     .search-box {
-      width: 100%; min-height: 44px; padding: 10px 14px 10px 38px;
-      border-radius: 14px; border: 1px solid var(--border);
-      background: var(--surface); color: var(--text); font-size: 14px; outline: none;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-      transition: border-color 0.15s ease;
-    }
-    .search-box:focus { border-color: var(--border-active); }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .country-btn {
-      min-height: 50px; padding: 11px 12px; border-radius: 14px;
+      width: 100%;
+      min-height: 46px;
+      padding: 11px 14px 11px 40px;
+      border-radius: 14px;
       border: 1px solid var(--border);
-      background: linear-gradient(180deg, #1f1f27 0%, #191920 100%);
-      color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.25;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      cursor: pointer; text-align: left;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-      transition: border-color 0.15s ease, transform 0.12s ease;
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .country-btn:hover { border-color: var(--border-active); }
-    .country-btn:active { transform: scale(0.98); }
-    .country-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .chev { color: var(--muted); font-size: 15px; line-height: 1; opacity: 0.7; }
+    .search-box::placeholder { color: #676a7a; }
+    .search-box:focus {
+      border-color: var(--border-active);
+      background: var(--surface-hover);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (min-width: 600px) {
+      .grid-3-sm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    .country-btn {
+      min-height: 58px;
+      padding: 12px 13px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+    }
+    .country-btn:hover { border-color: var(--border-active); background: var(--surface-hover); }
+    .country-btn:active { transform: scale(0.985); }
+    .country-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .country-name { font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--text); }
+    .country-from { font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+    .chev { color: #686b7b; font-size: 16px; line-height: 1; flex: 0 0 auto; }
+
     .flag-ico {
-      width: 25px; height: 18px; border-radius: 4px; flex: 0 0 auto;
-      display: inline-flex; align-items: center; justify-content: center;
-      overflow: hidden; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+      width: 28px;
+      height: 20px;
+      border-radius: 5px;
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     }
-    .sub-banner {
-      width: 100%; min-height: 86px; padding: 16px 18px; border-radius: 18px;
-      display: flex; align-items: center; justify-content: space-between; gap: 14px;
-      margin-bottom: 10px; cursor: pointer; text-align: left; color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 20px rgba(0, 0, 0, 0.28);
-      transition: transform 0.12s ease, filter 0.15s ease;
-      position: relative; overflow: hidden;
-    }
-    .sub-banner:active { transform: scale(0.985); }
-    .sub-banner-title { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
-    .sub-banner-sub { font-size: 12px; color: rgba(255, 255, 255, 0.76); margin-top: 3px; }
-    .sub-banner-logo {
-      flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.3));
-    }
+
     .back-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      background: linear-gradient(180deg, #1f1f27 0%, #191920 100%);
-      border: 1px solid var(--border); border-radius: 14px;
-      padding: 11px 13px; margin-bottom: 14px; cursor: pointer; color: var(--text);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      width: 100%;
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      cursor: pointer;
+      color: var(--text);
+      font-family: inherit;
+      transition: border-color 0.14s ease, background 0.14s ease;
     }
-    .back-bar-left { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
-    .back-pill {
-      font-size: 12px; font-weight: 600; color: var(--pink);
-      padding: 5px 10px; border-radius: 9px; background: rgba(232, 92, 169, 0.14);
-      border: 1px solid rgba(232, 92, 169, 0.25);
+    .back-bar:hover { border-color: var(--border-active); background: var(--surface-hover); }
+    .back-bar-left { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 800; }
+    .back-link {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--pink);
+      white-space: nowrap;
     }
+
     .vpn-hero {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 13px 14px; border-radius: 16px; margin-bottom: 14px;
-      background: linear-gradient(135deg, rgba(36, 180, 150, 0.12) 0%, rgba(27, 27, 34, 0.95) 60%);
-      border: 1px solid rgba(36, 180, 150, 0.26);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 16px;
+      border-radius: 18px;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, rgba(36, 180, 150, 0.11) 0%, #13151d 68%);
+      border: 1px solid rgba(36, 180, 150, 0.24);
     }
-    .status-dot {
-      width: 8px; height: 8px; border-radius: 999px; background: var(--teal);
-      box-shadow: 0 0 8px rgba(36, 180, 150, 0.75);
-      display: inline-block; flex: 0 0 auto;
-    }
+    .vpn-hero-title { font-size: 15px; font-weight: 800; color: #fff; letter-spacing: -0.01em; }
+    .vpn-hero-sub { font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+    .vpn-hero-eta { font-size: 12px; font-weight: 700; color: var(--teal); white-space: nowrap; }
+
     .tile {
-      background: linear-gradient(180deg, #1f1f27 0%, #191920 100%);
-      border: 1px solid var(--border); border-radius: 15px;
-      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-      cursor: pointer; text-align: left; color: var(--text);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      transition: border-color 0.15s ease, transform 0.12s ease;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      min-height: 108px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      font-family: inherit;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
     }
-    .tile:hover { border-color: var(--border-active); }
-    .tile:active { transform: scale(0.98); }
-    .tile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
-    .tile-main { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
-    .tile-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .tile-badge {
-      font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 7px;
-      background: rgba(243, 191, 46, 0.14); color: var(--gold);
-      border: 1px solid rgba(243, 191, 46, 0.26); white-space: nowrap;
+    .tile:hover { border-color: var(--border-active); background: var(--surface-hover); }
+    .tile:active { transform: scale(0.985); }
+    .tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .tile-main { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+    .tile-sub { font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 3px; }
+    .tile-save {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold);
+      white-space: nowrap;
     }
-    .tile-price { font-size: 15px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
-    .tile-usd { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+    .tile-price-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+    .tile-price { font-size: 16px; font-weight: 800; color: var(--gold); letter-spacing: -0.01em; }
+    .tile-usd { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+    .sub-banner {
+      width: 100%;
+      min-height: 92px;
+      padding: 18px 20px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      text-align: left;
+      color: #fff;
+      font-family: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.32);
+      transition: transform 0.12s ease, filter 0.14s ease;
+    }
+    .sub-banner:hover { filter: brightness(1.06); }
+    .sub-banner:active { transform: scale(0.985); }
+    .sub-banner-title { font-size: 17px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+    .sub-banner-sub { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.78); margin-top: 3px; }
+    .sub-banner-logo { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; }
+
     .card {
-      background: linear-gradient(180deg, #1e1e26 0%, #191920 100%);
-      border: 1px solid var(--border); border-radius: 16px;
-      padding: 15px; margin-bottom: 11px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
     }
-    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 11px; }
+    .field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
     .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
     .field input {
-      width: 100%; min-height: 44px; padding: 10px 13px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 14px; outline: none;
+      width: 100%;
+      min-height: 46px;
+      padding: 11px 14px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--inset);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
       transition: border-color 0.15s ease;
     }
     .field input:focus { border-color: var(--border-active); }
-    .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 11px; }
+
+    .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .toggle-btn {
-      min-height: 38px; border-radius: 11px; font-size: 12px; font-weight: 600;
-      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer;
-      transition: border-color 0.15s ease, color 0.15s ease;
+      min-height: 40px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--inset);
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
     }
     .toggle-btn.active {
-      border-color: var(--border-active); color: #fff;
+      border-color: var(--border-active);
+      color: #fff;
       background: rgba(232, 92, 169, 0.14);
     }
-    .btn {
-      min-height: 46px; padding: 11px 15px; border-radius: 13px; border: 0;
-      background: linear-gradient(135deg, #e85ca9 0%, #d24494 100%);
-      color: #fff; font-weight: 700; font-size: 13px;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-      transition: transform 0.12s ease, opacity 0.15s ease;
+
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 12px; }
+    .payout-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 13px;
+      background: rgba(244, 194, 66, 0.08);
+      border: 1px solid rgba(244, 194, 66, 0.22);
     }
-    .btn:active { transform: scale(0.985); }
-    .btn.gold {
-      background: linear-gradient(135deg, #f6c944 0%, #e4aa18 100%);
+
+    .btn {
+      min-height: 48px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 0;
+      background: var(--gold);
       color: var(--ink);
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease, opacity 0.14s ease, filter 0.14s ease;
+    }
+    .btn:hover { filter: brightness(1.05); }
+    .btn:active { transform: scale(0.985); }
+    .btn.primary-pink {
+      background: linear-gradient(135deg, #eb61ad 0%, #d44594 100%);
+      color: #fff;
     }
     .btn.sec {
-      background: linear-gradient(180deg, #272733 0%, #21212b 100%);
-      color: var(--text); border: 1px solid var(--border);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      background: var(--inset);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 700;
     }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .inline-msg {
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .inline-msg.err { color: #fb7185; }
+    .inline-msg.ok { color: var(--teal); }
+
     .modal-bg {
-      position: fixed; inset: 0; z-index: 50; background: rgba(8, 8, 12, 0.8);
-      backdrop-filter: blur(6px);
-      display: none; align-items: flex-end; justify-content: center; padding: 10px;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(6, 7, 10, 0.78);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    @media (min-width: 560px) {
+      .modal-bg { align-items: center; padding: 16px; }
     }
     .modal-bg.open { display: flex; }
     .modal {
-      width: 100%; max-width: 500px;
-      background: linear-gradient(180deg, #202029 0%, #18181f 100%);
+      width: 100%;
+      max-width: 460px;
+      background: #14161f;
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 22px; padding: 12px 16px 18px; max-height: 88vh; overflow-y: auto;
-      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.55);
+      border-radius: 24px 24px 0 0;
+      padding: 12px 18px 22px;
+      max-height: 88vh;
+      overflow-y: auto;
+      box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.65);
+    }
+    @media (min-width: 560px) {
+      .modal { border-radius: 22px; padding-top: 18px; }
+      .sheet-handle { display: none; }
     }
     .sheet-handle {
-      width: 38px; height: 4px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16); margin: 0 auto 12px;
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 0 auto 14px;
     }
-    .pay-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .pay-list { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+    .pay-row-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--inset);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+    }
+    .pay-row-btn:hover { border-color: var(--border-active); background: #202431; }
+    .pay-row-btn:active { transform: scale(0.985); }
+    .pay-row-btn.sbp {
+      background: linear-gradient(135deg, #e85ca9 0%, #cf408f 100%);
+      border-color: transparent;
+      color: #fff;
+    }
+    .pay-row-left { display: inline-flex; align-items: center; gap: 10px; }
+
     .copy-box {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 14px;
-      padding: 11px; display: flex; flex-direction: column; gap: 9px;
+      background: #0d0f15;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
     .copy-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding-bottom: 8px; border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--border);
     }
-    .copy-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .copy-row:last-of-type { border-bottom: 0; padding-bottom: 0; }
     .copy-val {
-      font-family: ui-monospace, monospace; font-size: 12px; color: var(--text);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      color: var(--text);
       word-break: break-all;
     }
-    .copy-lbl { font-size: 11px; color: var(--muted); }
+    .copy-lbl { font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
     .copy-btn {
-      flex: 0 0 auto; min-height: 30px; padding: 4px 10px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
-      font-size: 11px; font-weight: 600; cursor: pointer;
-    }
-    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 11px; }
-    .payout-strip {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 12px; border-radius: 12px;
-      background: rgba(243, 191, 46, 0.08); border: 1px solid rgba(243, 191, 46, 0.22);
+      flex: 0 0 auto;
+      min-height: 32px;
+      padding: 5px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--inset);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <div class="section-title" id="sectionTitle">eSIM</div>
-    <div class="user-lbl" id="userLabel"></div>
+    <div class="topbar-inner">
+      <div class="section-title" id="sectionTitle">eSIM</div>
+      <div class="user-lbl" id="userLabel"></div>
+    </div>
   </div>
 
   <div class="tabs" id="tabsBar">
@@ -277,13 +523,13 @@
     <button class="tab-btn" data-tab="sell">Продать ⭐</button>
   </div>
 
-  <div class="wrap" id="appRoot">Загрузка...</div>
+  <div class="wrap" id="appRoot">Загрузка каталога...</div>
 
-  <div class="modal-bg" id="checkoutModal">
+  <div class="modal-bg" id="checkoutModal" onclick="if(event.target===this)closeModal()">
     <div class="modal">
       <div class="sheet-handle"></div>
-      <div class="step-head" style="margin-bottom:8px;">
-        <strong id="modalTitle" style="font-size:15px;">Оплата</strong>
+      <div class="section-head" style="margin-bottom:6px;align-items:center;">
+        <strong id="modalTitle" style="font-size:16px;font-weight:800;letter-spacing:-0.01em;">Оплата</strong>
         <button class="copy-btn" onclick="closeModal()">Закрыть</button>
       </div>
       <div id="modalBody"></div>
@@ -298,6 +544,14 @@
     const allowedTabs = ["vpn", "esim", "subs", "sell"];
     let currentTab = allowedTabs.includes(urlParams.get("tab")) ? urlParams.get("tab") : "esim";
     const singleMode = urlParams.get("single") === "1";
+
+    // Подпись из URL для запусков из ReplyKeyboardMarkup (где Telegram не передаёт tg.initData)
+    const fallbackAuth = {
+      uid: urlParams.get("uid") || "",
+      un: urlParams.get("un") || "",
+      sig: urlParams.get("sig") || "",
+    };
+
     let currentEsimCountry = "turkey";
     let esimStep = "countries";
     let esimSearch = "";
@@ -317,9 +571,11 @@
       document.getElementById("tabsBar").classList.add("hidden");
     }
 
-    if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-      const u = tg.initDataUnsafe.user;
-      document.getElementById("userLabel").textContent = u.username ? "@" + u.username : (u.first_name || "");
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    if (tgUser) {
+      document.getElementById("userLabel").textContent = tgUser.username ? "@" + tgUser.username : (tgUser.first_name || "");
+    } else if (fallbackAuth.un) {
+      document.getElementById("userLabel").textContent = "@" + fallbackAuth.un.replace(/^@/, "");
     }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -340,7 +596,7 @@
     }
 
     function copyText(btn, text) {
-      navigator.clipboard.writeText(text);
+      if (navigator.clipboard) navigator.clipboard.writeText(text);
       const old = btn.textContent;
       btn.textContent = "✓ Скопировано";
       setTimeout(() => { btn.textContent = old; }, 1200);
@@ -348,27 +604,27 @@
 
     function flagSvg(code) {
       const svgs = {
-        turkey: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#E30A17"/><circle cx="10.2" cy="8.5" r="4.2" fill="#fff"/><circle cx="11.3" cy="8.5" r="3.4" fill="#E30A17"/><polygon points="15.8,8.5 13.7,9.2 14.5,7.1 14.5,9.9 13.7,7.8" fill="#fff"/></svg>`,
-        china: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#DE2910"/><polygon points="5,2.5 5.6,4.3 7.5,4.3 6,5.4 6.5,7.2 5,6.1 3.5,7.2 4,5.4 2.5,4.3 4.4,4.3" fill="#FFDE00"/><circle cx="9" cy="2.2" r="0.7" fill="#FFDE00"/><circle cx="10.4" cy="3.8" r="0.7" fill="#FFDE00"/><circle cx="10.2" cy="5.8" r="0.7" fill="#FFDE00"/><circle cx="8.8" cy="7.2" r="0.7" fill="#FFDE00"/></svg>`,
-        thailand: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#A51931"/><rect y="2.8" width="24" height="11.4" fill="#F4F5F8"/><rect y="5.6" width="24" height="5.8" fill="#2D2A4A"/></svg>`,
-        georgia: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#fff"/><rect x="10.2" width="3.6" height="17" fill="#FF0000"/><rect y="6.7" width="24" height="3.6" fill="#FF0000"/><rect x="4.2" y="2.3" width="2" height="2" fill="#FF0000"/><rect x="17.8" y="2.3" width="2" height="2" fill="#FF0000"/><rect x="4.2" y="12.7" width="2" height="2" fill="#FF0000"/><rect x="17.8" y="12.7" width="2" height="2" fill="#FF0000"/></svg>`,
-        vietnam: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#DA251D"/><polygon points="12,3.4 13.3,7.3 17.4,7.3 14.1,9.7 15.3,13.6 12,11.2 8.7,13.6 9.9,9.7 6.6,7.3 10.7,7.3" fill="#FFFF00"/></svg>`,
-        europe: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#003399"/><circle cx="12" cy="3.6" r="0.85" fill="#FFCC00"/><circle cx="14.5" cy="4.3" r="0.85" fill="#FFCC00"/><circle cx="16.3" cy="6.1" r="0.85" fill="#FFCC00"/><circle cx="17" cy="8.5" r="0.85" fill="#FFCC00"/><circle cx="16.3" cy="10.9" r="0.85" fill="#FFCC00"/><circle cx="14.5" cy="12.7" r="0.85" fill="#FFCC00"/><circle cx="12" cy="13.4" r="0.85" fill="#FFCC00"/><circle cx="9.5" cy="12.7" r="0.85" fill="#FFCC00"/><circle cx="7.7" cy="10.9" r="0.85" fill="#FFCC00"/><circle cx="7" cy="8.5" r="0.85" fill="#FFCC00"/><circle cx="7.7" cy="6.1" r="0.85" fill="#FFCC00"/><circle cx="9.5" cy="4.3" r="0.85" fill="#FFCC00"/></svg>`,
-        global: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#212530"/><circle cx="12" cy="8.5" r="5.5" fill="none" stroke="#24b496" stroke-width="1.3"/><ellipse cx="12" cy="8.5" rx="2.6" ry="5.5" fill="none" stroke="#24b496" stroke-width="1.1"/><line x1="6.5" y1="8.5" x2="17.5" y2="8.5" stroke="#24b496" stroke-width="1.1"/></svg>`,
-        nl: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="5.7" fill="#AE1C28"/><rect y="5.7" width="24" height="5.6" fill="#fff"/><rect y="11.3" width="24" height="5.7" fill="#21468B"/></svg>`,
-        ru: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="5.7" fill="#fff"/><rect y="5.7" width="24" height="5.6" fill="#0039A6"/><rect y="11.3" width="24" height="5.7" fill="#D52B1E"/></svg>`
+        turkey: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="17" fill="#E30A17"/><circle cx="10.2" cy="8.5" r="4.2" fill="#fff"/><circle cx="11.3" cy="8.5" r="3.4" fill="#E30A17"/><polygon points="15.8,8.5 13.7,9.2 14.5,7.1 14.5,9.9 13.7,7.8" fill="#fff"/></svg>`,
+        china: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="17" fill="#DE2910"/><polygon points="5,2.5 5.6,4.3 7.5,4.3 6,5.4 6.5,7.2 5,6.1 3.5,7.2 4,5.4 2.5,4.3 4.4,4.3" fill="#FFDE00"/><circle cx="9" cy="2.2" r="0.7" fill="#FFDE00"/><circle cx="10.4" cy="3.8" r="0.7" fill="#FFDE00"/><circle cx="10.2" cy="5.8" r="0.7" fill="#FFDE00"/><circle cx="8.8" cy="7.2" r="0.7" fill="#FFDE00"/></svg>`,
+        thailand: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="17" fill="#A51931"/><rect y="2.8" width="24" height="11.4" fill="#F4F5F8"/><rect y="5.6" width="24" height="5.8" fill="#2D2A4A"/></svg>`,
+        georgia: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="17" fill="#fff"/><rect x="10.2" width="3.6" height="17" fill="#FF0000"/><rect y="6.7" width="24" height="3.6" fill="#FF0000"/><rect x="4.2" y="2.3" width="2" height="2" fill="#FF0000"/><rect x="17.8" y="2.3" width="2" height="2" fill="#FF0000"/><rect x="4.2" y="12.7" width="2" height="2" fill="#FF0000"/><rect x="17.8" y="12.7" width="2" height="2" fill="#FF0000"/></svg>`,
+        vietnam: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="17" fill="#DA251D"/><polygon points="12,3.4 13.3,7.3 17.4,7.3 14.1,9.7 15.3,13.6 12,11.2 8.7,13.6 9.9,9.7 6.6,7.3 10.7,7.3" fill="#FFFF00"/></svg>`,
+        europe: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="17" fill="#003399"/><circle cx="12" cy="3.6" r="0.85" fill="#FFCC00"/><circle cx="14.5" cy="4.3" r="0.85" fill="#FFCC00"/><circle cx="16.3" cy="6.1" r="0.85" fill="#FFCC00"/><circle cx="17" cy="8.5" r="0.85" fill="#FFCC00"/><circle cx="16.3" cy="10.9" r="0.85" fill="#FFCC00"/><circle cx="14.5" cy="12.7" r="0.85" fill="#FFCC00"/><circle cx="12" cy="13.4" r="0.85" fill="#FFCC00"/><circle cx="9.5" cy="12.7" r="0.85" fill="#FFCC00"/><circle cx="7.7" cy="10.9" r="0.85" fill="#FFCC00"/><circle cx="7" cy="8.5" r="0.85" fill="#FFCC00"/><circle cx="7.7" cy="6.1" r="0.85" fill="#FFCC00"/><circle cx="9.5" cy="4.3" r="0.85" fill="#FFCC00"/></svg>`,
+        global: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="17" fill="#1b1f2c"/><circle cx="12" cy="8.5" r="5.5" fill="none" stroke="#24b496" stroke-width="1.3"/><ellipse cx="12" cy="8.5" rx="2.6" ry="5.5" fill="none" stroke="#24b496" stroke-width="1.1"/><line x1="6.5" y1="8.5" x2="17.5" y2="8.5" stroke="#24b496" stroke-width="1.1"/></svg>`,
+        nl: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="5.7" fill="#AE1C28"/><rect y="5.7" width="24" height="5.6" fill="#fff"/><rect y="11.3" width="24" height="5.7" fill="#21468B"/></svg>`,
+        ru: `<svg viewBox="0 0 24 17" width="28" height="20"><rect width="24" height="5.7" fill="#fff"/><rect y="5.7" width="24" height="5.6" fill="#0039A6"/><rect y="11.3" width="24" height="5.7" fill="#D52B1E"/></svg>`
       };
       return `<span class="flag-ico">${svgs[code] || svgs.global}</span>`;
     }
 
     function subBannerStyle(service) {
       if (service === "youtube") {
-        return "background:radial-gradient(circle at 88% 50%,rgba(255,45,60,0.28),transparent 52%),linear-gradient(125deg,#250b10 0%,#72101c 100%);border-color:rgba(255,64,74,0.3);";
+        return "background:radial-gradient(circle at 88% 50%,rgba(255,45,60,0.26),transparent 54%),linear-gradient(125deg,#250b10 0%,#72101c 100%);border-color:rgba(255,64,74,0.3);";
       }
       if (service === "spotify") {
-        return "background:radial-gradient(circle at 88% 50%,rgba(30,215,96,0.24),transparent 52%),linear-gradient(125deg,#082818 0%,#0b6838 100%);border-color:rgba(30,215,96,0.3);";
+        return "background:radial-gradient(circle at 88% 50%,rgba(30,215,96,0.22),transparent 54%),linear-gradient(125deg,#082818 0%,#0b6838 100%);border-color:rgba(30,215,96,0.3);";
       }
-      return "background:radial-gradient(circle at 88% 50%,rgba(229,9,20,0.26),transparent 52%),linear-gradient(125deg,#180b0f 0%,#5d0b14 100%);border-color:rgba(229,9,20,0.34);";
+      return "background:radial-gradient(circle at 88% 50%,rgba(229,9,20,0.24),transparent 54%),linear-gradient(125deg,#180b0f 0%,#5d0b14 100%);border-color:rgba(229,9,20,0.34);";
     }
 
     function subBannerLogoSvg(service) {
@@ -404,11 +660,18 @@
       return String(name || "").replace(/^[\u{1F1E6}-\u{1F1FF}]{2}\s*|^🌐\s*/u, "").trim();
     }
 
+    function minCountryPrice(code) {
+      const list = (catalog.products || []).filter(p => p.type === "esim" && p.country === code);
+      if (!list.length) return "";
+      const first = list[0];
+      return first.crypto_only || !first.amount ? `от $${Number(first.usdt).toFixed(2)}` : `от ${first.amount} ₽`;
+    }
+
     function priceBlock(p) {
       if (p.crypto_only || !p.amount) {
-        return `<div class="tile-price">$${Number(p.usdt).toFixed(2)}</div><div class="tile-usd">Только крипта</div>`;
+        return `<div class="tile-price-row"><span class="tile-price num">$${Number(p.usdt).toFixed(2)}</span><span class="tile-usd">крипта</span></div>`;
       }
-      return `<div class="tile-price">${p.amount} ₽</div><div class="tile-usd">$${Number(p.usdt).toFixed(2)}</div>`;
+      return `<div class="tile-price-row"><span class="tile-price num">${p.amount} ₽</span><span class="tile-usd num">$${Number(p.usdt).toFixed(2)}</span></div>`;
     }
 
     function render() {
@@ -422,9 +685,9 @@
             !esimSearch.trim() || c.name.toLowerCase().includes(esimSearch.trim().toLowerCase())
           );
           root.innerHTML = `
-            <div class="step-head">
-              <div class="step-left"><span class="step-num">1</span><span>Страна поездки</span></div>
-              <span class="step-time">Полуавтомат · 5–20 мин</span>
+            <div class="section-head">
+              <span class="section-kicker">01. Страна поездки</span>
+              <span class="section-meta">Полуавтомат · 5–20 мин</span>
             </div>
             <div class="search-wrap">
               <svg class="search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
@@ -433,7 +696,13 @@
             <div class="grid-2">
               ${countries.map(([code, c]) => `
                 <button class="country-btn" onclick="currentEsimCountry='${code}';esimStep='plans';render();">
-                  <span class="country-left">${flagSvg(code)}<span>${cleanCountryName(c.name)}</span></span>
+                  <span class="country-left">
+                    ${flagSvg(code)}
+                    <span style="min-width:0;">
+                      <div class="country-name">${cleanCountryName(c.name)}</div>
+                      <div class="country-from num">${minCountryPrice(code)}</div>
+                    </span>
+                  </span>
                   <span class="chev">›</span>
                 </button>
               `).join("")}
@@ -442,24 +711,24 @@
           const cObj = (catalog.countries || {})[currentEsimCountry] || { name: currentEsimCountry };
           const items = catalog.products.filter(p => p.type === "esim" && p.country === currentEsimCountry);
           root.innerHTML = `
-            <button class="back-bar" style="width:100%;" onclick="esimStep='countries';render();">
+            <button class="back-bar" onclick="esimStep='countries';render();">
               <span class="back-bar-left">${flagSvg(currentEsimCountry)}<span>${cleanCountryName(cObj.name)}</span></span>
-              <span class="back-pill">← Страны</span>
+              <span class="back-link">← Страны</span>
             </button>
-            <div class="step-head">
-              <div class="step-left"><span class="step-num">2</span><span>Выберите тариф</span></div>
-              <span class="step-time">Только интернет · 5–20 мин</span>
+            <div class="section-head">
+              <span class="section-kicker">02. Выберите тариф</span>
+              <span class="section-meta">Только интернет · 5–20 мин</span>
             </div>
-            <div class="grid-2">
+            <div class="grid-2 grid-3-sm">
               ${items.map(p => {
                 const parts = p.title.split("·").map(s => s.trim());
                 const mainLbl = parts[2] || parts[1] || p.title;
-                const subLbl = parts[1] && parts[2] ? `${parts[1]} · Только интернет` : "Только интернет";
+                const durationLbl = parts[1] && parts[2] ? parts[1] : "";
                 return `
                   <button class="tile" onclick="openBuy('${p.key}')">
                     <div>
                       <div class="tile-main">${mainLbl}</div>
-                      <div class="tile-sub">${subLbl}</div>
+                      ${durationLbl ? `<div class="tile-sub">${durationLbl}</div>` : ""}
                     </div>
                     <div>${priceBlock(p)}</div>
                   </button>`;
@@ -470,33 +739,28 @@
         const items = catalog.products.filter(p => p.type === "vpn");
         root.innerHTML = `
           <div class="vpn-hero">
-            <div style="display:flex;align-items:center;gap:10px;">
+            <div style="display:flex;align-items:center;gap:12px;">
               ${flagSvg("nl")}
               <div>
-                <div style="font-size:14px;font-weight:700;color:#fff;">Нидерланды · Амстердам</div>
-                <div class="tile-sub">До 2 устройств · Безлимит</div>
+                <div class="vpn-hero-title">Нидерланды · Амстердам</div>
+                <div class="vpn-hero-sub">До 2 устройств · Безлимит</div>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#24b496;">
-              <span class="status-dot"></span><span>1–5 мин</span>
-            </div>
+            <div class="vpn-hero-eta">1–5 мин</div>
           </div>
-          <div class="step-head">
-            <div class="step-left"><span class="step-num">1</span><span>Срок подключения</span></div>
-            <span class="step-time">Автомат</span>
+          <div class="section-head">
+            <span class="section-kicker">Выберите срок</span>
+            <span class="section-meta">Автовыдача</span>
           </div>
-          <div class="grid-2">
+          <div class="grid-2 grid-3-sm">
             ${items.map((p, idx) => {
               const period = (p.title.split("·")[1] || p.title).trim();
               const badge = idx === 1 ? "-20%" : idx === 2 ? "-25%" : "";
               return `
                 <button class="tile" onclick="openBuy('${p.key}')">
-                  <div>
-                    <div class="tile-top">
-                      <div class="tile-main">${period}</div>
-                      ${badge ? `<span class="tile-badge">${badge}</span>` : ""}
-                    </div>
-                    <div class="tile-sub">До 2 устройств</div>
+                  <div class="tile-top">
+                    <div class="tile-main">${period}</div>
+                    ${badge ? `<span class="tile-save">${badge}</span>` : ""}
                   </div>
                   <div>${priceBlock(p)}</div>
                 </button>`;
@@ -506,20 +770,19 @@
         const items = catalog.products.filter(p => p.type === "subscription");
         if (!selectedSubKey) {
           root.innerHTML = `
-            <div class="step-head">
-              <div class="step-left"><span class="step-num">1</span><span>Выберите сервис</span></div>
-              <span class="step-time">Полуавтомат · 1–15 мин (до 4 ч)</span>
+            <div class="section-head">
+              <span class="section-kicker">Выберите сервис</span>
+              <span class="section-meta">1–15 мин (до 4 ч)</span>
             </div>
             ${items.map(p => {
               const isYt = p.service === "youtube";
               const isSp = p.service === "spotify";
               const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Basic";
-              const subNote = `${p.amount} ₽ · 1 мес`;
               return `
                 <button class="sub-banner" style="${subBannerStyle(p.service)}" onclick="selectedSubKey='${p.key}';render();">
                   <div>
                     <div class="sub-banner-title">${shortTitle}</div>
-                    <div class="sub-banner-sub">${subNote}</div>
+                    <div class="sub-banner-sub num">${p.amount} ₽ · 1 мес</div>
                   </div>
                   ${subBannerLogoSvg(p.service)}
                 </button>`;
@@ -536,14 +799,14 @@
           const ph = isYt ? "name@gmail.com" : "email : password";
           const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Basic";
           root.innerHTML = `
-            <button class="back-bar" style="width:100%;" onclick="selectedSubKey=null;render();">
+            <button class="back-bar" onclick="selectedSubKey=null;render();">
               <span class="back-bar-left"><span>${shortTitle}</span></span>
-              <span class="back-pill">← Подписки</span>
+              <span class="back-link">← Подписки</span>
             </button>
             <div class="sub-banner" style="${subBannerStyle(p.service)}cursor:default;">
               <div>
                 <div class="sub-banner-title">${shortTitle}</div>
-                <div class="sub-banner-sub">${p.amount} ₽ · $${Number(p.usdt).toFixed(2)} · 1 мес</div>
+                <div class="sub-banner-sub num">${p.amount} ₽ · $${Number(p.usdt).toFixed(2)} · 1 мес</div>
               </div>
               ${subBannerLogoSvg(p.service)}
             </div>
@@ -558,52 +821,56 @@
                   <button type="button" class="toggle-btn ${ytKind === "Продление" ? "active" : ""}" onclick="ytKind='Продление';render();">Продление</button>
                 </div>
               ` : ""}
-              <button class="btn gold" style="width:100%;" onclick="submitSub('${p.key}', '${p.service || ""}')">Перейти к оплате · ${p.amount} ₽</button>
+              <button class="btn" style="width:100%;" onclick="submitSub('${p.key}', '${p.service || ""}')">Перейти к оплате · ${p.amount} ₽</button>
+              <div id="subErr" class="inline-msg err"></div>
             </div>`;
         }
       } else if (currentTab === "sell") {
         const s = catalog.sell_stars || { rate_usdt: 0.0108, min: 100, max: 2000 };
         root.innerHTML = `
-          <div class="step-head">
-            <div class="step-left"><span class="step-num">1</span><span>Количество звёзд</span></div>
-            <span class="step-time">Полуавтомат · 5–20 мин</span>
+          <div class="section-head">
+            <span class="section-kicker">01. Количество звёзд</span>
+            <span class="section-meta">Полуавтомат · 5–20 мин</span>
           </div>
           <div class="card">
             <div class="preset-row">
-              ${[100, 250, 500, 1000].map(q => `<button class="toggle-btn" onclick="document.getElementById('sellQty').value=${q};updateSellCalc();">${q} ⭐</button>`).join("")}
+              ${[100, 250, 500, 1000].map(q => `<button class="toggle-btn num" onclick="document.getElementById('sellQty').value=${q};updateSellCalc();">${q} ⭐</button>`).join("")}
             </div>
             <div class="field">
               <label>От ${s.min} до ${s.max} ⭐ (1 ⭐ = $${s.rate_usdt})</label>
-              <input id="sellQty" type="number" min="${s.min}" max="${s.max}" value="250" oninput="updateSellCalc()" />
+              <input id="sellQty" class="num" type="number" min="${s.min}" max="${s.max}" value="250" oninput="updateSellCalc()" />
             </div>
             <div class="payout-strip">
-              <span style="font-size:12px;color:#d6d4e0;font-weight:600;">К выплате в USDT (TON):</span>
-              <strong class="tile-price" id="sellOutUsdt">$${(250 * s.rate_usdt).toFixed(2)}</strong>
+              <span style="font-size:12px;color:#d6d8e4;font-weight:700;">К выплате в USDT (TON)</span>
+              <strong class="tile-price num" id="sellOutUsdt">$${(250 * s.rate_usdt).toFixed(2)}</strong>
             </div>
           </div>
-          <div class="step-head">
-            <div class="step-left"><span class="step-num">2</span><span>Реквизиты для выплаты</span></div>
+          <div class="section-head">
+            <span class="section-kicker">02. Реквизиты для выплаты</span>
           </div>
           <div class="card">
             <div class="field">
               <label>TON-кошелёк (UQ / EQ, 48 символов)</label>
-              <input id="sellWallet" placeholder="UQ..." />
+              <input id="sellWallet" class="mono" placeholder="UQ..." />
             </div>
             <div class="field">
               <label>Телефон или @username</label>
               <input id="sellPhone" placeholder="+7..." />
             </div>
-            <button class="btn" style="width:100%;" onclick="submitSellStars()">Продать звёзды</button>
+            <button class="btn primary-pink" style="width:100%;" onclick="submitSellStars()">Продать звёзды</button>
+            <div id="sellMsg" class="inline-msg"></div>
           </div>`;
       }
     }
 
     function submitSub(prodKey, service) {
       const val = (document.getElementById("subInput_" + prodKey).value || "").trim();
+      const errEl = document.getElementById("subErr");
       if (!val) {
-        alert("Заполните данные для оформления");
+        if (errEl) errEl.textContent = "Заполните данные для оформления";
         return;
       }
+      if (errEl) errEl.textContent = "";
       const details = service === "youtube" ? `${val} (${ytKind})` : val;
       openBuy(prodKey, "", details);
     }
@@ -641,7 +908,7 @@
             </div>
             <button class="copy-btn" onclick="copyText(this, '${info.memo}')">Копировать</button>
           </div>
-          <a class="btn gold" style="width:100%;" href="${info.ton_link}">Оплатить ${coin}</a>
+          <a class="btn" style="width:100%;" href="${info.ton_link}">Оплатить ${coin}</a>
         </div>`;
     }
 
@@ -658,6 +925,9 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           initData: tg ? tg.initData : "",
+          uid: fallbackAuth.uid,
+          un: fallbackAuth.un,
+          sig: fallbackAuth.sig,
           prod_key: prodKey,
           target_user: targetUser.trim(),
           details: details.trim(),
@@ -665,43 +935,51 @@
       });
       const data = await res.json();
       if (!data.ok) {
-        body.innerHTML = `<div class="tile-sub">${data.error || "Ошибка"}</div>`;
+        body.innerHTML = `<div class="inline-msg err">${data.error || "Ошибка создания счёта"}</div>`;
         return;
       }
       const opts = data.options || {};
       currentTonData = data.ton_options || {};
-      let html = `<div class="tile-sub">Заказ #${data.order_id}</div><div class="pay-list">`;
+      let html = `<div class="tile-sub num">Заказ #${data.order_id}</div><div class="pay-list">`;
       if (opts.coinso) {
-        html += `<a class="btn" style="gap:8px;justify-content:space-between;" href="${opts.coinso.url}" target="_blank"><span style="display:inline-flex;align-items:center;gap:8px;">${flagSvg("ru")} <span>СБП · QR / выбор банка РФ</span></span><span>${data.product.amount} ₽</span></a>`;
+        html += `<a class="pay-row-btn sbp" href="${opts.coinso.url}" target="_blank"><span class="pay-row-left">${flagSvg("ru")} <span>СБП · QR / банк РФ</span></span><span class="num">${data.product.amount} ₽</span></a>`;
       }
       if (opts.cryptobot) {
-        html += `<a class="btn sec" style="justify-content:space-between;" href="${opts.cryptobot.url}" target="_blank"><span>💎 CryptoBot (счёт в боте)</span><span>${data.product.usdt} USDT</span></a>`;
+        html += `<a class="pay-row-btn" href="${opts.cryptobot.url}" target="_blank"><span>💎 CryptoBot</span><span class="num">${data.product.usdt} USDT</span></a>`;
       }
       if (opts.xrocket) {
-        html += `<a class="btn sec" style="justify-content:space-between;" href="${opts.xrocket.url}" target="_blank"><span>🚀 xRocket (счёт в боте)</span><span>${data.product.usdt} USDT</span></a>`;
+        html += `<a class="pay-row-btn" href="${opts.xrocket.url}" target="_blank"><span>🚀 xRocket</span><span class="num">${data.product.usdt} USDT</span></a>`;
       }
       if (currentTonData.USDT) {
-        html += `<button class="btn sec" style="justify-content:space-between;" onclick="showTonDetails('USDT')"><span>🟢 USDT (TON)</span><span>${currentTonData.USDT.amount} USDT</span></button>`;
+        html += `<button class="pay-row-btn" onclick="showTonDetails('USDT')"><span>🟢 USDT (TON)</span><span class="num">${currentTonData.USDT.amount} USDT</span></button>`;
       }
       if (currentTonData.GRAM) {
-        html += `<button class="btn sec" style="justify-content:space-between;" onclick="showTonDetails('GRAM')"><span>🔵 GRAM (TON)</span><span>${currentTonData.GRAM.amount} GRAM</span></button>`;
+        html += `<button class="pay-row-btn" onclick="showTonDetails('GRAM')"><span>🔵 GRAM (TON)</span><span class="num">${currentTonData.GRAM.amount} GRAM</span></button>`;
       }
       html += `<div id="tonDetailsBox"></div>`;
-      html += `<button class="btn sec" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить перевод</button>`;
-      html += `<div id="statusRes" class="tile-sub"></div></div>`;
+      html += `<button class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить перевод</button>`;
+      html += `<div id="statusRes" class="inline-msg"></div></div>`;
       body.innerHTML = html;
     }
 
     async function checkOrderStatus(orderId) {
       const el = document.getElementById("statusRes");
-      el.textContent = "Проверяем...";
+      el.className = "inline-msg";
+      el.textContent = "Проверяем платёж...";
       const res = await fetch("/api/miniapp/order/status?order_id=" + encodeURIComponent(orderId), {
-        headers: { "X-Telegram-Init-Data": tg ? tg.initData : "" }
+        headers: {
+          "X-Telegram-Init-Data": tg ? tg.initData : "",
+          "X-Webapp-Uid": fallbackAuth.uid,
+          "X-Webapp-Un": fallbackAuth.un,
+          "X-Webapp-Sig": fallbackAuth.sig,
+        }
       });
       const data = await res.json();
       if (data.status === "paid" || data.status === "completed") {
-        el.innerHTML = "<strong style='color:#24b496'>✅ Оплачено! Проверьте чат с ботом.</strong>";
+        el.className = "inline-msg ok";
+        el.textContent = "✅ Оплачено! Проверьте чат с ботом.";
       } else {
+        el.className = "inline-msg";
         el.textContent = "⏳ Оплата пока не поступила.";
       }
     }
@@ -710,11 +988,19 @@
       const qty = Number(document.getElementById("sellQty").value || 0);
       const wallet = document.getElementById("sellWallet").value.trim();
       const phone = document.getElementById("sellPhone").value.trim();
+      const msgEl = document.getElementById("sellMsg");
+      if (msgEl) {
+        msgEl.className = "inline-msg";
+        msgEl.textContent = "Создаём заявку...";
+      }
       const res = await fetch("/api/miniapp/sell-stars", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           initData: tg ? tg.initData : "",
+          uid: fallbackAuth.uid,
+          un: fallbackAuth.un,
+          sig: fallbackAuth.sig,
           stars_amount: qty,
           ton_wallet: wallet,
           phone: phone,
@@ -722,13 +1008,17 @@
       });
       const data = await res.json();
       if (!data.ok) {
-        alert(data.error || "Ошибка");
+        if (msgEl) {
+          msgEl.className = "inline-msg err";
+          msgEl.textContent = data.error || "Ошибка оформления";
+        }
         return;
       }
       if (tg && tg.openInvoice) {
         tg.openInvoice(data.invoice_link, function(status) {
-          if (status === "paid") {
-            alert("Готово! Ожидайте " + data.payout_usdt + " USDT (5–20 мин).");
+          if (status === "paid" && msgEl) {
+            msgEl.className = "inline-msg ok";
+            msgEl.textContent = "Готово! Ожидайте " + data.payout_usdt + " USDT (5–20 мин).";
           }
         });
       } else {

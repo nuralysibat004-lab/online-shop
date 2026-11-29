@@ -14,8 +14,14 @@ ADMIN_PASSWORD = PASSWORD
 
 # Крипто-шлюзы и автовыдача
 CRYPTO_BOT_TOKEN = os.getenv("CRYPTO_BOT_TOKEN", "").strip()
-XROCKET_API_KEY = os.getenv("XROCKET_API_KEY", "").strip()
-XROCKET_API_URL = os.getenv("XROCKET_API_URL", "https://pay.xrocket.tg").strip().rstrip("/")
+XROCKET_API_KEY = (
+    os.getenv("XROCKET_API_KEY")
+    or os.getenv("XROCKET_API_TOKEN")
+    or os.getenv("XROCKET_TOKEN")
+    or os.getenv("ROCKET_PAY_KEY")
+    or ""
+).strip()
+XROCKET_API_URL = os.getenv("XROCKET_API_URL", "https://pay.xrocket.tg/api").strip().rstrip("/")
 
 # Прямые переводы в сети TON (TON / USDT-TON / GRAM-TON)
 TON_WALLET_ADDRESS = os.getenv("TON_WALLET_ADDRESS", "").strip()

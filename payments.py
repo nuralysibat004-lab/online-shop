@@ -170,17 +170,22 @@ async def check_coinso_status(invoice_uuid: str) -> dict:
         return {"ok": False, "is_paid": False}
 
 
+def _xrocket_tg_base() -> str:
+    base = XROCKET_API_URL.rstrip("/")
+    return base if base.endswith("/api") else f"{base}/api"
+
+
 async def create_xrocket_invoice(
     amount: float,
     currency: str = "USDT",
     description: str = "",
     payload_str: str = "",
 ) -> dict:
-    """Создаёт счёт на оплату через xRocket Pay (поддерживает Rocket-Pay-Key и v1 Bearer API)"""
+    """Создаёт счёт на оплату через xRocket Pay (поддерживает /api/tg-invoices и v1 Exchange Pay API)"""
     if not is_xrocket_configured():
         return {"ok": False, "error": "XROCKET_API_KEY не настроен"}
 
-    # 1. Пробуем классический эндпоинт pay.xrocket.tg/tg-invoices
+    api_base = _xrocket_tg_base()
     headers = {
         "Rocket-Pay-Key": XROCKET_API_KEY,
         "Content-Type": "application/json",
@@ -194,27 +199,35 @@ async def create_xrocket_invoice(
         "numPayments": 1,
         "expiredIn": 1800,
     }
-    url = f"{XROCKET_API_URL}/tg-invoices"
+    url = f"{api_base}/tg-invoices"
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
             async with session.post(url, json=body, headers=headers) as resp:
                 data = await resp.json(content_type=None)
-                inner = data.get("data") if isinstance(data, dict) else None
-                if resp.status in (200, 201) and isinstance(inner, dict) and inner.get("link"):
+                inner = (
+                    (data.get("data") or data.get("result") or data)
+                    if isinstance(data, dict)
+                    else None
+                )
+                link = (
+                    str(inner.get("link") or inner.get("payUrl") or inner.get("url") or "").strip()
+                    if isinstance(inner, dict)
+                    else ""
+                )
+                if resp.status in (200, 201) and link:
                     return {
                         "ok": True,
                         "provider": "xrocket",
-                        "invoice_id": str(inner["id"]),
-                        "url": str(inner["link"]),
+                        "invoice_id": str(inner.get("id") or ""),
+                        "url": link,
                         "raw": inner,
                     }
-                if resp.status not in (401, 403):
-                    logger.warning("xRocket create invoice HTTP %s: %s", resp.status, data)
-                    return {"ok": False, "error": f"xRocket HTTP {resp.status}"}
+                logger.warning("xRocket tg-invoices HTTP %s (%s): %s", resp.status, url, data)
 
-            # 2. Fallback на новый xRocket Exchange Pay API v1 (Bearer token)
+            # 2. Fallback на новый xRocket Exchange Pay API v1 (Bearer / Rocket-Pay-Key)
             v1_headers = {
                 "Authorization": f"Bearer {XROCKET_API_KEY}",
+                "Rocket-Pay-Key": XROCKET_API_KEY,
                 "Content-Type": "application/json",
                 "Accept": "application/json",
             }
@@ -227,13 +240,22 @@ async def create_xrocket_invoice(
             }
             async with session.post("https://pay.api.xrocket.exchange/api/v1/invoices", json=v1_body, headers=v1_headers) as resp2:
                 data2 = await resp2.json(content_type=None)
-                inner2 = data2.get("data") if isinstance(data2, dict) and isinstance(data2.get("data"), dict) else data2
-                if resp2.status in (200, 201) and isinstance(inner2, dict) and (inner2.get("link") or inner2.get("url")):
+                inner2 = (
+                    (data2.get("data") or data2.get("result") or data2)
+                    if isinstance(data2, dict)
+                    else None
+                )
+                link2 = (
+                    str(inner2.get("link") or inner2.get("url") or inner2.get("payUrl") or "").strip()
+                    if isinstance(inner2, dict)
+                    else ""
+                )
+                if resp2.status in (200, 201) and link2:
                     return {
                         "ok": True,
                         "provider": "xrocket",
                         "invoice_id": str(inner2.get("id") or ""),
-                        "url": str(inner2.get("link") or inner2.get("url")),
+                        "url": link2,
                         "raw": inner2,
                     }
                 logger.warning("xRocket v1 invoice HTTP %s: %s", resp2.status, data2)
@@ -244,32 +266,49 @@ async def create_xrocket_invoice(
 
 
 async def check_xrocket_invoice(invoice_id: str) -> dict:
-    """Проверяет статус инвойса xRocket Pay (GET /tg-invoices/{id})"""
+    """Проверяет статус инвойса xRocket Pay (GET /api/tg-invoices/{id} + v1 fallback)"""
     if not is_xrocket_configured() or not invoice_id:
         return {"ok": False, "is_paid": False}
 
+    api_base = _xrocket_tg_base()
     headers = {
         "Rocket-Pay-Key": XROCKET_API_KEY,
         "Accept": "application/json",
     }
-    url = f"{XROCKET_API_URL}/tg-invoices/{invoice_id}"
+    url = f"{api_base}/tg-invoices/{invoice_id}"
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as session:
             async with session.get(url, headers=headers) as resp:
-                if resp.status != 200:
-                    return {"ok": False, "is_paid": False}
-                data = await resp.json(content_type=None)
-                inner = data.get("data") if isinstance(data, dict) else {}
-                st = str((inner or {}).get("status") or "").strip().lower()
-                return {
-                    "ok": True,
-                    "is_paid": st == "paid",
-                    "payload": str((inner or {}).get("payload") or ""),
-                    "data": inner,
-                }
+                if resp.status == 200:
+                    data = await resp.json(content_type=None)
+                    inner = (data.get("data") or data.get("result") or data) if isinstance(data, dict) else {}
+                    st = str((inner or {}).get("status") or "").strip().lower()
+                    return {
+                        "ok": True,
+                        "is_paid": st in ("paid", "completed", "success"),
+                        "payload": str((inner or {}).get("payload") or ""),
+                        "data": inner,
+                    }
+
+            v1_headers = {
+                "Authorization": f"Bearer {XROCKET_API_KEY}",
+                "Rocket-Pay-Key": XROCKET_API_KEY,
+                "Accept": "application/json",
+            }
+            async with session.get(f"https://pay.api.xrocket.exchange/api/v1/invoices/{invoice_id}", headers=v1_headers) as resp2:
+                if resp2.status == 200:
+                    data2 = await resp2.json(content_type=None)
+                    inner2 = (data2.get("data") or data2.get("result") or data2) if isinstance(data2, dict) else {}
+                    st2 = str((inner2 or {}).get("status") or "").strip().lower()
+                    return {
+                        "ok": True,
+                        "is_paid": st2 in ("paid", "completed", "success"),
+                        "payload": str((inner2 or {}).get("clientInvoiceId") or ""),
+                        "data": inner2,
+                    }
     except Exception as e:
         logger.warning("xRocket check (%s) error: %s", invoice_id, e)
-        return {"ok": False, "is_paid": False}
+    return {"ok": False, "is_paid": False}
 
 
 async def get_ton_usd_rate(token_symbol: str = "TON") -> float:
