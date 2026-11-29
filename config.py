@@ -21,7 +21,8 @@ XROCKET_API_KEY = (
     or os.getenv("ROCKET_PAY_KEY")
     or ""
 ).strip()
-XROCKET_API_URL = os.getenv("XROCKET_API_URL", "https://pay.xrocket.tg/api").strip().rstrip("/")
+XROCKET_API_URL = os.getenv("XROCKET_API_URL", "https://pay.api.xrocket.exchange/api/v1").strip().rstrip("/")
+XROCKET_WEBHOOK_SECRET = os.getenv("XROCKET_WEBHOOK_SECRET", "").strip()
 
 # Прямые переводы в сети TON (TON / USDT-TON / GRAM-TON)
 TON_WALLET_ADDRESS = os.getenv("TON_WALLET_ADDRESS", "").strip()
@@ -32,6 +33,25 @@ TON_API_KEY = os.getenv("TON_API_KEY", "").strip()
 COINSO_PROJECT_ID = os.getenv("COINSO_PROJECT_ID", "").strip()
 COINSO_SECRET_KEY = os.getenv("COINSO_SECRET_KEY", "").strip()
 COINSO_API_URL = os.getenv("COINSO_API_URL", "https://coinso.io/api").strip().rstrip("/")
+
+# Ограничения и комиссии платёжных шлюзов
+MIN_COINSO_SBP_RUB = int(os.getenv("MIN_COINSO_SBP_RUB", "100"))
+FEE_CRYPTOBOT_PCT = float(os.getenv("FEE_CRYPTOBOT_PCT", "3.0"))
+FEE_XROCKET_PCT = float(os.getenv("FEE_XROCKET_PCT", "1.5"))
+
+
+def calc_gateway_usdt(base_usdt: float, provider: str) -> float:
+    """Рассчитывает итоговую сумму в USDT с учётом комиссии шлюза."""
+    amt = float(base_usdt or 0)
+    if amt <= 0:
+        return 0.0
+    p = provider.lower().strip()
+    if p == "cryptobot":
+        return round(amt * (1.0 + FEE_CRYPTOBOT_PCT / 100.0), 2)
+    if p == "xrocket":
+        return round(amt * (1.0 + FEE_XROCKET_PCT / 100.0), 2)
+    return round(amt, 2)
+
 
 # Автовыдача Stars / Premium
 GRAMIX_API_KEY = os.getenv("GRAMIX_API_KEY", "").strip()

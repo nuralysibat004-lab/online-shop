@@ -506,6 +506,90 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .qr-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .qr-panel img {
+      width: 168px;
+      height: 168px;
+      border-radius: 12px;
+      background: #fff;
+      padding: 6px;
+      display: block;
+    }
+    .qr-hint {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .pay-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+    .pay-fee {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .pay-row-btn.sbp .pay-fee { color: rgba(255, 255, 255, 0.82); }
+    .sbp-note {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .captcha-box {
+      background: #0d0f15;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 12px;
+      text-align: center;
+    }
+    .captcha-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .captcha-prompt {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-top: 6px;
+    }
+    .captcha-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .captcha-btn {
+      min-height: 54px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--inset);
+      font-size: 24px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .captcha-btn:hover { border-color: var(--border-active); background: #222634; }
+    .captcha-btn:active { transform: scale(0.95); }
   </style>
 </head>
 <body>
@@ -881,44 +965,238 @@
       document.getElementById("sellOutUsdt").textContent = "$" + (qty * rate).toFixed(2);
     }
 
+    function openGatewayUrl(url) {
+      if (!url) return;
+      if (url.startsWith("https://t.me/") && tg && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(url);
+        return;
+      }
+      if (tg && typeof tg.openLink === "function") {
+        tg.openLink(url, { try_instant_view: false });
+        return;
+      }
+      window.open(url, "_blank", "noopener");
+    }
+
+    function openTonPay(coin) {
+      const info = currentTonData[coin];
+      if (!info) return;
+      let targetUrl = info.tonkeeper_url || "";
+      if (!targetUrl && info.ton_link) {
+        targetUrl = info.ton_link.replace(/^ton:\/\/transfer\//i, "https://app.tonkeeper.com/transfer/");
+      }
+      if (!targetUrl) return;
+      if (tg && typeof tg.openLink === "function") {
+        tg.openLink(targetUrl, { try_instant_view: false });
+      } else {
+        window.open(targetUrl, "_blank", "noopener");
+      }
+    }
+
     function showTonDetails(coin) {
       const box = document.getElementById("tonDetailsBox");
       const info = currentTonData[coin];
       if (!box || !info) return;
+      const qrSrc = info.qr_url || ("/api/qr?data=" + encodeURIComponent(info.ton_link || ""));
       box.innerHTML = `
         <div class="copy-box">
+          ${qrSrc ? `
+            <div class="qr-panel">
+              <img src="${qrSrc}" alt="QR ${coin}" onerror="this.parentElement.style.display='none'" />
+              <div class="qr-hint">Отсканируйте QR-код кошельком — сумма и MEMO подставятся автоматически</div>
+            </div>
+          ` : ""}
           <div class="copy-row">
             <div>
               <div class="copy-lbl">Сумма (${coin})</div>
               <div class="copy-val">${info.amount} ${coin}</div>
             </div>
-            <button class="copy-btn" onclick="copyText(this, '${info.amount}')">Копировать</button>
+            <button type="button" class="copy-btn" onclick="copyText(this, '${info.amount}')">Копировать</button>
           </div>
           <div class="copy-row">
             <div>
               <div class="copy-lbl">Кошелёк</div>
               <div class="copy-val">${info.wallet}</div>
             </div>
-            <button class="copy-btn" onclick="copyText(this, '${info.wallet}')">Копировать</button>
+            <button type="button" class="copy-btn" onclick="copyText(this, '${info.wallet}')">Копировать</button>
           </div>
           <div class="copy-row">
             <div>
-              <div class="copy-lbl">MEMO / Тег</div>
+              <div class="copy-lbl">MEMO / Тег (обязательно)</div>
               <div class="copy-val">${info.memo}</div>
             </div>
-            <button class="copy-btn" onclick="copyText(this, '${info.memo}')">Копировать</button>
+            <button type="button" class="copy-btn" onclick="copyText(this, '${info.memo}')">Копировать</button>
           </div>
-          <a class="btn" style="width:100%;" href="${info.ton_link}">Оплатить ${coin}</a>
+          <button type="button" class="btn" style="width:100%;" onclick="openTonPay('${coin}')">⚡ Оплатить ${coin} (Tonkeeper)</button>
         </div>`;
     }
 
-    async function openBuy(prodKey, targetUser = "", details = "") {
-      const product = catalog.products.find(x => x.key === prodKey);
-      const modal = document.getElementById("checkoutModal");
+    let currentTonData = {};
+    let checkoutDraft = null;
+    let statusPollTimer = null;
+
+    function stopOrderPolling() {
+      if (statusPollTimer) {
+        clearInterval(statusPollTimer);
+        statusPollTimer = null;
+      }
+    }
+
+    function calcFeeUsdt(baseUsdt, pct) {
+      return (Math.round(Number(baseUsdt || 0) * (1 + Number(pct || 0) / 100) * 100) / 100).toFixed(2);
+    }
+
+    function openBuy(prodKey, targetUser = "", details = "") {
+      stopOrderPolling();
+      const product = (catalog.products || []).find(x => x.key === prodKey);
+      if (!product) return;
+      checkoutDraft = {
+        prodKey,
+        product,
+        targetUser: String(targetUser || "").trim(),
+        details: String(details || "").trim(),
+      };
+      document.getElementById("modalTitle").textContent = product.title;
+      document.getElementById("checkoutModal").classList.add("open");
+      renderMethodPicker();
+    }
+
+    function renderMethodPicker() {
+      if (!checkoutDraft) return;
+      const p = checkoutDraft.product;
       const body = document.getElementById("modalBody");
-      document.getElementById("modalTitle").textContent = product ? product.title : "Оплата";
-      body.innerHTML = "<div class='tile-sub'>Создаём счёт...</div>";
-      modal.classList.add("open");
+      const gw = catalog.gateways || {};
+      const rules = catalog.pricing_rules || {
+        min_sbp_rub: 100,
+        fee_cryptobot_pct: 3,
+        fee_xrocket_pct: 1.5,
+        gram_buffer_pct: 7,
+        ton_usd_rate: 0.95,
+      };
+      const minSbp = Number(rules.min_sbp_rub || 100);
+      const cbotPct = Number(rules.fee_cryptobot_pct || 3);
+      const xrPct = Number(rules.fee_xrocket_pct || 1.5);
+      const tonRate = Math.max(Number(rules.ton_usd_rate || 0.95), 0.01);
+      const gramEst = ((Number(p.usdt || 0) * (1 + Number(rules.gram_buffer_pct || 7) / 100)) / tonRate).toFixed(2);
+      const cbotAmt = calcFeeUsdt(p.usdt, cbotPct);
+      const xrAmt = calcFeeUsdt(p.usdt, xrPct);
+
+      let html = `<div class="tile-sub">Шаг 1 · Выберите способ оплаты (итого с комиссией)</div><div class="pay-list">`;
+
+      if (!p.crypto_only && gw.coinso) {
+        if (Number(p.amount || 0) >= minSbp) {
+          html += `
+            <button type="button" class="pay-row-btn sbp" onclick="startCaptchaForMethod('coinso')">
+              <span class="pay-row-left">
+                ${flagSvg("ru")}
+                <span class="pay-meta">
+                  <span>СБП · QR / банк РФ</span>
+                  <span class="pay-fee">Комиссия 0% · от ${minSbp} ₽</span>
+                </span>
+              </span>
+              <span class="num">${p.amount} ₽</span>
+            </button>`;
+        } else if (Number(p.amount || 0) > 0) {
+          html += `<div class="sbp-note">ℹ️ СБП доступен для заказов от ${minSbp} ₽ (выберите крипту ниже).</div>`;
+        }
+      }
+
+      if (gw.cryptobot) {
+        html += `
+          <button type="button" class="pay-row-btn" onclick="startCaptchaForMethod('cryptobot')">
+            <span class="pay-row-left">
+              <span>💎</span>
+              <span class="pay-meta">
+                <span>CryptoBot</span>
+                <span class="pay-fee">Комиссия шлюза +${cbotPct}%</span>
+              </span>
+            </span>
+            <span class="num">${cbotAmt} USDT</span>
+          </button>`;
+      }
+
+      if (gw.xrocket) {
+        html += `
+          <button type="button" class="pay-row-btn" onclick="startCaptchaForMethod('xrocket')">
+            <span class="pay-row-left">
+              <span>🚀</span>
+              <span class="pay-meta">
+                <span>xRocket Pay</span>
+                <span class="pay-fee">Комиссия шлюза +${xrPct}% · авто</span>
+              </span>
+            </span>
+            <span class="num">${xrAmt} USDT</span>
+          </button>`;
+      }
+
+      if (gw.ton_direct) {
+        html += `
+          <button type="button" class="pay-row-btn" onclick="startCaptchaForMethod('usdt')">
+            <span class="pay-row-left">
+              <span>🟢</span>
+              <span class="pay-meta">
+                <span>USDT (TON)</span>
+                <span class="pay-fee">Комиссия 0% · QR-код</span>
+              </span>
+            </span>
+            <span class="num">${Number(p.usdt).toFixed(2)} USDT</span>
+          </button>
+          <button type="button" class="pay-row-btn" onclick="startCaptchaForMethod('gram')">
+            <span class="pay-row-left">
+              <span>🔵</span>
+              <span class="pay-meta">
+                <span>GRAM (TON)</span>
+                <span class="pay-fee">Буфер курса +7% · QR-код</span>
+              </span>
+            </span>
+            <span class="num">~${gramEst} GRAM</span>
+          </button>`;
+      }
+
+      html += `</div>`;
+      body.innerHTML = html;
+    }
+
+    async function startCaptchaForMethod(method, warnMsg = "") {
+      if (!checkoutDraft) return;
+      const body = document.getElementById("modalBody");
+      body.innerHTML = `<div class="tile-sub">Загружаем проверку безопасности...</div>`;
+      try {
+        const res = await fetch("/api/miniapp/captcha");
+        const cap = await res.json();
+        if (!cap.ok) throw new Error("captcha_err");
+        window._activeCaptcha = { method, token: cap.token, choices: cap.choices || [] };
+        const methodTitle = {
+          coinso: "🇷🇺 СБП",
+          cryptobot: "💎 CryptoBot",
+          xrocket: "🚀 xRocket Pay",
+          usdt: "🟢 USDT (TON)",
+          gram: "🔵 GRAM (TON)",
+        }[method] || method;
+        body.innerHTML = `
+          <div class="tile-sub">Шаг 2 · Способ: <strong style="color:#fff;">${methodTitle}</strong></div>
+          <div class="captcha-box">
+            <div class="captcha-title">🛡 Проверка на человека</div>
+            ${warnMsg ? `<div class="inline-msg err" style="margin-top:6px;">${warnMsg}</div>` : ""}
+            <div class="captcha-prompt">${cap.prompt}</div>
+            <div class="captcha-grid">
+              ${(cap.choices || []).map((em, idx) => `<button type="button" class="captcha-btn" onclick="submitCaptchaPick(${idx})">${em}</button>`).join("")}
+            </div>
+          </div>
+          <button type="button" class="btn sec" style="width:100%;margin-top:12px;" onclick="renderMethodPicker()">← Другой способ</button>
+        `;
+      } catch (_e) {
+        body.innerHTML = `<div class="inline-msg err">Не удалось загрузить проверку. Попробуйте снова.</div>
+          <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">← Назад</button>`;
+      }
+    }
+
+    async function submitCaptchaPick(choiceIdx) {
+      if (!checkoutDraft || !window._activeCaptcha) return;
+      const { method, token, choices } = window._activeCaptcha;
+      const picked = choices[choiceIdx];
+      const body = document.getElementById("modalBody");
+      body.innerHTML = `<div class="tile-sub">Создаём счёт...</div>`;
 
       const res = await fetch("/api/miniapp/order", {
         method: "POST",
@@ -928,59 +1206,102 @@
           uid: fallbackAuth.uid,
           un: fallbackAuth.un,
           sig: fallbackAuth.sig,
-          prod_key: prodKey,
-          target_user: targetUser.trim(),
-          details: details.trim(),
+          prod_key: checkoutDraft.prodKey,
+          target_user: checkoutDraft.targetUser,
+          details: checkoutDraft.details,
+          method: method,
+          captcha_token: token,
+          captcha_pick: picked,
         }),
       });
       const data = await res.json();
       if (!data.ok) {
-        body.innerHTML = `<div class="inline-msg err">${data.error || "Ошибка создания счёта"}</div>`;
+        if ((data.error || "").includes("проверку")) {
+          startCaptchaForMethod(method, "Неверный значок — попробуйте ещё раз");
+          return;
+        }
+        body.innerHTML = `<div class="inline-msg err">${data.error || "Ошибка создания счёта"}</div>
+          <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">← Выбрать другой способ</button>`;
         return;
       }
-      const opts = data.options || {};
-      currentTonData = data.ton_options || {};
-      let html = `<div class="tile-sub num">Заказ #${data.order_id}</div><div class="pay-list">`;
-      if (opts.coinso) {
-        html += `<a class="pay-row-btn sbp" href="${opts.coinso.url}" target="_blank"><span class="pay-row-left">${flagSvg("ru")} <span>СБП · QR / банк РФ</span></span><span class="num">${data.product.amount} ₽</span></a>`;
-      }
-      if (opts.cryptobot) {
-        html += `<a class="pay-row-btn" href="${opts.cryptobot.url}" target="_blank"><span>💎 CryptoBot</span><span class="num">${data.product.usdt} USDT</span></a>`;
-      }
-      if (opts.xrocket) {
-        html += `<a class="pay-row-btn" href="${opts.xrocket.url}" target="_blank"><span>🚀 xRocket</span><span class="num">${data.product.usdt} USDT</span></a>`;
-      }
-      if (currentTonData.USDT) {
-        html += `<button class="pay-row-btn" onclick="showTonDetails('USDT')"><span>🟢 USDT (TON)</span><span class="num">${currentTonData.USDT.amount} USDT</span></button>`;
-      }
-      if (currentTonData.GRAM) {
-        html += `<button class="pay-row-btn" onclick="showTonDetails('GRAM')"><span>🔵 GRAM (TON)</span><span class="num">${currentTonData.GRAM.amount} GRAM</span></button>`;
-      }
-      html += `<div id="tonDetailsBox"></div>`;
-      html += `<button class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить перевод</button>`;
-      html += `<div id="statusRes" class="inline-msg"></div></div>`;
-      body.innerHTML = html;
+      renderCheckoutReady(data, method);
     }
 
-    async function checkOrderStatus(orderId) {
-      const el = document.getElementById("statusRes");
-      el.className = "inline-msg";
-      el.textContent = "Проверяем платёж...";
-      const res = await fetch("/api/miniapp/order/status?order_id=" + encodeURIComponent(orderId), {
-        headers: {
-          "X-Telegram-Init-Data": tg ? tg.initData : "",
-          "X-Webapp-Uid": fallbackAuth.uid,
-          "X-Webapp-Un": fallbackAuth.un,
-          "X-Webapp-Sig": fallbackAuth.sig,
-        }
-      });
-      const data = await res.json();
-      if (data.status === "paid" || data.status === "completed") {
-        el.className = "inline-msg ok";
-        el.textContent = "✅ Оплачено! Проверьте чат с ботом.";
+    function renderCheckoutReady(data, method) {
+      const body = document.getElementById("modalBody");
+      const opts = data.options || {};
+      currentTonData = data.ton_options || {};
+      window._currentPayUrls = {
+        coinso: opts.coinso ? opts.coinso.url : "",
+        cryptobot: opts.cryptobot ? opts.cryptobot.url : "",
+        xrocket: opts.xrocket ? opts.xrocket.url : "",
+      };
+
+      let html = `<div class="tile-sub num" style="margin-bottom:10px;">Заказ #${data.order_id} · авто-подтверждение включено</div>`;
+
+      if (method === "usdt" || method === "gram") {
+        const coin = method === "gram" ? "GRAM" : "USDT";
+        html += `<div id="tonDetailsBox"></div>`;
+        html += `<div class="pay-list">
+          <button type="button" class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить перевод</button>
+          <button type="button" class="btn sec" style="width:100%;" onclick="stopOrderPolling();renderMethodPicker()">← Другой способ оплаты</button>
+          <div id="statusRes" class="inline-msg"></div>
+        </div>`;
+        body.innerHTML = html;
+        showTonDetails(coin);
       } else {
+        html += `<div class="pay-list">`;
+        if (opts.coinso) {
+          html += `<button type="button" class="pay-row-btn sbp" onclick="openGatewayUrl(window._currentPayUrls.coinso)"><span class="pay-row-left">${flagSvg("ru")} <span>Оплатить СБП</span></span><span class="num">${opts.coinso.amount || data.product.amount} ₽</span></button>`;
+        }
+        if (opts.cryptobot) {
+          html += `<button type="button" class="pay-row-btn" onclick="openGatewayUrl(window._currentPayUrls.cryptobot)"><span>💎 Оплатить через CryptoBot</span><span class="num">${opts.cryptobot.amount} USDT</span></button>`;
+        }
+        if (opts.xrocket) {
+          html += `<button type="button" class="pay-row-btn" onclick="openGatewayUrl(window._currentPayUrls.xrocket)"><span>🚀 Оплатить через xRocket</span><span class="num">${opts.xrocket.amount} USDT</span></button>`;
+        }
+        html += `<button type="button" class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить оплату</button>`;
+        html += `<button type="button" class="btn sec" style="width:100%;" onclick="stopOrderPolling();renderMethodPicker()">← Другой способ оплаты</button>`;
+        html += `<div id="statusRes" class="inline-msg"></div></div>`;
+        body.innerHTML = html;
+      }
+
+      stopOrderPolling();
+      statusPollTimer = setInterval(() => {
+        checkOrderStatus(data.order_id, true);
+      }, 5500);
+    }
+
+    async function checkOrderStatus(orderId, silent = false) {
+      const el = document.getElementById("statusRes");
+      if (!el) return;
+      if (!silent) {
         el.className = "inline-msg";
-        el.textContent = "⏳ Оплата пока не поступила.";
+        el.textContent = "Проверяем платёж...";
+      }
+      try {
+        const res = await fetch("/api/miniapp/order/status?order_id=" + encodeURIComponent(orderId), {
+          headers: {
+            "X-Telegram-Init-Data": tg ? tg.initData : "",
+            "X-Webapp-Uid": fallbackAuth.uid,
+            "X-Webapp-Un": fallbackAuth.un,
+            "X-Webapp-Sig": fallbackAuth.sig,
+          }
+        });
+        const data = await res.json();
+        if (data.status === "paid" || data.status === "completed") {
+          stopOrderPolling();
+          el.className = "inline-msg ok";
+          el.textContent = "✅ Оплачено! Проверьте чат с ботом.";
+        } else if (!silent) {
+          el.className = "inline-msg";
+          el.textContent = "⏳ Оплата пока не поступила.";
+        }
+      } catch (_e) {
+        if (!silent) {
+          el.className = "inline-msg";
+          el.textContent = "⏳ Оплата пока не поступила.";
+        }
       }
     }
 
@@ -1027,6 +1348,7 @@
     }
 
     function closeModal() {
+      stopOrderPolling();
       document.getElementById("checkoutModal").classList.remove("open");
     }
 

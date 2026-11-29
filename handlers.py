@@ -7,6 +7,7 @@ import logging
 import os
 import random
 import re
+import time
 import urllib.parse
 import uuid
 from datetime import datetime
@@ -19,6 +20,7 @@ from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
+    BufferedInputFile,
     CallbackQuery,
     FSInputFile,
     InlineKeyboardButton,
@@ -42,8 +44,11 @@ from config import (
     ALLOWED_ADMIN_IDS,
     CRYPTO_BOT_TOKEN,
     DATABASE,
+    FEE_CRYPTOBOT_PCT,
+    FEE_XROCKET_PCT,
     FRAGMENT_API_KEY,
     GRAMIX_API_KEY,
+    MIN_COINSO_SBP_RUB,
     REVIEW_CHANNEL_ID,
     SELL_STARS_MAX,
     SELL_STARS_MIN,
@@ -51,6 +56,7 @@ from config import (
     SELL_STARS_RATE_USDT,
     TOKEN,
     WEBAPP_URL,
+    calc_gateway_usdt,
 )
 from db import BotDB
 from payments import (
@@ -60,6 +66,8 @@ from payments import (
     check_xrocket_invoice,
     create_coinso_payment,
     create_xrocket_invoice,
+    generate_ton_qr_png,
+    get_ton_usd_rate,
     is_coinso_configured,
     is_ton_direct_configured,
     is_xrocket_configured,
@@ -93,7 +101,15 @@ admin_bot = (
 rt = Router()
 bot_db = BotDB(DATABASE)
 PENDING_ORDERS: dict[str, dict] = {}
+PENDING_DRAFTS: dict[str, dict] = {}
+CAPTCHA_POOL = [
+    ("⭐", "Звезду"),
+    ("💎", "Кристалл"),
+    ("🚀", "Ракету"),
+    ("🛡", "Щит"),
+]
 ORDER_PROCESS_LOCKS: dict[str, asyncio.Lock] = {}
+USER_CHECKOUT_INFLIGHT: set[int] = set()
 
 OFERTA_URL = "https://telegra.ph/Publichnaya-oferta-i-Politika-vozvrata-GumStars-11-09"
 DOCS_URL = "https://telegra.ph/Dokumenty-i-Politika-GumStars-11-02"
@@ -183,12 +199,14 @@ async def safe_edit(event: CallbackQuery | Message, text: str, reply_markup=None
 
     is_photo = bool(getattr(msg, "photo", None) or getattr(msg, "caption", None) is not None)
     if is_photo:
-        try:
-            await msg.edit_caption(caption=text[:1024], reply_markup=reply_markup, parse_mode="HTML")
-            return
-        except Exception as e:
-            if "message is not modified" in str(e).lower():
+        if len(text) <= 980:
+            try:
+                await msg.edit_caption(caption=text, reply_markup=reply_markup, parse_mode="HTML")
                 return
+            except Exception as e:
+                if "message is not modified" in str(e).lower():
+                    return
+                logger.debug("safe_edit edit_caption fallback: %s", e)
     else:
         try:
             await msg.edit_text(text, reply_markup=reply_markup, parse_mode="HTML")
@@ -198,11 +216,12 @@ async def safe_edit(event: CallbackQuery | Message, text: str, reply_markup=None
             if "message is not modified" in err:
                 return
             if "message to edit has no text" in err or "message is not a text" in err:
-                try:
-                    await msg.edit_caption(caption=text[:1024], reply_markup=reply_markup, parse_mode="HTML")
-                    return
-                except Exception:
-                    pass
+                if len(text) <= 980:
+                    try:
+                        await msg.edit_caption(caption=text, reply_markup=reply_markup, parse_mode="HTML")
+                        return
+                    except Exception:
+                        pass
 
     new_msg = None
     try:
@@ -380,6 +399,39 @@ async def cmd_banners_status(message: Message):
         status = "✅ Установлен" if get_banner(key) else "❌ Не установлен"
         lines.append(f"• {title}: {status} (<code>/banner {key}</code>)")
     await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+@rt.message(Command("debug_pay"))
+async def cmd_debug_pay(message: Message):
+    """Диагностика платёжных шлюзов для администратора."""
+    if not is_admin(message.from_user.id):
+        return
+    status_msg = await message.answer("🔍 Проверяем платёжные шлюзы...")
+    xr_res = await create_xrocket_invoice(1.0, "USDT", "GumStars test invoice", f"TEST_{uuid.uuid4().hex[:6]}") if is_xrocket_configured() else {"ok": False, "error": "XROCKET_API_KEY не задан"}
+    ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 0.0
+    cbot_status = "✅ Подключён" if cryptopay is not None else "❌ CRYPTO_BOT_TOKEN не задан"
+    coinso_status = "✅ Настроен" if is_coinso_configured() else "⏸ Не задан (COINSO_PROJECT_ID / COINSO_SECRET_KEY)"
+    xr_status = (
+        f"✅ Работает ({xr_res.get('api_mode', 'api')})"
+        if xr_res.get("ok")
+        else f"❌ Ошибка: {xr_res.get('error', 'unknown')}"
+    )
+    ton_status = f"✅ Кошелёк задан (1 GRAM ≈ ${ton_rate:.3f})" if is_ton_direct_configured() else "❌ TON_WALLET_ADDRESS не задан"
+    gramix_status = "✅ Задан" if (GRAMIX_API_KEY or FRAGMENT_API_KEY) else "❌ GRAMIX_API_KEY не задан"
+    webapp_status = f"✅ {WEBAPP_URL}" if WEBAPP_URL else "❌ WEBAPP_URL не задан"
+
+    await status_msg.edit_text(
+        "<b>🛠 Диагностика GumStars</b>\n\n"
+        f"<blockquote>"
+        f"• <b>xRocket Pay:</b> {html.escape(xr_status)}\n"
+        f"• <b>CryptoBot:</b> {html.escape(cbot_status)}\n"
+        f"• <b>TON / GRAM / USDT:</b> {html.escape(ton_status)}\n"
+        f"• <b>СБП (Coinso):</b> {html.escape(coinso_status)}\n"
+        f"• <b>Gramix (автовыдача ⭐):</b> {html.escape(gramix_status)}\n"
+        f"• <b>Mini App URL:</b> {html.escape(webapp_status)}"
+        f"</blockquote>",
+        parse_mode="HTML",
+    )
 
 
 async def send_section(
@@ -1412,7 +1464,7 @@ async def subscription_details_input(message: Message, state: FSMContext):
         await message.answer("❌ Заказ устарел, выберите товар заново.")
         return
     target_user = f"@{message.from_user.username}" if message.from_user.username else str(message.from_user.id)
-    await present_payment_checkout(message, message.from_user, prod_key, target_user, details=details)
+    await present_payment_method_picker(message, message.from_user, prod_key, target_user, details=details)
 
 
 # === ЕДИНОЕ ОФОРМЛЕНИЕ ОПЛАТЫ (СБП COINSO + CRYPTOBOT + XROCKET + DIRECT TON) ===
@@ -1422,16 +1474,27 @@ async def create_unified_checkout_data(
     prod_key: str,
     target_user: str,
     details: str = "",
+    preferred_method: str | None = None,
 ) -> dict:
-    """Создаёт ссылки/реквизиты оплаты сразу по доступным шлюзам и сохраняет pending_order_meta."""
+    """Создаёт ссылки/реквизиты оплаты с учётом комиссий и сохраняет pending_order_meta."""
     pinfo = PRICES.get(prod_key)
     if not pinfo:
         return {"ok": False, "error": "Товар не найден"}
 
     order_id = f"GS_{uuid.uuid4().hex[:10].upper()}"
     rub_price = float(pinfo.get("amount") or 0)
-    usdt_amount = float(pinfo.get("usdt") or 0)
+    usdt_base = float(pinfo.get("usdt") or 0)
     crypto_only = bool(pinfo.get("crypto_only")) or rub_price <= 0
+    pref = (preferred_method or "").strip().lower() or None
+
+    if pref == "coinso":
+        if crypto_only or rub_price < MIN_COINSO_SBP_RUB:
+            return {"ok": False, "error": f"СБП доступен только для заказов от {MIN_COINSO_SBP_RUB} ₽"}
+        if not is_coinso_configured():
+            return {"ok": False, "error": "Шлюз СБП временно недоступен"}
+
+    cbot_usdt = calc_gateway_usdt(usdt_base, "cryptobot")
+    xr_usdt = calc_gateway_usdt(usdt_base, "xrocket")
 
     try:
         bot_db.cancel_pending_orders(user_id=buyer_id)
@@ -1439,83 +1502,127 @@ async def create_unified_checkout_data(
         pass
 
     options = {}
+    errors: dict[str, str] = {}
 
-    # 1. Coinso.io (СБП / карты РФ) — если разрешено для товара
-    if not crypto_only and is_coinso_configured() and rub_price > 0:
-        c_res = await create_coinso_payment(
-            order_id=order_id,
-            amount=rub_price,
-            description=f"{pinfo['title']} ({target_user})",
-            amount_currency="RUB",
-            payment_method="sbp",
-        )
-        if c_res.get("ok") and c_res.get("url"):
-            options["coinso"] = c_res
-
-    # 2. CryptoBot (USDT)
-    if cryptopay is not None and usdt_amount > 0:
-        try:
-            inv = await cryptopay.create_invoice(
-                asset="USDT",
-                amount=usdt_amount,
+    async def _task_coinso():
+        if pref and pref != "coinso":
+            return None
+        if not crypto_only and is_coinso_configured() and rub_price >= MIN_COINSO_SBP_RUB:
+            res = await create_coinso_payment(
+                order_id=order_id,
+                amount=rub_price,
                 description=f"{pinfo['title']} ({target_user})",
-                payload=f"{order_id}:{prod_key}:{target_user}",
+                amount_currency="RUB",
+                payment_method="sbp",
             )
-            options["cryptobot"] = {
-                "invoice_id": str(inv.invoice_id),
-                "url": inv.bot_invoice_url,
-                "amount": usdt_amount,
-            }
-        except Exception as e:
-            logger.warning("CryptoBot invoice error: %s", e)
+            if res.get("ok") and res.get("url"):
+                res["amount"] = int(round(rub_price))
+                return ("coinso", res)
+            errors["coinso"] = str(res.get("error") or "Coinso unavailable")
+        return None
 
-    # 3. xRocket Pay (USDT)
-    if is_xrocket_configured() and usdt_amount > 0:
-        x_res = await create_xrocket_invoice(
-            amount=usdt_amount,
-            currency="USDT",
-            description=f"{pinfo['title']} ({target_user})",
-            payload_str=f"{order_id}:{prod_key}:{target_user}",
-        )
-        if x_res.get("ok"):
-            options["xrocket"] = x_res
+    async def _task_cryptobot():
+        if pref and pref != "cryptobot":
+            return None
+        if cryptopay is not None and cbot_usdt > 0:
+            try:
+                inv = await cryptopay.create_invoice(
+                    asset="USDT",
+                    amount=cbot_usdt,
+                    description=f"{pinfo['title']} ({target_user})",
+                    payload=f"{order_id}:{prod_key}:{target_user}",
+                )
+                return ("cryptobot", {
+                    "invoice_id": str(inv.invoice_id),
+                    "url": inv.bot_invoice_url,
+                    "amount": cbot_usdt,
+                    "fee_pct": FEE_CRYPTOBOT_PCT,
+                })
+            except Exception as e:
+                logger.warning("CryptoBot invoice error: %s", e)
+                errors["cryptobot"] = str(e)
+        return None
 
-    # 4. Прямые переводы в сети TON (USDT / TON / GRAM)
+    async def _task_xrocket():
+        if pref and pref != "xrocket":
+            return None
+        if is_xrocket_configured() and xr_usdt > 0:
+            res = await create_xrocket_invoice(
+                amount=xr_usdt,
+                currency="USDT",
+                description=f"{pinfo['title']} ({target_user})",
+                payload_str=f"{order_id}:{prod_key}:{target_user}",
+            )
+            if res.get("ok"):
+                res["amount"] = xr_usdt
+                res["fee_pct"] = FEE_XROCKET_PCT
+                return ("xrocket", res)
+            errors["xrocket"] = str(res.get("error") or "xRocket unavailable")
+            logger.warning("xRocket unavailable for order %s: %s", order_id, res.get("error"))
+        return None
+
+    async def _task_ton():
+        if pref and pref not in ("usdt", "gram", "ton"):
+            return ("_ton", {})
+        if is_ton_direct_configured() and usdt_base > 0:
+            ton_rate = await get_ton_usd_rate("GRAM")
+            ton_usdt, ton_ton, ton_gram = await asyncio.gather(
+                build_ton_direct_payment(usdt_base, "USDT", rate_usd_override=1.0),
+                build_ton_direct_payment(usdt_base, "TON", rate_usd_override=ton_rate),
+                build_ton_direct_payment(usdt_base, "GRAM", rate_usd_override=ton_rate),
+            )
+            out = {}
+            if ton_usdt.get("ok"):
+                out["USDT"] = ton_usdt
+            if ton_ton.get("ok"):
+                out["TON"] = ton_ton
+            if ton_gram.get("ok"):
+                out["GRAM"] = ton_gram
+            return ("_ton", out)
+        return ("_ton", {})
+
+    results = await asyncio.gather(_task_coinso(), _task_cryptobot(), _task_xrocket(), _task_ton())
     ton_options = {}
-    if is_ton_direct_configured() and usdt_amount > 0:
-        ton_usdt = await build_ton_direct_payment(usdt_amount, "USDT")
-        ton_ton = await build_ton_direct_payment(usdt_amount, "TON")
-        ton_gram = await build_ton_direct_payment(usdt_amount, "GRAM")
-        if ton_usdt.get("ok"):
-            ton_options["USDT"] = ton_usdt
-        if ton_ton.get("ok"):
-            ton_options["TON"] = ton_ton
-        if ton_gram.get("ok"):
-            ton_options["GRAM"] = ton_gram
+    for item in results:
+        if not item:
+            continue
+        k, v = item
+        if k == "_ton":
+            ton_options = v
+        else:
+            options[k] = v
+
+    if pref and not options and not ton_options:
+        return {"ok": False, "error": errors.get(pref) or "Не удалось создать счёт для выбранного способа оплаты"}
 
     primary_provider = (
         "Coinso СБП" if "coinso" in options
-        else "CryptoBot" if "cryptobot" in options
         else "xRocket" if "xrocket" in options
+        else "CryptoBot" if "cryptobot" in options
+        else "GRAM (TON)" if (pref == "gram" and "GRAM" in ton_options)
         else "USDT (TON)"
     )
     coinso_inv_id = options.get("coinso", {}).get("invoice_id", "")
+    ton_pref_coin = "GRAM" if pref == "gram" else "USDT"
+    ton_pref_info = ton_options.get(ton_pref_coin) or ton_options.get("USDT") or {}
     bot_db.save_order_meta(
         order_id=order_id,
         user_id=buyer_id,
         username=buyer_username or "",
         prod_key=prod_key,
         target_user=target_user,
-        rub_price=rub_price if not crypto_only else round(usdt_amount * 92, 2),
+        rub_price=rub_price if not crypto_only else round(usdt_base * 92, 2),
         payment_id=coinso_inv_id or options.get("xrocket", {}).get("invoice_id", "") or options.get("cryptobot", {}).get("invoice_id", ""),
         payment_provider=primary_provider,
-        memo_code=ton_options.get("USDT", {}).get("memo", ""),
+        memo_code=ton_pref_info.get("memo", ""),
+        coin=ton_pref_coin if ton_pref_info else "",
+        coin_amount=float(ton_pref_info.get("amount") or 0),
         details=details,
     )
     bot_db.add_transaction(
         order_id=order_id,
         user_id=buyer_id,
-        amount=rub_price if not crypto_only else usdt_amount,
+        amount=rub_price if not crypto_only else usdt_base,
         provider=primary_provider,
         status="in_progress",
     )
@@ -1526,8 +1633,10 @@ async def create_unified_checkout_data(
         "details": details,
         "user_id": buyer_id,
         "username": buyer_username or "",
+        "preferred_method": pref or "",
         "options": options,
         "ton_options": ton_options,
+        "created_at": time.time(),
         "processed": False,
     }
     return {
@@ -1540,40 +1649,337 @@ async def create_unified_checkout_data(
     }
 
 
+def _cleanup_expired_drafts():
+    now = time.time()
+    stale = [k for k, v in PENDING_DRAFTS.items() if now - float(v.get("created_at") or 0) > 3600]
+    for k in stale:
+        PENDING_DRAFTS.pop(k, None)
+
+
+async def _send_or_edit_checkout_ui(event: Message | CallbackQuery, buyer, msg_text: str, kb: InlineKeyboardMarkup):
+    if isinstance(event, CallbackQuery):
+        msg = event.message
+        is_photo = bool(msg and (getattr(msg, "photo", None) or getattr(msg, "caption", None) is not None))
+        if msg and not is_photo:
+            try:
+                await msg.edit_text(msg_text, reply_markup=kb, parse_mode="HTML")
+            except Exception as e:
+                if "message is not modified" not in str(e).lower():
+                    try:
+                        await msg.delete()
+                    except Exception:
+                        pass
+                    await event.bot.send_message(msg.chat.id, msg_text, reply_markup=kb, parse_mode="HTML")
+        else:
+            if msg:
+                try:
+                    await msg.delete()
+                except Exception:
+                    pass
+            chat_id = msg.chat.id if msg else buyer.id
+            await event.bot.send_message(chat_id, msg_text, reply_markup=kb, parse_mode="HTML")
+        try:
+            await event.answer()
+        except Exception:
+            pass
+    else:
+        await event.answer(msg_text, reply_markup=kb, parse_mode="HTML")
+
+
+async def present_payment_method_picker(
+    event: Message | CallbackQuery,
+    buyer,
+    prod_key: str,
+    target_user: str,
+    details: str = "",
+    draft_id_override: str | None = None,
+):
+    pinfo = PRICES.get(prod_key)
+    if not pinfo:
+        if isinstance(event, CallbackQuery):
+            await event.answer("❌ Товар не найден", show_alert=True)
+        return
+
+    _cleanup_expired_drafts()
+    draft_id = draft_id_override or uuid.uuid4().hex[:8]
+    PENDING_DRAFTS[draft_id] = {
+        "draft_id": draft_id,
+        "buyer_id": buyer.id,
+        "buyer_username": getattr(buyer, "username", "") or "",
+        "prod_key": prod_key,
+        "target_user": target_user,
+        "details": details,
+        "created_at": time.time(),
+    }
+
+    rub_price = float(pinfo.get("amount") or 0)
+    usdt_base = float(pinfo.get("usdt") or 0)
+    crypto_only = bool(pinfo.get("crypto_only")) or rub_price <= 0
+
+    cbot_usdt = calc_gateway_usdt(usdt_base, "cryptobot")
+    xr_usdt = calc_gateway_usdt(usdt_base, "xrocket")
+    ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 1.0
+    gram_est = round((usdt_base * 1.07) / max(ton_rate, 0.01), 2)
+
+    buttons = []
+    fee_lines = []
+
+    if not crypto_only and is_coinso_configured():
+        if rub_price >= MIN_COINSO_SBP_RUB:
+            buttons.append([
+                InlineKeyboardButton(
+                    text=f"🇷🇺 СБП — {int(rub_price)} ₽ (0%)",
+                    callback_data=f"pick_pay_coinso_{draft_id}",
+                )
+            ])
+            fee_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{int(rub_price)} ₽</b> <i>(0% ком., от {MIN_COINSO_SBP_RUB} ₽)</i>")
+        else:
+            fee_lines.append(f"• ℹ️ <b>СБП:</b> <i>недоступен для заказов до {MIN_COINSO_SBP_RUB} ₽</i>")
+
+    if cryptopay is not None and cbot_usdt > 0:
+        buttons.append([
+            InlineKeyboardButton(
+                text=f"💎 CryptoBot — {cbot_usdt:.2f} USDT (+{FEE_CRYPTOBOT_PCT:g}%)",
+                callback_data=f"pick_pay_cryptobot_{draft_id}",
+            )
+        ])
+        fee_lines.append(f"• 💎 <b>CryptoBot:</b> <b>{cbot_usdt:.2f} USDT</b> <i>(ком. {FEE_CRYPTOBOT_PCT:g}%)</i>")
+
+    if is_xrocket_configured() and xr_usdt > 0:
+        buttons.append([
+            InlineKeyboardButton(
+                text=f"🚀 xRocket Pay — {xr_usdt:.2f} USDT (+{FEE_XROCKET_PCT:g}%)",
+                callback_data=f"pick_pay_xrocket_{draft_id}",
+            )
+        ])
+        fee_lines.append(f"• 🚀 <b>xRocket Pay:</b> <b>{xr_usdt:.2f} USDT</b> <i>(ком. {FEE_XROCKET_PCT:g}%)</i>")
+
+    if is_ton_direct_configured() and usdt_base > 0:
+        buttons.append([
+            InlineKeyboardButton(
+                text=f"🟢 USDT (TON) — {usdt_base:.2f} USDT (0%)",
+                callback_data=f"pick_pay_usdt_{draft_id}",
+            )
+        ])
+        buttons.append([
+            InlineKeyboardButton(
+                text=f"🔵 GRAM (TON) — ~{gram_est:.2f} GRAM (+7%)",
+                callback_data=f"pick_pay_gram_{draft_id}",
+            )
+        ])
+        fee_lines.append(f"• 🟢 <b>USDT (TON):</b> <b>{usdt_base:.2f} USDT</b> <i>(0% ком., QR-код)</i>")
+        fee_lines.append(f"• 🔵 <b>GRAM (TON):</b> <b>~{gram_est:.2f} GRAM</b> <i>(+7% буфер курса, QR-код)</i>")
+
+    buttons.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
+
+    details_line = f"\n📝 <b>Данные:</b> <code>{html.escape(details)}</code>" if details else ""
+    msg_text = (
+        f"<b>💳 Выберите способ оплаты</b>\n\n"
+        f"<blockquote>"
+        f"📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
+        f"👤 <b>Получатель:</b> <code>{html.escape(target_user)}</code>"
+        f"{details_line}"
+        f"</blockquote>\n\n"
+        f"💰 <b>Итого с учётом комиссий шлюзов:</b>\n"
+        + ("\n".join(fee_lines) if fee_lines else "<i>Платёжные шлюзы временно недоступны.</i>")
+        + "\n\n<i>После выбора способа потребуется короткая проверка на человека.</i>"
+    )
+    await _send_or_edit_checkout_ui(event, buyer, msg_text, InlineKeyboardMarkup(inline_keyboard=buttons))
+
+
+def _build_captcha_challenge(draft: dict, warn_text: str = "") -> tuple[str, InlineKeyboardMarkup]:
+    target_emoji, target_name = random.choice(CAPTCHA_POOL)
+    shuffled = list(CAPTCHA_POOL)
+    random.shuffle(shuffled)
+    draft["captcha_target"] = target_emoji
+    draft["captcha_choices"] = [item[0] for item in shuffled]
+
+    method_names = {
+        "coinso": "🇷🇺 СБП",
+        "cryptobot": f"💎 CryptoBot (+{FEE_CRYPTOBOT_PCT:g}%)",
+        "xrocket": f"🚀 xRocket Pay (+{FEE_XROCKET_PCT:g}%)",
+        "usdt": "🟢 USDT (TON) · QR",
+        "gram": "🔵 GRAM (TON) · QR",
+    }
+    pinfo = PRICES.get(draft["prod_key"], {"title": draft["prod_key"]})
+    m_label = method_names.get(draft.get("selected_method", ""), "Оплата")
+    warn_block = f"⚠️ <b>{warn_text}</b>\n\n" if warn_text else ""
+
+    text = (
+        f"🛡 <b>Проверка на человека</b>\n\n"
+        f"{warn_block}"
+        f"<blockquote>"
+        f"📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
+        f"💳 <b>Способ:</b> {m_label}"
+        f"</blockquote>\n\n"
+        f"👇 Нажмите на кнопку: <b>{target_emoji} {target_name}</b>"
+    )
+    btn_row = [
+        InlineKeyboardButton(
+            text=emoji,
+            callback_data=f"cap_ans_{draft['draft_id']}_{idx}",
+        )
+        for idx, (emoji, _name) in enumerate(shuffled)
+    ]
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            btn_row,
+            [InlineKeyboardButton(text="⬅️ Назад к способам оплаты", callback_data=f"reopen_draft_{draft['draft_id']}")],
+        ]
+    )
+    return text, kb
+
+
+@rt.callback_query(F.data.startswith("pick_pay_"))
+async def pick_payment_method_callback(callback: CallbackQuery):
+    rest = callback.data.replace("pick_pay_", "", 1)
+    if "_" not in rest:
+        await callback.answer("❌ Некорректный выбор", show_alert=True)
+        return
+    method, draft_id = rest.split("_", 1)
+    draft = PENDING_DRAFTS.get(draft_id)
+    if not draft or draft.get("buyer_id") != callback.from_user.id:
+        await callback.answer("❌ Выбор устарел, выберите товар заново.", show_alert=True)
+        return
+    draft["selected_method"] = method
+    cap_text, cap_kb = _build_captcha_challenge(draft)
+    await _send_or_edit_checkout_ui(callback, callback.from_user, cap_text, cap_kb)
+
+
+@rt.callback_query(F.data.startswith("reopen_draft_"))
+async def reopen_draft_callback(callback: CallbackQuery):
+    draft_id = callback.data.replace("reopen_draft_", "", 1)
+    draft = PENDING_DRAFTS.get(draft_id)
+    if not draft or draft.get("buyer_id") != callback.from_user.id:
+        await callback.answer("❌ Выбор устарел, откройте товар из меню.", show_alert=True)
+        return
+    await present_payment_method_picker(
+        callback,
+        callback.from_user,
+        draft["prod_key"],
+        draft["target_user"],
+        details=draft.get("details", ""),
+        draft_id_override=draft_id,
+    )
+
+
+@rt.callback_query(F.data.startswith("switch_pay_"))
+async def switch_payment_callback(callback: CallbackQuery):
+    order_id = callback.data.replace("switch_pay_", "", 1)
+    pending = PENDING_ORDERS.get(order_id) or {}
+    meta = bot_db.get_order_meta(order_id) or {}
+    prod_key = pending.get("prod_key") or meta.get("prod_key")
+    target_user = pending.get("target_user") or meta.get("target_user") or (
+        f"@{callback.from_user.username}" if callback.from_user.username else str(callback.from_user.id)
+    )
+    details = pending.get("details") or meta.get("details") or ""
+    if not prod_key or prod_key not in PRICES:
+        await callback.answer("❌ Заказ не найден, выберите товар заново.", show_alert=True)
+        return
+    await present_payment_method_picker(callback, callback.from_user, prod_key, target_user, details=details)
+
+
+@rt.callback_query(F.data.startswith("cap_ans_"))
+async def captcha_answer_callback(callback: CallbackQuery):
+    rest = callback.data.replace("cap_ans_", "", 1)
+    if "_" not in rest:
+        await callback.answer("❌ Ошибка проверки", show_alert=True)
+        return
+    draft_id, idx_str = rest.rsplit("_", 1)
+    draft = PENDING_DRAFTS.get(draft_id)
+    if not draft or draft.get("buyer_id") != callback.from_user.id:
+        await callback.answer("❌ Проверка устарела, выберите способ оплаты заново.", show_alert=True)
+        return
+
+    choices = draft.get("captcha_choices") or []
+    try:
+        idx = int(idx_str)
+        picked = choices[idx]
+    except Exception:
+        await callback.answer("❌ Некорректная кнопка", show_alert=True)
+        return
+
+    if picked != draft.get("captcha_target"):
+        cap_text, cap_kb = _build_captcha_challenge(draft, warn_text="Неверная кнопка, попробуйте ещё раз!")
+        await _send_or_edit_checkout_ui(callback, callback.from_user, cap_text, cap_kb)
+        return
+
+    uid = callback.from_user.id
+    if uid in USER_CHECKOUT_INFLIGHT:
+        await callback.answer("⏳ Счёт уже формируется...", show_alert=False)
+        return
+    USER_CHECKOUT_INFLIGHT.add(uid)
+    PENDING_DRAFTS.pop(draft_id, None)
+    try:
+        method = draft.get("selected_method") or ""
+        try:
+            await callback.answer("✅ Проверка пройдена! Формируем счёт...")
+        except Exception:
+            pass
+        await present_payment_checkout(
+            callback,
+            callback.from_user,
+            draft["prod_key"],
+            draft["target_user"],
+            details=draft.get("details", ""),
+            preferred_method=method,
+        )
+    finally:
+        USER_CHECKOUT_INFLIGHT.discard(uid)
+
+
 async def present_payment_checkout(
     event: Message | CallbackQuery,
     buyer,
     prod_key: str,
     target_user: str,
     details: str = "",
+    preferred_method: str | None = None,
 ):
     checkout = await create_unified_checkout_data(
         buyer_id=buyer.id,
-        buyer_username=buyer.username or "",
+        buyer_username=getattr(buyer, "username", "") or "",
         prod_key=prod_key,
         target_user=target_user,
         details=details,
+        preferred_method=preferred_method,
     )
     if not checkout.get("ok"):
+        err_msg = checkout.get("error") or "Не удалось создать счёт"
         if isinstance(event, CallbackQuery):
-            await event.answer("❌ Товар не найден", show_alert=True)
+            await _send_or_edit_checkout_ui(
+                event,
+                buyer,
+                f"⚠️ <b>{html.escape(str(err_msg))}</b>",
+                InlineKeyboardMarkup(
+                    inline_keyboard=[[InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")]]
+                ),
+            )
+        else:
+            await event.answer(f"⚠️ {err_msg}")
         return
 
     order_id = checkout["order_id"]
     pinfo = checkout["product"]
     options = checkout["options"]
     ton_options = checkout["ton_options"]
-    crypto_only = checkout["crypto_only"]
-    rub_price = pinfo.get("amount", 0)
-    usdt_amount = pinfo.get("usdt", 0)
+
+    # Если выбран USDT (TON) или GRAM (TON) — сразу выдаём индивидуальный QR-код (адрес прежний, сумма + MEMO новые)
+    if preferred_method in ("usdt", "gram"):
+        coin = "GRAM" if preferred_method == "gram" else "USDT"
+        info = ton_options.get(coin)
+        if info:
+            await _send_ton_qr_checkout(event, buyer, order_id, coin, info, details=details)
+            return
 
     buttons = []
     price_lines = []
 
     if "coinso" in options:
+        rub_amt = options["coinso"].get("amount") or int(pinfo.get("amount") or 0)
         buttons.append([
             InlineKeyboardButton(
-                text=f"🇷🇺 Оплатить СБП ({int(rub_price)} ₽)",
+                text=f"🇷🇺 Оплатить СБП ({rub_amt} ₽)",
                 url=options["coinso"]["url"],
             )
         ])
@@ -1583,12 +1989,13 @@ async def present_payment_checkout(
                 callback_data=f"chk_coinso_{order_id}",
             )
         ])
-        price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{int(rub_price)} ₽</b>")
+        price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{rub_amt} ₽</b> <i>(0% ком.)</i>")
 
     if "cryptobot" in options:
+        cbot_amt = options["cryptobot"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=f"💎 Оплатить через CryptoBot ({usdt_amount} USDT)",
+                text=f"💎 Оплатить через CryptoBot ({cbot_amt} USDT)",
                 url=options["cryptobot"]["url"],
             )
         ])
@@ -1598,12 +2005,13 @@ async def present_payment_checkout(
                 callback_data=f"chk_cbot_{order_id}",
             )
         ])
-        price_lines.append(f"• 💎 <b>CryptoBot:</b> <b>{usdt_amount} USDT</b>")
+        price_lines.append(f"• 💎 <b>CryptoBot:</b> <b>{cbot_amt} USDT</b> <i>(ком. {FEE_CRYPTOBOT_PCT:g}%)</i>")
 
     if "xrocket" in options:
+        xr_amt = options["xrocket"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=f"🚀 Оплатить через xRocket ({usdt_amount} USDT)",
+                text=f"🚀 Оплатить через xRocket ({xr_amt} USDT)",
                 url=options["xrocket"]["url"],
             )
         ])
@@ -1613,13 +2021,13 @@ async def present_payment_checkout(
                 callback_data=f"chk_xrocket_{order_id}",
             )
         ])
-        price_lines.append(f"• 🚀 <b>xRocket Pay:</b> <b>{usdt_amount} USDT</b>")
+        price_lines.append(f"• 🚀 <b>xRocket Pay:</b> <b>{xr_amt} USDT</b> <i>(ком. {FEE_XROCKET_PCT:g}%)</i>")
 
     if "USDT" in ton_options:
         u_amt = ton_options["USDT"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=f"🟢 USDT (TON) — {u_amt} USDT",
+                text=f"🟢 USDT (TON) — {u_amt} USDT (QR)",
                 callback_data=f"pay_ton_coin_USDT_{order_id}",
             )
         ])
@@ -1629,12 +2037,13 @@ async def present_payment_checkout(
         g_amt = ton_options["GRAM"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=f"🔵 GRAM (TON) — {g_amt} GRAM",
+                text=f"🔵 GRAM (TON) — {g_amt} GRAM (QR)",
                 callback_data=f"pay_ton_coin_GRAM_{order_id}",
             )
         ])
         price_lines.append(f"• 🔵 <b>GRAM (TON):</b> <b>{g_amt} GRAM</b>")
 
+    buttons.append([InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")])
     buttons.append([InlineKeyboardButton(text="❌ Отменить заказ", callback_data=f"cancel_order_{order_id}")])
     buttons.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
 
@@ -1646,16 +2055,10 @@ async def present_payment_checkout(
         f"👤 <b>Получатель:</b> <code>{html.escape(target_user)}</code>"
         f"{details_line}"
         f"</blockquote>\n\n"
-        f"💰 <b>Способы оплаты:</b>\n" + "\n".join(price_lines) +
-        "\n\n<i>После оплаты нажмите кнопку «Проверить» (либо сработает авто-подтверждение).</i>"
+        f"💰 <b>Счёт к оплате:</b>\n" + "\n".join(price_lines) +
+        "\n\n<i>После оплаты сработает авто-подтверждение (или нажмите «Проверить»).</i>"
     )
-    kb = InlineKeyboardMarkup(inline_keyboard=buttons)
-
-    if isinstance(event, CallbackQuery):
-        await safe_edit(event, msg_text, kb)
-        await event.answer()
-    else:
-        await event.answer(msg_text, reply_markup=kb, parse_mode="HTML")
+    await _send_or_edit_checkout_ui(event, buyer, msg_text, InlineKeyboardMarkup(inline_keyboard=buttons))
 
 
 @rt.callback_query(F.data.startswith("prod_"))
@@ -1664,13 +2067,25 @@ async def direct_product_callback(callback: CallbackQuery, state: FSMContext):
     if prod_key not in PRICES:
         await callback.answer("❌ Товар не найден!", show_alert=True)
         return
-    data = await state.get_data()
-    target_user = data.get("target_user") or (
-        f"@{callback.from_user.username}" if callback.from_user.username else str(callback.from_user.id)
-    )
-    details = data.get("details", "")
-    await state.clear()
-    await present_payment_checkout(callback, callback.from_user, prod_key, target_user, details=details)
+    uid = callback.from_user.id
+    if uid in USER_CHECKOUT_INFLIGHT:
+        await callback.answer("⏳ Подождите...", show_alert=False)
+        return
+    USER_CHECKOUT_INFLIGHT.add(uid)
+    try:
+        try:
+            await callback.answer()
+        except Exception:
+            pass
+        data = await state.get_data()
+        target_user = data.get("target_user") or (
+            f"@{callback.from_user.username}" if callback.from_user.username else str(callback.from_user.id)
+        )
+        details = data.get("details", "")
+        await state.clear()
+        await present_payment_method_picker(callback, callback.from_user, prod_key, target_user, details=details)
+    finally:
+        USER_CHECKOUT_INFLIGHT.discard(uid)
 
 
 # === ПРЯМАЯ ОПЛАТА TON / USDT / GRAM ===
@@ -1692,6 +2107,7 @@ async def pay_ton_menu_callback(callback: CallbackQuery):
                     callback_data=f"pay_ton_coin_{coin}_{order_id}",
                 )
             ])
+    rows.append([InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")])
     rows.append([InlineKeyboardButton(text="❌ Отменить заказ", callback_data=f"cancel_order_{order_id}")])
     await safe_edit(
         callback,
@@ -1699,6 +2115,84 @@ async def pay_ton_menu_callback(callback: CallbackQuery):
         InlineKeyboardMarkup(inline_keyboard=rows),
     )
     await callback.answer()
+
+
+async def _send_ton_qr_checkout(
+    event: Message | CallbackQuery,
+    buyer,
+    order_id: str,
+    coin: str,
+    info: dict,
+    details: str = "",
+):
+    pending = PENDING_ORDERS.get(order_id) or {}
+    bot_db.save_order_meta(
+        order_id=order_id,
+        user_id=buyer.id,
+        username=getattr(buyer, "username", "") or "",
+        prod_key=pending.get("prod_key", ""),
+        target_user=pending.get("target_user", ""),
+        rub_price=PRICES.get(pending.get("prod_key", ""), {}).get("amount", 0),
+        payment_provider=f"{coin} (TON)",
+        memo_code=info["memo"],
+        coin=coin,
+        coin_amount=info["amount"],
+        details=pending.get("details", details),
+    )
+    pay_url = info.get("tonkeeper_url") or info.get("ton_link")
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=f"⚡ Оплатить счёт ({coin})", url=pay_url)],
+            [InlineKeyboardButton(text="🔄 Проверить перевод", callback_data=f"chk_ton_{coin}_{order_id}")],
+            [InlineKeyboardButton(text="📩 Я перевёл (админу)", callback_data=f"ton_manual_{coin}_{order_id}")],
+            [InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")],
+            [InlineKeyboardButton(text="🏠 В меню", callback_data="back_to_menu")],
+        ]
+    )
+    caption_text = (
+        f"⚡ <b>Оплата заказа <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
+        f"📸 <b>Отсканируйте индивидуальный QR-код кошельком:</b> сумма и комментарий подставятся сами.\n\n"
+        f"💵 <b>ТОЧНАЯ СУММА:</b> <code>{info['amount']}</code> <b>{coin}</b>\n\n"
+        f"👛 <b>На кошелёк:</b>\n<code>{html.escape(info['wallet'])}</code>\n\n"
+        f"💬 <b>ОБЯЗАТЕЛЬНО укажите комментарий (MEMO):</b>\n<code>{info['memo']}</code>\n\n"
+        f"<i>После транзакции сработает авто-подтверждение (или нажмите «Проверить перевод»). Счёт действителен 30 минут.</i>"
+    )
+    qr_bytes = generate_ton_qr_png(info.get("ton_link", ""))
+    if isinstance(event, CallbackQuery):
+        try:
+            await event.answer()
+        except Exception:
+            pass
+        chat_id = event.message.chat.id if event.message else buyer.id
+        if event.message:
+            try:
+                await event.message.delete()
+            except Exception:
+                pass
+        bot_obj = event.bot
+    else:
+        chat_id = event.chat.id
+        bot_obj = event.bot
+
+    if qr_bytes:
+        try:
+            await bot_obj.send_photo(
+                chat_id=chat_id,
+                photo=BufferedInputFile(qr_bytes, filename=f"qr_{coin}_{order_id}.png"),
+                caption=caption_text,
+                reply_markup=kb,
+                parse_mode="HTML",
+            )
+            return
+        except Exception as e:
+            logger.warning("send_photo QR error: %s", e)
+
+    await bot_obj.send_message(
+        chat_id=chat_id,
+        text=caption_text,
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
 
 
 @rt.callback_query(F.data.startswith("pay_ton_coin_"))
@@ -1710,41 +2204,7 @@ async def pay_ton_coin_callback(callback: CallbackQuery):
     if not info:
         await callback.answer("❌ Реквизиты не найдены.", show_alert=True)
         return
-    bot_db.save_order_meta(
-        order_id=order_id,
-        user_id=callback.from_user.id,
-        username=callback.from_user.username or "",
-        prod_key=pending.get("prod_key", ""),
-        target_user=pending.get("target_user", ""),
-        rub_price=PRICES.get(pending.get("prod_key", ""), {}).get("amount", 0),
-        payment_provider=f"{coin} (TON)",
-        memo_code=info["memo"],
-        coin=coin,
-        coin_amount=info["amount"],
-        details=pending.get("details", ""),
-    )
-    other_coin = "GRAM" if coin == "USDT" else "USDT"
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=f"⚡ Оплатить {coin} (TON)", url=info["ton_link"])],
-            [InlineKeyboardButton(text="🔄 Проверить перевод", callback_data=f"chk_ton_{coin}_{order_id}")],
-            [InlineKeyboardButton(text="📩 Я перевёл (админу)", callback_data=f"ton_manual_{coin}_{order_id}")],
-            [InlineKeyboardButton(text=f"🪙 Выбрать {other_coin} (TON)", callback_data=f"pay_ton_coin_{other_coin}_{order_id}")],
-            [InlineKeyboardButton(text="🏠 В меню", callback_data="back_to_menu")],
-        ]
-    )
-    await safe_edit(
-        callback,
-        f"<b>👛 Перевод {coin} в сети TON (Заказ <code>#{order_id}</code>)</b>\n\n"
-        f"<blockquote>"
-        f"💰 <b>Точная сумма:</b> <code>{info['amount']}</code> <b>{coin}</b>\n"
-        f"📍 <b>Кошелёк:</b> <code>{html.escape(info['wallet'])}</code>\n"
-        f"🏷 <b>Комментарий (MEMO):</b> <code>{info['memo']}</code>"
-        f"</blockquote>\n\n"
-        "⚠️ <b>Обязательно укажите комментарий (MEMO) при переводе</b>, иначе система не сможет определить платёж автоматически!",
-        kb,
-    )
-    await callback.answer()
+    await _send_ton_qr_checkout(callback, callback.from_user, order_id, coin, info)
 
 
 @rt.callback_query(F.data.startswith("chk_ton_"))
@@ -2079,18 +2539,36 @@ async def handle_xrocket_webhook(bot_obj: Bot, raw_body: bytes, headers: dict) -
         if k.lower() == "rocket-pay-signature":
             sig = str(v or "")
             break
-    if not verify_xrocket_signature(raw_body, sig):
-        return 403, {"error": "Invalid signature"}
 
     try:
         body = json.loads(raw_body.decode("utf-8"))
     except Exception:
         return 400, {"error": "Invalid JSON"}
 
-    data = body.get("data") if isinstance(body, dict) else {}
-    if isinstance(data, dict) and str(data.get("status") or "").lower() == "paid":
-        payload_str = str(data.get("payload") or "")
-        order_id = payload_str.split(":", 1)[0] if ":" in payload_str else ""
+    data = body.get("data") if isinstance(body, dict) and isinstance(body.get("data"), dict) else (body if isinstance(body, dict) else {})
+    inv_id = str(data.get("id") or data.get("invoiceId") or "").strip()
+    sig_ok = verify_xrocket_signature(raw_body, sig)
+
+    payload_str = str(data.get("clientInvoiceId") or data.get("payload") or "")
+    status = str(data.get("status") or body.get("status") or "").strip().lower()
+    is_paid = status in ("paid", "completed", "success")
+
+    # Если секрет вебхука не настроен или не совпал — обязательно перепроверяем статус счёта напрямую по API xRocket!
+    if not sig_ok:
+        if not inv_id:
+            return 403, {"error": "Invalid signature"}
+        chk = await check_xrocket_invoice(inv_id)
+        if not chk.get("ok"):
+            return 403, {"error": "Signature/API verification failed"}
+        is_paid = bool(chk.get("is_paid"))
+        payload_str = payload_str or str(chk.get("payload") or "")
+
+    if is_paid:
+        order_id = payload_str.split(":", 1)[0] if ":" in payload_str else payload_str.strip()
+        if not order_id and inv_id:
+            meta = bot_db.get_order_meta_by_payment_id(inv_id)
+            if meta:
+                order_id = meta["order_id"]
         if order_id:
             asyncio.create_task(
                 process_successful_gateway_payment(bot_obj, order_id, "xRocket (USDT)")

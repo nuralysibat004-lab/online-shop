@@ -8,6 +8,7 @@
 
 import hashlib
 import hmac
+import io
 import logging
 import time
 import urllib.parse
@@ -18,12 +19,14 @@ from config import (
     COINSO_API_URL,
     COINSO_PROJECT_ID,
     COINSO_SECRET_KEY,
+    MIN_COINSO_SBP_RUB,
     TON_API_KEY,
     TON_API_URL,
     TON_WALLET_ADDRESS,
     WEBAPP_URL,
     XROCKET_API_KEY,
     XROCKET_API_URL,
+    XROCKET_WEBHOOK_SECRET,
 )
 
 logger = logging.getLogger(__name__)
@@ -47,6 +50,30 @@ def is_ton_direct_configured() -> bool:
     return bool(TON_WALLET_ADDRESS)
 
 
+def generate_ton_qr_png(payload: str) -> bytes | None:
+    """Генерирует PNG с QR-кодом (для отправки в Telegram и отдачи по /api/qr)."""
+    if not payload:
+        return None
+    try:
+        import qrcode
+
+        qr = qrcode.QRCode(
+            version=None,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+            box_size=10,
+            border=3,
+        )
+        qr.add_data(payload)
+        qr.make(fit=True)
+        img = qr.make_image(fill_color="#000000", back_color="#ffffff")
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue()
+    except Exception as e:
+        logger.warning("QR generation failed: %s", e)
+        return None
+
+
 def verify_coinso_signature(raw_body: bytes, signature_header: str) -> bool:
     """Проверка HMAC-SHA256 подписи X-Signature от Coinso.io"""
     if not COINSO_SECRET_KEY or not signature_header:
@@ -60,12 +87,23 @@ def verify_coinso_signature(raw_body: bytes, signature_header: str) -> bool:
 
 
 def verify_xrocket_signature(raw_body: bytes, signature_header: str) -> bool:
-    """Проверка подписи Rocket-Pay-Signature от xRocket"""
-    if not XROCKET_API_KEY or not signature_header:
+    """Проверка подписи Rocket-Pay-Signature от xRocket (поддержка v1 secret и legacy sha256(key))."""
+    if not signature_header:
         return False
-    secret = hashlib.sha256(XROCKET_API_KEY.encode("utf-8")).digest()
-    expected = hmac.new(secret, raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected.lower(), signature_header.strip().lower())
+    sig = signature_header.strip().lower()
+    if XROCKET_WEBHOOK_SECRET:
+        for secret_bytes in (
+            XROCKET_WEBHOOK_SECRET.encode("utf-8"),
+            hashlib.sha256(XROCKET_WEBHOOK_SECRET.encode("utf-8")).digest(),
+        ):
+            expected_sec = hmac.new(secret_bytes, raw_body, hashlib.sha256).hexdigest()
+            if hmac.compare_digest(expected_sec.lower(), sig):
+                return True
+    if XROCKET_API_KEY:
+        secret = hashlib.sha256(XROCKET_API_KEY.encode("utf-8")).digest()
+        expected = hmac.new(secret, raw_body, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected.lower(), sig)
+    return False
 
 
 async def create_coinso_payment(
@@ -79,6 +117,8 @@ async def create_coinso_payment(
     """Создаёт платёж через Coinso API (POST /payment/create)"""
     if not is_coinso_configured():
         return {"ok": False, "error": "Coinso.io не настроен (COINSO_PROJECT_ID / COINSO_SECRET_KEY)"}
+    if amount_currency.upper() == "RUB" and float(amount) < MIN_COINSO_SBP_RUB:
+        return {"ok": False, "error": f"Минимальная сумма СБП в Coinso — {MIN_COINSO_SBP_RUB} ₽"}
 
     payload: dict = {
         "project_id": COINSO_PROJECT_ID,
@@ -170,9 +210,23 @@ async def check_coinso_status(invoice_uuid: str) -> dict:
         return {"ok": False, "is_paid": False}
 
 
-def _xrocket_tg_base() -> str:
-    base = XROCKET_API_URL.rstrip("/")
-    return base if base.endswith("/api") else f"{base}/api"
+def _extract_xrocket_inner(data) -> dict:
+    if isinstance(data, dict):
+        for k in ("data", "result", "invoice"):
+            if isinstance(data.get(k), dict):
+                return data[k]
+        return data
+    return {}
+
+
+def _extract_xrocket_link(inner: dict) -> str:
+    if not isinstance(inner, dict):
+        return ""
+    for k in ("link", "payUrl", "paymentUrl", "url", "tgLink", "botUrl", "botInvoiceUrl"):
+        val = inner.get(k)
+        if isinstance(val, str) and val.strip().startswith("http"):
+            return val.strip()
+    return ""
 
 
 async def create_xrocket_invoice(
@@ -181,131 +235,168 @@ async def create_xrocket_invoice(
     description: str = "",
     payload_str: str = "",
 ) -> dict:
-    """Создаёт счёт на оплату через xRocket Pay (поддерживает /api/tg-invoices и v1 Exchange Pay API)"""
+    """
+    Создаёт счёт на оплату через xRocket Pay.
+    Поддерживает:
+    1) Актуальный xRocket Pay API v1: POST https://pay.api.xrocket.exchange/api/v1/invoices (Bearer + payCurrencies)
+    2) /tg-invoices на https://pay.xrocket.tg/api/tg-invoices (Bearer + Rocket-Pay-Key)
+    """
     if not is_xrocket_configured():
         return {"ok": False, "error": "XROCKET_API_KEY не настроен"}
 
-    api_base = _xrocket_tg_base()
-    headers = {
+    cur = currency.upper().strip()
+    amt_val = round(float(amount), 4)
+    errors = []
+
+    v1_base = (
+        XROCKET_API_URL
+        if "xrocket.exchange" in XROCKET_API_URL
+        else "https://pay.api.xrocket.exchange/api/v1"
+    ).rstrip("/")
+    if not v1_base.endswith("/v1"):
+        v1_base = "https://pay.api.xrocket.exchange/api/v1"
+
+    v1_headers = {
+        "Authorization": f"Bearer {XROCKET_API_KEY}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    v1_body = {
+        "priceAmount": f"{amt_val}",
+        "priceCurrency": cur,
+        "payCurrencies": [cur],
+        "description": (description or "GumStars Order")[:120],
+        "clientInvoiceId": (payload_str or uuid.uuid4().hex)[:120],
+        "expiresIn": 1800000,
+    }
+
+    tg_headers = {
+        "Authorization": f"Bearer {XROCKET_API_KEY}",
         "Rocket-Pay-Key": XROCKET_API_KEY,
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
-    body = {
-        "amount": round(float(amount), 4),
-        "currency": currency,
-        "description": description[:120],
+    tg_body = {
+        "amount": amt_val,
+        "currency": cur,
+        "description": (description or "GumStars Order")[:120],
         "payload": payload_str[:255],
         "numPayments": 1,
         "expiredIn": 1800,
     }
-    url = f"{api_base}/tg-invoices"
-    try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
-            async with session.post(url, json=body, headers=headers) as resp:
-                data = await resp.json(content_type=None)
-                inner = (
-                    (data.get("data") or data.get("result") or data)
-                    if isinstance(data, dict)
-                    else None
-                )
-                link = (
-                    str(inner.get("link") or inner.get("payUrl") or inner.get("url") or "").strip()
-                    if isinstance(inner, dict)
-                    else ""
-                )
-                if resp.status in (200, 201) and link:
-                    return {
-                        "ok": True,
-                        "provider": "xrocket",
-                        "invoice_id": str(inner.get("id") or ""),
-                        "url": link,
-                        "raw": inner,
-                    }
-                logger.warning("xRocket tg-invoices HTTP %s (%s): %s", resp.status, url, data)
 
-            # 2. Fallback на новый xRocket Exchange Pay API v1 (Bearer / Rocket-Pay-Key)
-            v1_headers = {
-                "Authorization": f"Bearer {XROCKET_API_KEY}",
-                "Rocket-Pay-Key": XROCKET_API_KEY,
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-            }
-            v1_body = {
-                "priceCurrency": currency,
-                "priceAmount": str(round(float(amount), 4)),
-                "description": description[:120],
-                "clientInvoiceId": payload_str[:120],
-                "expiresIn": 1800000,
-            }
-            async with session.post("https://pay.api.xrocket.exchange/api/v1/invoices", json=v1_body, headers=v1_headers) as resp2:
-                data2 = await resp2.json(content_type=None)
-                inner2 = (
-                    (data2.get("data") or data2.get("result") or data2)
-                    if isinstance(data2, dict)
-                    else None
-                )
-                link2 = (
-                    str(inner2.get("link") or inner2.get("url") or inner2.get("payUrl") or "").strip()
-                    if isinstance(inner2, dict)
-                    else ""
-                )
-                if resp2.status in (200, 201) and link2:
-                    return {
-                        "ok": True,
-                        "provider": "xrocket",
-                        "invoice_id": str(inner2.get("id") or ""),
-                        "url": link2,
-                        "raw": inner2,
-                    }
-                logger.warning("xRocket v1 invoice HTTP %s: %s", resp2.status, data2)
-                return {"ok": False, "error": f"xRocket HTTP {resp2.status}"}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            # 1. Актуальный xRocket Pay API v1 (/api/v1/invoices)
+            try:
+                async with session.post(f"{v1_base}/invoices", json=v1_body, headers=v1_headers) as resp1:
+                    data1 = await resp1.json(content_type=None)
+                    inner1 = _extract_xrocket_inner(data1)
+                    link1 = _extract_xrocket_link(inner1)
+                    if resp1.status in (200, 201) and link1:
+                        return {
+                            "ok": True,
+                            "provider": "xrocket",
+                            "api_mode": "v1",
+                            "invoice_id": str(inner1.get("id") or inner1.get("invoiceId") or ""),
+                            "url": link1,
+                            "raw": inner1,
+                        }
+                    errors.append(f"v1 HTTP {resp1.status}: {data1}")
+                    logger.warning("xRocket v1 HTTP %s: %s", resp1.status, data1)
+            except Exception as e1:
+                errors.append(f"v1 err: {e1}")
+                logger.warning("xRocket v1 exception: %s", e1)
+
+            # 2. Fallback на /tg-invoices (pay.xrocket.tg/api/tg-invoices) с Bearer + Rocket-Pay-Key
+            tg_base = (
+                XROCKET_API_URL
+                if "pay.xrocket.tg" in XROCKET_API_URL
+                else "https://pay.xrocket.tg/api"
+            ).rstrip("/")
+            if not tg_base.endswith("/api"):
+                tg_base = f"{tg_base}/api"
+            try:
+                async with session.post(f"{tg_base}/tg-invoices", json=tg_body, headers=tg_headers) as resp2:
+                    data2 = await resp2.json(content_type=None)
+                    inner2 = _extract_xrocket_inner(data2)
+                    link2 = _extract_xrocket_link(inner2)
+                    if resp2.status in (200, 201) and link2:
+                        return {
+                            "ok": True,
+                            "provider": "xrocket",
+                            "api_mode": "tg",
+                            "invoice_id": str(inner2.get("id") or inner2.get("invoiceId") or ""),
+                            "url": link2,
+                            "raw": inner2,
+                        }
+                    errors.append(f"tg HTTP {resp2.status}: {data2}")
+                    logger.warning("xRocket tg-invoices HTTP %s: %s", resp2.status, data2)
+            except Exception as e2:
+                errors.append(f"tg err: {e2}")
+                logger.warning("xRocket tg-invoices exception: %s", e2)
     except Exception as e:
-        logger.error("xRocket create invoice exception: %s", e)
+        logger.error("xRocket session error: %s", e)
         return {"ok": False, "error": str(e)}
+
+    return {"ok": False, "error": " | ".join(errors)[:400] or "xRocket error"}
 
 
 async def check_xrocket_invoice(invoice_id: str) -> dict:
-    """Проверяет статус инвойса xRocket Pay (GET /api/tg-invoices/{id} + v1 fallback)"""
+    """Проверяет статус инвойса xRocket Pay (v1 GET /invoice?invoiceId=... + fallback /tg-invoices/{id})"""
     if not is_xrocket_configured() or not invoice_id:
         return {"ok": False, "is_paid": False}
 
-    api_base = _xrocket_tg_base()
-    headers = {
+    v1_headers = {
+        "Authorization": f"Bearer {XROCKET_API_KEY}",
+        "Accept": "application/json",
+    }
+    tg_headers = {
+        "Authorization": f"Bearer {XROCKET_API_KEY}",
         "Rocket-Pay-Key": XROCKET_API_KEY,
         "Accept": "application/json",
     }
-    url = f"{api_base}/tg-invoices/{invoice_id}"
-    try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as session:
-            async with session.get(url, headers=headers) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    inner = (data.get("data") or data.get("result") or data) if isinstance(data, dict) else {}
-                    st = str((inner or {}).get("status") or "").strip().lower()
-                    return {
-                        "ok": True,
-                        "is_paid": st in ("paid", "completed", "success"),
-                        "payload": str((inner or {}).get("payload") or ""),
-                        "data": inner,
-                    }
 
-            v1_headers = {
-                "Authorization": f"Bearer {XROCKET_API_KEY}",
-                "Rocket-Pay-Key": XROCKET_API_KEY,
-                "Accept": "application/json",
-            }
-            async with session.get(f"https://pay.api.xrocket.exchange/api/v1/invoices/{invoice_id}", headers=v1_headers) as resp2:
-                if resp2.status == 200:
-                    data2 = await resp2.json(content_type=None)
-                    inner2 = (data2.get("data") or data2.get("result") or data2) if isinstance(data2, dict) else {}
-                    st2 = str((inner2 or {}).get("status") or "").strip().lower()
-                    return {
-                        "ok": True,
-                        "is_paid": st2 in ("paid", "completed", "success"),
-                        "payload": str((inner2 or {}).get("clientInvoiceId") or ""),
-                        "data": inner2,
-                    }
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            # 1. Актуальный v1 endpoint: GET /api/v1/invoice?invoiceId=...
+            try:
+                async with session.get(
+                    "https://pay.api.xrocket.exchange/api/v1/invoice",
+                    params={"invoiceId": str(invoice_id)},
+                    headers=v1_headers,
+                ) as resp1:
+                    if resp1.status == 200:
+                        data1 = await resp1.json(content_type=None)
+                        inner1 = _extract_xrocket_inner(data1)
+                        st1 = str(inner1.get("status") or "").strip().lower()
+                        return {
+                            "ok": True,
+                            "is_paid": st1 in ("paid", "completed", "success"),
+                            "payload": str(inner1.get("clientInvoiceId") or inner1.get("payload") or ""),
+                            "data": inner1,
+                        }
+            except Exception:
+                pass
+
+            # 2. Fallback на /tg-invoices/{id}
+            try:
+                async with session.get(
+                    f"https://pay.xrocket.tg/api/tg-invoices/{invoice_id}",
+                    headers=tg_headers,
+                ) as resp2:
+                    if resp2.status == 200:
+                        data2 = await resp2.json(content_type=None)
+                        inner2 = _extract_xrocket_inner(data2)
+                        st2 = str(inner2.get("status") or "").strip().lower()
+                        return {
+                            "ok": True,
+                            "is_paid": st2 in ("paid", "completed", "success"),
+                            "payload": str(inner2.get("payload") or inner2.get("clientInvoiceId") or ""),
+                            "data": inner2,
+                        }
+            except Exception:
+                pass
     except Exception as e:
         logger.warning("xRocket check (%s) error: %s", invoice_id, e)
     return {"ok": False, "is_paid": False}
@@ -349,13 +440,17 @@ async def get_ton_usd_rate(token_symbol: str = "TON") -> float:
     return 0.95
 
 
-async def build_ton_direct_payment(usdt_amount: float, coin: str = "USDT") -> dict:
-    """Формирует реквизиты и deep-link для прямой оплаты в сети TON"""
+async def build_ton_direct_payment(
+    usdt_amount: float,
+    coin: str = "USDT",
+    rate_usd_override: float | None = None,
+) -> dict:
+    """Формирует реквизиты, ton:// URI (для QR) и https://app.tonkeeper.com (для кнопок в WebView)."""
     if not is_ton_direct_configured():
         return {"ok": False, "error": "TON_WALLET_ADDRESS не настроен"}
 
     coin_up = coin.upper()
-    rate_usd = await get_ton_usd_rate(coin_up)
+    rate_usd = rate_usd_override if (rate_usd_override and rate_usd_override > 0) else await get_ton_usd_rate(coin_up)
     volatility_buffer = 1.07  # +7% зазор на волатильность курса нестейблкоина (Gram / TON)
     if coin_up == "USDT":
         coin_amount = round(float(usdt_amount), 2)
@@ -367,10 +462,13 @@ async def build_ton_direct_payment(usdt_amount: float, coin: str = "USDT") -> di
 
     if coin_up in ("TON", "GRAM"):
         nanotons = int(round(coin_amount * 1_000_000_000))
-        ton_link = f"ton://transfer/{TON_WALLET_ADDRESS}?amount={nanotons}&text={encoded_memo}"
+        query = f"amount={nanotons}&text={encoded_memo}"
     else:  # USDT (Jetton)
         micro_usdt = int(round(coin_amount * 1_000_000))
-        ton_link = f"ton://transfer/{TON_WALLET_ADDRESS}?jetton={USDT_TON_JETTON}&amount={micro_usdt}&text={encoded_memo}"
+        query = f"jetton={USDT_TON_JETTON}&amount={micro_usdt}&text={encoded_memo}"
+
+    ton_link = f"ton://transfer/{TON_WALLET_ADDRESS}?{query}"
+    tonkeeper_url = f"https://app.tonkeeper.com/transfer/{TON_WALLET_ADDRESS}?{query}"
 
     return {
         "ok": True,
@@ -380,6 +478,7 @@ async def build_ton_direct_payment(usdt_amount: float, coin: str = "USDT") -> di
         "wallet": TON_WALLET_ADDRESS,
         "memo": memo,
         "ton_link": ton_link,
+        "tonkeeper_url": tonkeeper_url,
     }
 
 

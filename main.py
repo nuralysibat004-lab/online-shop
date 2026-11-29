@@ -1,9 +1,12 @@
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
 import logging
 import os
+import random
+import time
 import urllib.parse
 import uuid
 from aiogram import Bot, Dispatcher
@@ -14,6 +17,9 @@ from aiohttp import web
 
 from catalog import PRICES, get_miniapp_catalog
 from config import (
+    FEE_CRYPTOBOT_PCT,
+    FEE_XROCKET_PCT,
+    MIN_COINSO_SBP_RUB,
     PORT,
     SELL_STARS_MAX,
     SELL_STARS_MIN,
@@ -22,6 +28,7 @@ from config import (
     TOKEN,
 )
 from handlers import (
+    CAPTCHA_POOL,
     PENDING_ORDERS,
     bot_db,
     create_unified_checkout_data,
@@ -35,6 +42,8 @@ from payments import (
     check_coinso_status,
     check_ton_direct_transfer,
     check_xrocket_invoice,
+    generate_ton_qr_png,
+    get_ton_usd_rate,
     is_coinso_configured,
     is_ton_direct_configured,
     is_xrocket_configured,
@@ -93,6 +102,48 @@ def resolve_webapp_user(init_data: str, uid_raw="", un_raw: str = "", sig_raw: s
     return verify_webapp_fallback_auth(uid_raw, un_raw, sig_raw)
 
 
+def _captcha_secret_key() -> bytes:
+    return hashlib.sha256(f"GumStarsCaptcha:{TOKEN or 'local-dev'}".encode("utf-8")).digest()
+
+
+def issue_miniapp_captcha() -> dict:
+    target_emoji, target_name = random.choice(CAPTCHA_POOL)
+    shuffled = list(CAPTCHA_POOL)
+    random.shuffle(shuffled)
+    payload = {
+        "t": target_emoji,
+        "exp": int(time.time()) + 600,
+        "n": uuid.uuid4().hex[:8],
+    }
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_captcha_secret_key(), b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+    return {
+        "ok": True,
+        "token": f"{b64}.{sig}",
+        "prompt": f"Нажмите на: {target_emoji} {target_name}",
+        "target_label": f"{target_emoji} {target_name}",
+        "choices": [e for e, _ in shuffled],
+    }
+
+
+def verify_miniapp_captcha(token: str, picked: str) -> bool:
+    if not token or "." not in token or not picked:
+        return False
+    try:
+        b64, sig = token.split(".", 1)
+        expected_sig = hmac.new(_captcha_secret_key(), b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+        if not hmac.compare_digest(expected_sig, sig.strip().lower()):
+            return False
+        padded = b64 + "=" * (-len(b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+        if int(payload.get("exp") or 0) < int(time.time()):
+            return False
+        return hmac.compare_digest(str(payload.get("t") or ""), str(picked).strip())
+    except Exception:
+        return False
+
+
 async def handle_health(_request: web.Request):
     return web.Response(text="Bot is running!")
 
@@ -122,13 +173,37 @@ async def start_web_server(bot: Bot):
             return web.FileResponse(WEBAPP_LOGO_PATH)
         return web.Response(text="Logo not found", status=404)
 
+    async def api_qr_code(request: web.Request):
+        payload = str(request.query.get("data") or "").strip()
+        if not payload or len(payload) > 800:
+            return web.Response(text="Invalid QR payload", status=400)
+        png_bytes = generate_ton_qr_png(payload)
+        if not png_bytes:
+            return web.Response(text="QR generator unavailable", status=503)
+        return web.Response(
+            body=png_bytes,
+            content_type="image/png",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
+    async def api_miniapp_captcha(_request: web.Request):
+        return web.json_response(issue_miniapp_captcha())
+
     async def api_miniapp_catalog(_request: web.Request):
         cat = get_miniapp_catalog()
+        ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 0.95
         cat["gateways"] = {
             "coinso": is_coinso_configured(),
             "cryptobot": cryptopay is not None,
             "xrocket": is_xrocket_configured(),
             "ton_direct": is_ton_direct_configured(),
+        }
+        cat["pricing_rules"] = {
+            "min_sbp_rub": MIN_COINSO_SBP_RUB,
+            "fee_cryptobot_pct": FEE_CRYPTOBOT_PCT,
+            "fee_xrocket_pct": FEE_XROCKET_PCT,
+            "gram_buffer_pct": 7.0,
+            "ton_usd_rate": ton_rate,
         }
         cat["sell_stars"] = {
             "rate_usdt": SELL_STARS_RATE_USDT,
@@ -154,6 +229,9 @@ async def start_web_server(bot: Bot):
         if not verified or not verified.get("user", {}).get("id"):
             return web.json_response({"ok": False, "error": "Откройте витрину через /start в Telegram-боте"}, status=401)
 
+        if not verify_miniapp_captcha(str(body.get("captcha_token") or ""), str(body.get("captcha_pick") or "")):
+            return web.json_response({"ok": False, "error": "Пройдите проверку на человека"}, status=400)
+
         user_obj = verified["user"]
         buyer_id = int(user_obj["id"])
         buyer_username = str(user_obj.get("username") or "")
@@ -165,6 +243,7 @@ async def start_web_server(bot: Bot):
 
         target_user = str(body.get("target_user") or (f"@{buyer_username}" if buyer_username else str(buyer_id))).strip()
         details = str(body.get("details") or "").strip()
+        method = str(body.get("method") or "").strip().lower() or None
 
         checkout = await create_unified_checkout_data(
             buyer_id=buyer_id,
@@ -172,16 +251,24 @@ async def start_web_server(bot: Bot):
             prod_key=prod_key,
             target_user=target_user,
             details=details,
+            preferred_method=method,
         )
         if not checkout.get("ok"):
             return web.json_response(checkout, status=400)
+
+        ton_opts_out = {}
+        for c_key, c_info in (checkout.get("ton_options") or {}).items():
+            item_copy = dict(c_info)
+            if item_copy.get("ton_link"):
+                item_copy["qr_url"] = f"/api/qr?data={urllib.parse.quote(item_copy['ton_link'], safe='')}"
+            ton_opts_out[c_key] = item_copy
 
         return web.json_response({
             "ok": True,
             "order_id": checkout["order_id"],
             "product": checkout["product"],
             "options": checkout["options"],
-            "ton_options": checkout["ton_options"],
+            "ton_options": ton_opts_out,
             "crypto_only": checkout["crypto_only"],
         })
 
@@ -293,6 +380,8 @@ async def start_web_server(bot: Bot):
     app.router.add_post("/xrocket/webhook", xrocket_webhook)
     app.router.add_get("/webapp", serve_webapp)
     app.router.add_get("/webapp/logo.jpg", serve_webapp_logo)
+    app.router.add_get("/api/qr", api_qr_code)
+    app.router.add_get("/api/miniapp/captcha", api_miniapp_captcha)
     app.router.add_get("/api/miniapp/catalog", api_miniapp_catalog)
     app.router.add_post("/api/miniapp/order", api_miniapp_order)
     app.router.add_get("/api/miniapp/order/status", api_miniapp_order_status)
@@ -303,6 +392,68 @@ async def start_web_server(bot: Bot):
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
     logger.info(f"GumStars v2 web server & Mini App running on port {PORT}")
+
+
+async def auto_poll_pending_orders(bot: Bot):
+    """Фоновое авто-подтверждение оплат (xRocket, CryptoBot, Coinso, TON) каждые 10 секунд."""
+    while True:
+        await asyncio.sleep(10)
+        now = time.time()
+        for order_id, pending in list(PENDING_ORDERS.items()):
+            try:
+                if pending.get("processed"):
+                    continue
+                created_at = float(pending.get("created_at") or now)
+                if (now - created_at) > 2400:
+                    PENDING_ORDERS.pop(order_id, None)
+                    continue
+
+                meta = bot_db.get_order_meta(order_id) or {}
+                if meta.get("paid") or bot_db.get_transaction_status(order_id) == "completed":
+                    pending["processed"] = True
+                    continue
+
+                opts = pending.get("options") or {}
+                ton_opts = pending.get("ton_options") or {}
+
+                xr_id = opts.get("xrocket", {}).get("invoice_id")
+                if xr_id and is_xrocket_configured():
+                    xr_res = await check_xrocket_invoice(str(xr_id))
+                    if xr_res.get("is_paid"):
+                        await process_successful_gateway_payment(bot, order_id, "xRocket (USDT)")
+                        continue
+
+                cbot_id = opts.get("cryptobot", {}).get("invoice_id")
+                if cbot_id and cryptopay is not None and str(cbot_id).isdigit():
+                    res = await cryptopay.get_invoices(invoice_ids=int(cbot_id))
+                    inv = res[0] if isinstance(res, list) else res
+                    if inv and inv.status == "paid":
+                        await process_successful_gateway_payment(bot, order_id, "CryptoBot (USDT)")
+                        continue
+
+                coinso_id = opts.get("coinso", {}).get("invoice_id")
+                if coinso_id and is_coinso_configured():
+                    c_res = await check_coinso_status(str(coinso_id))
+                    if c_res.get("is_paid"):
+                        await process_successful_gateway_payment(bot, order_id, "СБП")
+                        continue
+
+                pref = str(pending.get("preferred_method") or "").lower()
+                coins_to_check = (
+                    ["GRAM"] if pref == "gram"
+                    else ["USDT"] if pref == "usdt"
+                    else ["USDT", "GRAM", "TON"]
+                )
+                for coin in coins_to_check:
+                    info = ton_opts.get(coin)
+                    if info and info.get("memo"):
+                        t_res = await check_ton_direct_transfer(info["memo"], coin, float(info["amount"]))
+                        if t_res.get("is_paid"):
+                            await process_successful_gateway_payment(bot, order_id, f"{coin} (TON)")
+                            break
+            except Exception as e:
+                logger.warning("Auto-poller error for %s: %s", order_id, e)
+            await asyncio.sleep(0.25)
 
 
 async def main():
@@ -316,6 +467,7 @@ async def main():
     dp.include_router(rt)
 
     await bot.delete_webhook(drop_pending_updates=True)
+    asyncio.create_task(auto_poll_pending_orders(bot))
     logger.info("GumStars v2 bot polling started!")
     await dp.start_polling(bot, drop_pending_updates=True)
 
