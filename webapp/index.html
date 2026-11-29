@@ -53,6 +53,7 @@
       backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
+    .topbar.hidden { display: none; }
     .topbar-inner {
       width: 100%;
       max-width: 720px;
@@ -555,41 +556,63 @@
       background: #0d0f15;
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
+      padding: 20px 16px;
       margin-top: 12px;
       text-align: center;
     }
-    .captcha-title {
-      font-size: 14px;
-      font-weight: 800;
-      color: #fff;
-    }
-    .captcha-prompt {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--gold);
-      margin-top: 6px;
-    }
-    .captcha-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 14px;
-    }
-    .captcha-btn {
-      min-height: 54px;
-      border-radius: 14px;
+    .verify-screen {
+      max-width: 420px;
+      margin: 48px auto 0;
+      background: var(--surface);
       border: 1px solid var(--border);
-      background: var(--inset);
-      font-size: 24px;
-      cursor: pointer;
+      border-radius: 22px;
+      padding: 28px 20px;
+      text-align: center;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+    }
+    .verify-shield {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 14px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(232, 92, 169, 0.2), rgba(36, 180, 150, 0.16));
+      border: 1px solid rgba(232, 92, 169, 0.35);
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+      font-size: 30px;
+      animation: pulseShield 1.4s ease-in-out infinite;
     }
-    .captcha-btn:hover { border-color: var(--border-active); background: #222634; }
-    .captcha-btn:active { transform: scale(0.95); }
+    @keyframes pulseShield {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 92, 169, 0.22); }
+      50% { transform: scale(1.04); box-shadow: 0 0 0 10px rgba(232, 92, 169, 0); }
+    }
+    .captcha-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .captcha-sub {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .verify-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-top: 16px;
+    }
+    .verify-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pink), var(--gold), var(--teal));
+      transition: width 1.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
   </style>
 </head>
 <body>
@@ -628,6 +651,8 @@
     const allowedTabs = ["vpn", "esim", "subs", "sell"];
     let currentTab = allowedTabs.includes(urlParams.get("tab")) ? urlParams.get("tab") : "esim";
     const singleMode = urlParams.get("single") === "1";
+    const appMode = urlParams.get("mode") || "";
+    const draftParam = urlParams.get("draft") || "";
 
     // Подпись из URL для запусков из ReplyKeyboardMarkup (где Telegram не передаёт tg.initData)
     const fallbackAuth = {
@@ -643,6 +668,9 @@
     let ytKind = "Первая подписка";
     let catalog = null;
     let currentTonData = {};
+    let checkoutDraft = null;
+    let statusPollTimer = null;
+    let captchaRunId = 0;
 
     const sectionTitles = {
       vpn: "VPN",
@@ -651,8 +679,12 @@
       sell: "Продать звёзды"
     };
 
-    if (singleMode) {
+    if (singleMode || appMode === "verify") {
       document.getElementById("tabsBar").classList.add("hidden");
+    }
+    if (appMode === "verify") {
+      const tb = document.querySelector(".topbar");
+      if (tb) tb.classList.add("hidden");
     }
 
     const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
@@ -673,10 +705,82 @@
       });
     });
 
+    async function runStandaloneVerify() {
+      const root = document.getElementById("appRoot");
+      root.innerHTML = `
+        <div class="verify-screen">
+          <div class="verify-shield" id="verifyIcon">🛡</div>
+          <div class="captcha-title" id="verifyTitle">Проверка на человека</div>
+          <div class="captcha-sub" id="verifySub">Автоматическая защита от ботов · 2 сек</div>
+          <div class="verify-bar"><div class="verify-fill" id="verifyFill"></div></div>
+          <div id="verifyErrWrap"></div>
+        </div>`;
+      requestAnimationFrame(() => {
+        const fill = document.getElementById("verifyFill");
+        if (fill) fill.style.width = "100%";
+      });
+      try {
+        const capRes = await fetch("/api/miniapp/captcha");
+        const cap = await capRes.json();
+        if (!cap.ok) throw new Error(cap.error || "Ошибка сервиса проверки");
+        const waitMs = Math.max(1500, Number(cap.min_ms || 1500));
+        await new Promise(r => setTimeout(r, waitMs));
+        const res = await fetch("/api/miniapp/verify-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            initData: tg ? tg.initData : "",
+            uid: fallbackAuth.uid,
+            un: fallbackAuth.un,
+            sig: fallbackAuth.sig,
+            draft_id: draftParam,
+            captcha_token: cap.token,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Не удалось подтвердить проверку");
+        const icon = document.getElementById("verifyIcon");
+        const title = document.getElementById("verifyTitle");
+        const sub = document.getElementById("verifySub");
+        if (icon) icon.textContent = "✅";
+        if (title) title.textContent = "Проверка пройдена!";
+        if (sub) sub.textContent = "Счёт отправлен в чат с ботом...";
+        setTimeout(() => {
+          if (tg && typeof tg.close === "function") tg.close();
+        }, 700);
+      } catch (e) {
+        const icon = document.getElementById("verifyIcon");
+        const title = document.getElementById("verifyTitle");
+        const sub = document.getElementById("verifySub");
+        const errWrap = document.getElementById("verifyErrWrap");
+        if (icon) icon.textContent = "⚠️";
+        if (title) title.textContent = "Проверка не завершена";
+        if (sub) sub.textContent = (e && e.message) ? e.message : "Попробуйте снова";
+        if (errWrap) {
+          errWrap.innerHTML = `<button class="btn primary-pink" style="width:100%;margin-top:16px;" onclick="runStandaloneVerify()">Повторить проверку</button>`;
+        }
+      }
+    }
+
     async function init() {
-      const res = await fetch("/api/miniapp/catalog");
-      catalog = await res.json();
-      render();
+      if (appMode === "verify" && draftParam) {
+        await runStandaloneVerify();
+        return;
+      }
+      const root = document.getElementById("appRoot");
+      try {
+        const res = await fetch("/api/miniapp/catalog");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        catalog = await res.json();
+        render();
+      } catch (e) {
+        root.innerHTML = `
+          <div class="card" style="text-align:center;">
+            <div style="font-weight:800;font-size:15px;margin-bottom:6px;">Не удалось загрузить каталог</div>
+            <div class="tile-sub">${(e && e.message) ? e.message : "Проверьте подключение и попробуйте снова"}</div>
+            <button class="btn primary-pink" style="width:100%;margin-top:14px;" onclick="init()">Обновить</button>
+          </div>`;
+      }
     }
 
     function copyText(btn, text) {
@@ -744,20 +848,6 @@
       return String(name || "").replace(/^[\u{1F1E6}-\u{1F1FF}]{2}\s*|^🌐\s*/u, "").trim();
     }
 
-    function minCountryPrice(code) {
-      const list = (catalog.products || []).filter(p => p.type === "esim" && p.country === code);
-      if (!list.length) return "";
-      const first = list[0];
-      return first.crypto_only || !first.amount ? `от $${Number(first.usdt).toFixed(2)}` : `от ${first.amount} ₽`;
-    }
-
-    function priceBlock(p) {
-      if (p.crypto_only || !p.amount) {
-        return `<div class="tile-price-row"><span class="tile-price num">$${Number(p.usdt).toFixed(2)}</span><span class="tile-usd">крипта</span></div>`;
-      }
-      return `<div class="tile-price-row"><span class="tile-price num">${p.amount} ₽</span><span class="tile-usd num">$${Number(p.usdt).toFixed(2)}</span></div>`;
-    }
-
     function render() {
       document.getElementById("sectionTitle").textContent = sectionTitles[currentTab] || "Витрина";
       if (!catalog) return;
@@ -782,10 +872,7 @@
                 <button class="country-btn" onclick="currentEsimCountry='${code}';esimStep='plans';render();">
                   <span class="country-left">
                     ${flagSvg(code)}
-                    <span style="min-width:0;">
-                      <div class="country-name">${cleanCountryName(c.name)}</div>
-                      <div class="country-from num">${minCountryPrice(code)}</div>
-                    </span>
+                    <span class="country-name">${cleanCountryName(c.name)}</span>
                   </span>
                   <span class="chev">›</span>
                 </button>
@@ -814,7 +901,7 @@
                       <div class="tile-main">${mainLbl}</div>
                       ${durationLbl ? `<div class="tile-sub">${durationLbl}</div>` : ""}
                     </div>
-                    <div>${priceBlock(p)}</div>
+                    <div class="tile-sub" style="color:var(--pink);font-weight:700;">Выбрать ›</div>
                   </button>`;
               }).join("")}
             </div>`;
@@ -846,7 +933,7 @@
                     <div class="tile-main">${period}</div>
                     ${badge ? `<span class="tile-save">${badge}</span>` : ""}
                   </div>
-                  <div>${priceBlock(p)}</div>
+                  <div class="tile-sub" style="color:var(--pink);font-weight:700;">Выбрать ›</div>
                 </button>`;
             }).join("")}
           </div>`;
@@ -866,7 +953,7 @@
                 <button class="sub-banner" style="${subBannerStyle(p.service)}" onclick="selectedSubKey='${p.key}';render();">
                   <div>
                     <div class="sub-banner-title">${shortTitle}</div>
-                    <div class="sub-banner-sub num">${p.amount} ₽ · 1 мес</div>
+                    <div class="sub-banner-sub">1 месяц · Оформить ›</div>
                   </div>
                   ${subBannerLogoSvg(p.service)}
                 </button>`;
@@ -890,7 +977,7 @@
             <div class="sub-banner" style="${subBannerStyle(p.service)}cursor:default;">
               <div>
                 <div class="sub-banner-title">${shortTitle}</div>
-                <div class="sub-banner-sub num">${p.amount} ₽ · $${Number(p.usdt).toFixed(2)} · 1 мес</div>
+                <div class="sub-banner-sub">Срок: 1 месяц</div>
               </div>
               ${subBannerLogoSvg(p.service)}
             </div>
@@ -905,7 +992,7 @@
                   <button type="button" class="toggle-btn ${ytKind === "Продление" ? "active" : ""}" onclick="ytKind='Продление';render();">Продление</button>
                 </div>
               ` : ""}
-              <button class="btn" style="width:100%;" onclick="submitSub('${p.key}', '${p.service || ""}')">Перейти к оплате · ${p.amount} ₽</button>
+              <button class="btn" style="width:100%;" onclick="submitSub('${p.key}', '${p.service || ""}')">Перейти к оплате</button>
               <div id="subErr" class="inline-msg err"></div>
             </div>`;
         }
@@ -1031,10 +1118,6 @@
         </div>`;
     }
 
-    let currentTonData = {};
-    let checkoutDraft = null;
-    let statusPollTimer = null;
-
     function stopOrderPolling() {
       if (statusPollTimer) {
         clearInterval(statusPollTimer);
@@ -1157,74 +1240,69 @@
       body.innerHTML = html;
     }
 
-    async function startCaptchaForMethod(method, warnMsg = "") {
+    async function startCaptchaForMethod(method) {
       if (!checkoutDraft) return;
+      const runId = ++captchaRunId;
       const body = document.getElementById("modalBody");
-      body.innerHTML = `<div class="tile-sub">Загружаем проверку безопасности...</div>`;
+      const methodTitle = {
+        coinso: "🇷🇺 СБП",
+        cryptobot: "💎 CryptoBot",
+        xrocket: "🚀 xRocket Pay",
+        usdt: "🟢 USDT (TON)",
+        gram: "🔵 GRAM (TON)",
+      }[method] || method;
+
+      body.innerHTML = `
+        <div class="tile-sub">Шаг 2 · Способ: <strong style="color:#fff;">${methodTitle}</strong></div>
+        <div class="captcha-box">
+          <div class="verify-shield">🛡</div>
+          <div class="captcha-title">Проверка на человека</div>
+          <div class="captcha-sub">Автоматическая проверка безопасности...</div>
+          <div class="verify-bar"><div class="verify-fill" id="modalVerifyFill"></div></div>
+        </div>
+        <button type="button" class="btn sec" style="width:100%;margin-top:12px;" onclick="captchaRunId++;renderMethodPicker()">← Другой способ</button>
+      `;
+      requestAnimationFrame(() => {
+        const fill = document.getElementById("modalVerifyFill");
+        if (fill) fill.style.width = "100%";
+      });
+
       try {
         const res = await fetch("/api/miniapp/captcha");
         const cap = await res.json();
-        if (!cap.ok) throw new Error("captcha_err");
-        window._activeCaptcha = { method, token: cap.token, choices: cap.choices || [] };
-        const methodTitle = {
-          coinso: "🇷🇺 СБП",
-          cryptobot: "💎 CryptoBot",
-          xrocket: "🚀 xRocket Pay",
-          usdt: "🟢 USDT (TON)",
-          gram: "🔵 GRAM (TON)",
-        }[method] || method;
-        body.innerHTML = `
-          <div class="tile-sub">Шаг 2 · Способ: <strong style="color:#fff;">${methodTitle}</strong></div>
-          <div class="captcha-box">
-            <div class="captcha-title">🛡 Проверка на человека</div>
-            ${warnMsg ? `<div class="inline-msg err" style="margin-top:6px;">${warnMsg}</div>` : ""}
-            <div class="captcha-prompt">${cap.prompt}</div>
-            <div class="captcha-grid">
-              ${(cap.choices || []).map((em, idx) => `<button type="button" class="captcha-btn" onclick="submitCaptchaPick(${idx})">${em}</button>`).join("")}
-            </div>
-          </div>
-          <button type="button" class="btn sec" style="width:100%;margin-top:12px;" onclick="renderMethodPicker()">← Другой способ</button>
-        `;
-      } catch (_e) {
-        body.innerHTML = `<div class="inline-msg err">Не удалось загрузить проверку. Попробуйте снова.</div>
-          <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">← Назад</button>`;
-      }
-    }
+        if (!cap.ok) throw new Error(cap.error || "captcha_err");
+        const waitMs = Math.max(1500, Number(cap.min_ms || 1500));
+        await new Promise(r => setTimeout(r, waitMs));
+        if (runId !== captchaRunId || !checkoutDraft) return;
 
-    async function submitCaptchaPick(choiceIdx) {
-      if (!checkoutDraft || !window._activeCaptcha) return;
-      const { method, token, choices } = window._activeCaptcha;
-      const picked = choices[choiceIdx];
-      const body = document.getElementById("modalBody");
-      body.innerHTML = `<div class="tile-sub">Создаём счёт...</div>`;
-
-      const res = await fetch("/api/miniapp/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          initData: tg ? tg.initData : "",
-          uid: fallbackAuth.uid,
-          un: fallbackAuth.un,
-          sig: fallbackAuth.sig,
-          prod_key: checkoutDraft.prodKey,
-          target_user: checkoutDraft.targetUser,
-          details: checkoutDraft.details,
-          method: method,
-          captcha_token: token,
-          captcha_pick: picked,
-        }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        if ((data.error || "").includes("проверку")) {
-          startCaptchaForMethod(method, "Неверный значок — попробуйте ещё раз");
+        const orderRes = await fetch("/api/miniapp/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            initData: tg ? tg.initData : "",
+            uid: fallbackAuth.uid,
+            un: fallbackAuth.un,
+            sig: fallbackAuth.sig,
+            prod_key: checkoutDraft.prodKey,
+            target_user: checkoutDraft.targetUser,
+            details: checkoutDraft.details,
+            method: method,
+            captcha_token: cap.token,
+          }),
+        });
+        const data = await orderRes.json();
+        if (runId !== captchaRunId) return;
+        if (!data.ok) {
+          body.innerHTML = `<div class="inline-msg err">${data.error || "Ошибка создания счёта"}</div>
+            <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">← Выбрать другой способ</button>`;
           return;
         }
-        body.innerHTML = `<div class="inline-msg err">${data.error || "Ошибка создания счёта"}</div>
-          <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">← Выбрать другой способ</button>`;
-        return;
+        renderCheckoutReady(data, method);
+      } catch (_e) {
+        if (runId !== captchaRunId) return;
+        body.innerHTML = `<div class="inline-msg err">Не удалось выполнить проверку. Попробуйте снова.</div>
+          <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">← Назад</button>`;
       }
-      renderCheckoutReady(data, method);
     }
 
     function renderCheckoutReady(data, method) {
@@ -1348,6 +1426,7 @@
     }
 
     function closeModal() {
+      captchaRunId++;
       stopOrderPolling();
       document.getElementById("checkoutModal").classList.remove("open");
     }

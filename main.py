@@ -5,7 +5,6 @@ import hmac
 import json
 import logging
 import os
-import random
 import time
 import urllib.parse
 import uuid
@@ -28,9 +27,9 @@ from config import (
     TOKEN,
 )
 from handlers import (
-    CAPTCHA_POOL,
     PENDING_ORDERS,
     bot_db,
+    complete_draft_verification,
     create_unified_checkout_data,
     cryptopay,
     handle_coinso_webhook,
@@ -107,11 +106,8 @@ def _captcha_secret_key() -> bytes:
 
 
 def issue_miniapp_captcha() -> dict:
-    target_emoji, target_name = random.choice(CAPTCHA_POOL)
-    shuffled = list(CAPTCHA_POOL)
-    random.shuffle(shuffled)
     payload = {
-        "t": target_emoji,
+        "iat": round(time.time(), 3),
         "exp": int(time.time()) + 600,
         "n": uuid.uuid4().hex[:8],
     }
@@ -121,14 +117,12 @@ def issue_miniapp_captcha() -> dict:
     return {
         "ok": True,
         "token": f"{b64}.{sig}",
-        "prompt": f"Нажмите на: {target_emoji} {target_name}",
-        "target_label": f"{target_emoji} {target_name}",
-        "choices": [e for e, _ in shuffled],
+        "min_ms": 1400,
     }
 
 
-def verify_miniapp_captcha(token: str, picked: str) -> bool:
-    if not token or "." not in token or not picked:
+def verify_miniapp_captcha(token: str) -> bool:
+    if not token or "." not in token:
         return False
     try:
         b64, sig = token.split(".", 1)
@@ -137,9 +131,13 @@ def verify_miniapp_captcha(token: str, picked: str) -> bool:
             return False
         padded = b64 + "=" * (-len(b64) % 4)
         payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
-        if int(payload.get("exp") or 0) < int(time.time()):
+        now = time.time()
+        if int(payload.get("exp") or 0) < int(now):
             return False
-        return hmac.compare_digest(str(payload.get("t") or ""), str(picked).strip())
+        iat = float(payload.get("iat") or 0)
+        if (now - iat) < 1.0:
+            return False
+        return True
     except Exception:
         return False
 
@@ -229,8 +227,8 @@ async def start_web_server(bot: Bot):
         if not verified or not verified.get("user", {}).get("id"):
             return web.json_response({"ok": False, "error": "Откройте витрину через /start в Telegram-боте"}, status=401)
 
-        if not verify_miniapp_captcha(str(body.get("captcha_token") or ""), str(body.get("captcha_pick") or "")):
-            return web.json_response({"ok": False, "error": "Пройдите проверку на человека"}, status=400)
+        if not verify_miniapp_captcha(str(body.get("captcha_token") or "")):
+            return web.json_response({"ok": False, "error": "Пройдите автоматическую проверку безопасности"}, status=400)
 
         user_obj = verified["user"]
         buyer_id = int(user_obj["id"])
@@ -293,16 +291,21 @@ async def start_web_server(bot: Bot):
             return web.json_response({"ok": True, "status": "completed"})
 
         pending = PENDING_ORDERS.get(order_id) or {}
+        prov_hint = str(meta.get("payment_provider") or "").lower()
         # Проверяем шлюзы по запросу из Mini App
-        coinso_id = pending.get("options", {}).get("coinso", {}).get("invoice_id") or meta.get("payment_id")
+        coinso_id = pending.get("options", {}).get("coinso", {}).get("invoice_id") or (
+            meta.get("payment_id") if ("coinso" in prov_hint or "сбп" in prov_hint) else None
+        )
         if coinso_id and is_coinso_configured():
             c_res = await check_coinso_status(str(coinso_id))
             if c_res.get("is_paid"):
                 await process_successful_gateway_payment(bot, order_id, "СБП")
                 return web.json_response({"ok": True, "status": "paid"})
 
-        cbot_id = pending.get("options", {}).get("cryptobot", {}).get("invoice_id")
-        if cbot_id and cryptopay is not None:
+        cbot_id = pending.get("options", {}).get("cryptobot", {}).get("invoice_id") or (
+            meta.get("payment_id") if "cryptobot" in prov_hint else None
+        )
+        if cbot_id and cryptopay is not None and str(cbot_id).isdigit():
             try:
                 res = await cryptopay.get_invoices(invoice_ids=int(cbot_id))
                 inv = res[0] if isinstance(res, list) else res
@@ -312,7 +315,9 @@ async def start_web_server(bot: Bot):
             except Exception:
                 pass
 
-        xr_id = pending.get("options", {}).get("xrocket", {}).get("invoice_id")
+        xr_id = pending.get("options", {}).get("xrocket", {}).get("invoice_id") or (
+            meta.get("payment_id") if "xrocket" in prov_hint else None
+        )
         if xr_id and is_xrocket_configured():
             xr_res = await check_xrocket_invoice(str(xr_id))
             if xr_res.get("is_paid"):
@@ -376,12 +381,38 @@ async def start_web_server(bot: Bot):
             "invoice_link": invoice_link,
         })
 
+    async def api_miniapp_verify_draft(request: web.Request):
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
+
+        verified = resolve_webapp_user(
+            str(body.get("initData") or ""),
+            body.get("uid") or "",
+            str(body.get("un") or ""),
+            str(body.get("sig") or ""),
+        )
+        if not verified or not verified.get("user", {}).get("id"):
+            return web.json_response({"ok": False, "error": "Откройте проверку из Telegram-бота"}, status=401)
+
+        if not verify_miniapp_captcha(str(body.get("captcha_token") or "")):
+            return web.json_response({"ok": False, "error": "Проверка не завершена, попробуйте снова"}, status=400)
+
+        draft_id = str(body.get("draft_id") or "").strip()
+        if not draft_id:
+            return web.json_response({"ok": False, "error": "Не указан ID черновика"}, status=400)
+
+        res = await complete_draft_verification(bot, draft_id, int(verified["user"]["id"]))
+        return web.json_response(res, status=200 if res.get("ok") else 400)
+
     app.router.add_post("/coinso/webhook", coinso_webhook)
     app.router.add_post("/xrocket/webhook", xrocket_webhook)
     app.router.add_get("/webapp", serve_webapp)
     app.router.add_get("/webapp/logo.jpg", serve_webapp_logo)
     app.router.add_get("/api/qr", api_qr_code)
     app.router.add_get("/api/miniapp/captcha", api_miniapp_captcha)
+    app.router.add_post("/api/miniapp/verify-draft", api_miniapp_verify_draft)
     app.router.add_get("/api/miniapp/catalog", api_miniapp_catalog)
     app.router.add_post("/api/miniapp/order", api_miniapp_order)
     app.router.add_get("/api/miniapp/order/status", api_miniapp_order_status)

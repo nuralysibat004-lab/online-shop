@@ -222,10 +222,16 @@ def _extract_xrocket_inner(data) -> dict:
 def _extract_xrocket_link(inner: dict) -> str:
     if not isinstance(inner, dict):
         return ""
-    for k in ("link", "payUrl", "paymentUrl", "url", "tgLink", "botUrl", "botInvoiceUrl"):
+    for k in ("link", "payUrl", "paymentUrl", "url", "tgLink", "botUrl", "botInvoiceUrl", "telegramBotLink"):
         val = inner.get(k)
         if isinstance(val, str) and val.strip().startswith("http"):
             return val.strip()
+    links_obj = inner.get("links")
+    if isinstance(links_obj, dict):
+        for k in ("telegramBotLink", "tgLink", "botUrl", "payUrl", "webLink", "miniAppLink", "url", "link"):
+            val = links_obj.get(k)
+            if isinstance(val, str) and val.strip().startswith("http"):
+                return val.strip()
     return ""
 
 

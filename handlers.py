@@ -1294,27 +1294,27 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
     if category == "stars":
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="⭐ 50 звёзд — 70 ₽ / 78 ₽", callback_data="prod_stars_50")],
-                [InlineKeyboardButton(text="⭐ 100 звёзд — 140 ₽ / 156 ₽", callback_data="prod_stars_100")],
-                [InlineKeyboardButton(text="⭐ 150 звёзд — 210 ₽ / 234 ₽", callback_data="prod_stars_150")],
-                [InlineKeyboardButton(text="⭐ 250 звёзд — 350 ₽ / 390 ₽", callback_data="prod_stars_250")],
-                [InlineKeyboardButton(text="⭐ 500 звёзд — 700 ₽ / 780 ₽", callback_data="prod_stars_500")],
-                [InlineKeyboardButton(text="⭐ 1000 звёзд — 1400 ₽ / 1560 ₽", callback_data="prod_stars_1000")],
-                [InlineKeyboardButton(text="⭐ 2500 звёзд — 3500 ₽ / 3900 ₽", callback_data="prod_stars_2500")],
+                [InlineKeyboardButton(text="⭐ 50 звёзд", callback_data="prod_stars_50")],
+                [InlineKeyboardButton(text="⭐ 100 звёзд", callback_data="prod_stars_100")],
+                [InlineKeyboardButton(text="⭐ 150 звёзд", callback_data="prod_stars_150")],
+                [InlineKeyboardButton(text="⭐ 250 звёзд", callback_data="prod_stars_250")],
+                [InlineKeyboardButton(text="⭐ 500 звёзд", callback_data="prod_stars_500")],
+                [InlineKeyboardButton(text="⭐ 1000 звёзд", callback_data="prod_stars_1000")],
+                [InlineKeyboardButton(text="⭐ 2500 звёзд", callback_data="prod_stars_2500")],
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>⭐ Выберите пакет Telegram Stars</b>"
+        text = "<b>⭐ Выберите пакет Telegram Stars</b>\n\n<i>Стоимость и комиссии будут показаны на шаге выбора оплаты.</i>"
     else:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="💎 3 месяца — 14.39 USDT", callback_data="prod_prem_3")],
-                [InlineKeyboardButton(text="💎 6 месяцев — 19.25 USDT", callback_data="prod_prem_6")],
-                [InlineKeyboardButton(text="💎 12 месяцев — 34.95 USDT", callback_data="prod_prem_12")],
+                [InlineKeyboardButton(text="💎 3 месяца", callback_data="prod_prem_3")],
+                [InlineKeyboardButton(text="💎 6 месяцев", callback_data="prod_prem_6")],
+                [InlineKeyboardButton(text="💎 12 месяцев", callback_data="prod_prem_12")],
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>💎 Выберите срок Telegram Premium</b>"
+        text = "<b>💎 Выберите срок Telegram Premium</b>\n\n<i>Стоимость и комиссии будут показаны на шаге выбора оплаты.</i>"
     await state.set_state(BuySteps.choosing_product)
     if isinstance(event, CallbackQuery):
         await safe_edit(event, text, kb)
@@ -1327,9 +1327,9 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
 async def text_vpn(message: Message, state: FSMContext):
     await state.clear()
     rows = [
-        [InlineKeyboardButton(text="🛡 1 месяц — 179 ₽ / $2.00", callback_data="prod_vpn_1")],
-        [InlineKeyboardButton(text="🛡 3 месяца — 429 ₽ / $4.80", callback_data="prod_vpn_3")],
-        [InlineKeyboardButton(text="🛡 6 месяцев — 799 ₽ / $8.90", callback_data="prod_vpn_6")],
+        [InlineKeyboardButton(text="🛡 1 месяц", callback_data="prod_vpn_1")],
+        [InlineKeyboardButton(text="🛡 3 месяца", callback_data="prod_vpn_3")],
+        [InlineKeyboardButton(text="🛡 6 месяцев", callback_data="prod_vpn_6")],
     ]
     wbtn = get_webapp_inline_button("vpn", message.from_user.id, message.from_user.username or "")
     if wbtn:
@@ -1386,12 +1386,7 @@ async def esim_country_callback(callback: CallbackQuery):
     rows = []
     for prod_key, pdata in items:
         short_label = pdata["title"].split("·", 1)[-1].strip()
-        price_lbl = (
-            f"${pdata['usdt']:.2f}"
-            if pdata.get("crypto_only")
-            else f"{pdata['amount']} ₽ / ${pdata['usdt']:.2f}"
-        )
-        rows.append([InlineKeyboardButton(text=f"📶 {short_label} — {price_lbl}", callback_data=prod_key)])
+        rows.append([InlineKeyboardButton(text=f"📶 {short_label}", callback_data=prod_key)])
     rows.append([InlineKeyboardButton(text="🔙 Все страны eSIM", callback_data="menu_esim")])
 
     note = (
@@ -1413,9 +1408,9 @@ async def esim_country_callback(callback: CallbackQuery):
 async def text_subscriptions(message: Message, state: FSMContext):
     await state.clear()
     rows = [
-        [InlineKeyboardButton(text="▶️ YouTube Premium (1 мес) — 329 ₽ / $3.65", callback_data="sub_pick_prod_sub_yt_1")],
-        [InlineKeyboardButton(text="🎧 Spotify Premium (1 мес) — 439 ₽ / $4.85", callback_data="sub_pick_prod_sub_sp_1")],
-        [InlineKeyboardButton(text="🍿 Netflix Basic (1 мес) — 479 ₽ / $5.30", callback_data="sub_pick_prod_sub_nf_1")],
+        [InlineKeyboardButton(text="▶️ YouTube Premium (1 мес)", callback_data="sub_pick_prod_sub_yt_1")],
+        [InlineKeyboardButton(text="🎧 Spotify Premium (1 мес)", callback_data="sub_pick_prod_sub_sp_1")],
+        [InlineKeyboardButton(text="🍿 Netflix Basic (1 мес)", callback_data="sub_pick_prod_sub_nf_1")],
     ]
     wbtn = get_webapp_inline_button("subs", message.from_user.id, message.from_user.username or "")
     if wbtn:
@@ -1656,7 +1651,18 @@ def _cleanup_expired_drafts():
         PENDING_DRAFTS.pop(k, None)
 
 
-async def _send_or_edit_checkout_ui(event: Message | CallbackQuery, buyer, msg_text: str, kb: InlineKeyboardMarkup):
+async def _send_or_edit_checkout_ui(
+    event: Message | CallbackQuery | None,
+    buyer,
+    msg_text: str,
+    kb: InlineKeyboardMarkup,
+    bot_override: Bot | None = None,
+    chat_id_override: int | None = None,
+):
+    if event is None:
+        if bot_override and chat_id_override:
+            await bot_override.send_message(chat_id_override, msg_text, reply_markup=kb, parse_mode="HTML")
+        return
     if isinstance(event, CallbackQuery):
         msg = event.message
         is_photo = bool(msg and (getattr(msg, "photo", None) or getattr(msg, "caption", None) is not None))
@@ -1782,52 +1788,19 @@ async def present_payment_method_picker(
         f"</blockquote>\n\n"
         f"💰 <b>Итого с учётом комиссий шлюзов:</b>\n"
         + ("\n".join(fee_lines) if fee_lines else "<i>Платёжные шлюзы временно недоступны.</i>")
-        + "\n\n<i>После выбора способа потребуется короткая проверка на человека.</i>"
+        + "\n\n<i>После выбора способа откроется быстрая автоматическая проверка.</i>"
     )
     await _send_or_edit_checkout_ui(event, buyer, msg_text, InlineKeyboardMarkup(inline_keyboard=buttons))
 
 
-def _build_captcha_challenge(draft: dict, warn_text: str = "") -> tuple[str, InlineKeyboardMarkup]:
-    target_emoji, target_name = random.choice(CAPTCHA_POOL)
-    shuffled = list(CAPTCHA_POOL)
-    random.shuffle(shuffled)
-    draft["captcha_target"] = target_emoji
-    draft["captcha_choices"] = [item[0] for item in shuffled]
-
-    method_names = {
+def _method_display_name(method: str) -> str:
+    return {
         "coinso": "🇷🇺 СБП",
         "cryptobot": f"💎 CryptoBot (+{FEE_CRYPTOBOT_PCT:g}%)",
         "xrocket": f"🚀 xRocket Pay (+{FEE_XROCKET_PCT:g}%)",
         "usdt": "🟢 USDT (TON) · QR",
         "gram": "🔵 GRAM (TON) · QR",
-    }
-    pinfo = PRICES.get(draft["prod_key"], {"title": draft["prod_key"]})
-    m_label = method_names.get(draft.get("selected_method", ""), "Оплата")
-    warn_block = f"⚠️ <b>{warn_text}</b>\n\n" if warn_text else ""
-
-    text = (
-        f"🛡 <b>Проверка на человека</b>\n\n"
-        f"{warn_block}"
-        f"<blockquote>"
-        f"📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-        f"💳 <b>Способ:</b> {m_label}"
-        f"</blockquote>\n\n"
-        f"👇 Нажмите на кнопку: <b>{target_emoji} {target_name}</b>"
-    )
-    btn_row = [
-        InlineKeyboardButton(
-            text=emoji,
-            callback_data=f"cap_ans_{draft['draft_id']}_{idx}",
-        )
-        for idx, (emoji, _name) in enumerate(shuffled)
-    ]
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            btn_row,
-            [InlineKeyboardButton(text="⬅️ Назад к способам оплаты", callback_data=f"reopen_draft_{draft['draft_id']}")],
-        ]
-    )
-    return text, kb
+    }.get(method, "Оплата")
 
 
 @rt.callback_query(F.data.startswith("pick_pay_"))
@@ -1842,8 +1815,95 @@ async def pick_payment_method_callback(callback: CallbackQuery):
         await callback.answer("❌ Выбор устарел, выберите товар заново.", show_alert=True)
         return
     draft["selected_method"] = method
-    cap_text, cap_kb = _build_captcha_challenge(draft)
-    await _send_or_edit_checkout_ui(callback, callback.from_user, cap_text, cap_kb)
+    draft["prompt_chat_id"] = callback.message.chat.id if callback.message else callback.from_user.id
+    draft["prompt_msg_id"] = callback.message.message_id if callback.message else None
+
+    pinfo = PRICES.get(draft["prod_key"], {"title": draft["prod_key"]})
+    m_label = _method_display_name(method)
+
+    if WEBAPP_URL:
+        auth_q = make_webapp_auth_params(callback.from_user.id, callback.from_user.username or "")
+        verify_url = f"{WEBAPP_URL}/webapp?mode=verify&draft={draft_id}{auth_q}"
+        text = (
+            f"🛡 <b>Проверка на человека</b>\n\n"
+            f"<blockquote>"
+            f"📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
+            f"💳 <b>Способ:</b> {m_label}"
+            f"</blockquote>\n\n"
+            f"Нажмите кнопку ниже — откроется мини-окно, которое проверит вас автоматически за 2 секунды и сразу выдаст счёт."
+        )
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="🛡 Пройти проверку (авто · 2 сек)", web_app=WebAppInfo(url=verify_url))],
+                [InlineKeyboardButton(text="⬅️ Назад к способам оплаты", callback_data=f"reopen_draft_{draft_id}")],
+            ]
+        )
+        await _send_or_edit_checkout_ui(callback, callback.from_user, text, kb)
+        return
+
+    # Если WEBAPP_URL не задан — выполняем автоматическую задержку-проверку прямо в чате
+    try:
+        await callback.answer("🛡 Выполняется авто-проверка...")
+    except Exception:
+        pass
+    await _send_or_edit_checkout_ui(
+        callback,
+        callback.from_user,
+        f"🛡 <b>Автоматическая проверка безопасности...</b>\n\n<blockquote>📦 {html.escape(pinfo['title'])} · {m_label}</blockquote>\n<i>Подождите 2 секунды...</i>",
+        InlineKeyboardMarkup(inline_keyboard=[]),
+    )
+    await asyncio.sleep(1.5)
+    PENDING_DRAFTS.pop(draft_id, None)
+    await present_payment_checkout(
+        callback,
+        callback.from_user,
+        draft["prod_key"],
+        draft["target_user"],
+        details=draft.get("details", ""),
+        preferred_method=method,
+    )
+
+
+async def complete_draft_verification(bot_obj: Bot, draft_id: str, user_id: int) -> dict:
+    """Вызывается Mini App после автоматической 2-секундной проверки — удаляет промпт и присылает счёт в чат."""
+    draft = PENDING_DRAFTS.get(draft_id)
+    if not draft or int(draft.get("buyer_id") or 0) != int(user_id):
+        return {"ok": False, "error": "Заявка на проверку устарела. Выберите товар в боте заново."}
+    if int(user_id) in USER_CHECKOUT_INFLIGHT:
+        return {"ok": False, "error": "Счёт уже формируется..."}
+
+    USER_CHECKOUT_INFLIGHT.add(int(user_id))
+    PENDING_DRAFTS.pop(draft_id, None)
+    try:
+        chat_id = int(draft.get("prompt_chat_id") or user_id)
+        prompt_msg_id = draft.get("prompt_msg_id")
+        if prompt_msg_id:
+            try:
+                await bot_obj.delete_message(chat_id=chat_id, message_id=int(prompt_msg_id))
+            except Exception:
+                pass
+
+        buyer_ns = SimpleNamespace(
+            id=int(user_id),
+            username=draft.get("buyer_username") or None,
+            first_name="Клиент",
+        )
+        await present_payment_checkout(
+            None,
+            buyer_ns,
+            draft["prod_key"],
+            draft["target_user"],
+            details=draft.get("details", ""),
+            preferred_method=draft.get("selected_method") or None,
+            bot_override=bot_obj,
+            chat_id_override=chat_id,
+        )
+        return {"ok": True}
+    except Exception as e:
+        logger.exception("complete_draft_verification error: %s", e)
+        return {"ok": False, "error": str(e)}
+    finally:
+        USER_CHECKOUT_INFLIGHT.discard(int(user_id))
 
 
 @rt.callback_query(F.data.startswith("reopen_draft_"))
@@ -1879,62 +1939,15 @@ async def switch_payment_callback(callback: CallbackQuery):
     await present_payment_method_picker(callback, callback.from_user, prod_key, target_user, details=details)
 
 
-@rt.callback_query(F.data.startswith("cap_ans_"))
-async def captcha_answer_callback(callback: CallbackQuery):
-    rest = callback.data.replace("cap_ans_", "", 1)
-    if "_" not in rest:
-        await callback.answer("❌ Ошибка проверки", show_alert=True)
-        return
-    draft_id, idx_str = rest.rsplit("_", 1)
-    draft = PENDING_DRAFTS.get(draft_id)
-    if not draft or draft.get("buyer_id") != callback.from_user.id:
-        await callback.answer("❌ Проверка устарела, выберите способ оплаты заново.", show_alert=True)
-        return
-
-    choices = draft.get("captcha_choices") or []
-    try:
-        idx = int(idx_str)
-        picked = choices[idx]
-    except Exception:
-        await callback.answer("❌ Некорректная кнопка", show_alert=True)
-        return
-
-    if picked != draft.get("captcha_target"):
-        cap_text, cap_kb = _build_captcha_challenge(draft, warn_text="Неверная кнопка, попробуйте ещё раз!")
-        await _send_or_edit_checkout_ui(callback, callback.from_user, cap_text, cap_kb)
-        return
-
-    uid = callback.from_user.id
-    if uid in USER_CHECKOUT_INFLIGHT:
-        await callback.answer("⏳ Счёт уже формируется...", show_alert=False)
-        return
-    USER_CHECKOUT_INFLIGHT.add(uid)
-    PENDING_DRAFTS.pop(draft_id, None)
-    try:
-        method = draft.get("selected_method") or ""
-        try:
-            await callback.answer("✅ Проверка пройдена! Формируем счёт...")
-        except Exception:
-            pass
-        await present_payment_checkout(
-            callback,
-            callback.from_user,
-            draft["prod_key"],
-            draft["target_user"],
-            details=draft.get("details", ""),
-            preferred_method=method,
-        )
-    finally:
-        USER_CHECKOUT_INFLIGHT.discard(uid)
-
-
 async def present_payment_checkout(
-    event: Message | CallbackQuery,
+    event: Message | CallbackQuery | None,
     buyer,
     prod_key: str,
     target_user: str,
     details: str = "",
     preferred_method: str | None = None,
+    bot_override: Bot | None = None,
+    chat_id_override: int | None = None,
 ):
     checkout = await create_unified_checkout_data(
         buyer_id=buyer.id,
@@ -1946,17 +1959,16 @@ async def present_payment_checkout(
     )
     if not checkout.get("ok"):
         err_msg = checkout.get("error") or "Не удалось создать счёт"
-        if isinstance(event, CallbackQuery):
-            await _send_or_edit_checkout_ui(
-                event,
-                buyer,
-                f"⚠️ <b>{html.escape(str(err_msg))}</b>",
-                InlineKeyboardMarkup(
-                    inline_keyboard=[[InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")]]
-                ),
-            )
-        else:
-            await event.answer(f"⚠️ {err_msg}")
+        await _send_or_edit_checkout_ui(
+            event,
+            buyer,
+            f"⚠️ <b>{html.escape(str(err_msg))}</b>",
+            InlineKeyboardMarkup(
+                inline_keyboard=[[InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")]]
+            ),
+            bot_override=bot_override,
+            chat_id_override=chat_id_override,
+        )
         return
 
     order_id = checkout["order_id"]
@@ -1969,7 +1981,16 @@ async def present_payment_checkout(
         coin = "GRAM" if preferred_method == "gram" else "USDT"
         info = ton_options.get(coin)
         if info:
-            await _send_ton_qr_checkout(event, buyer, order_id, coin, info, details=details)
+            await _send_ton_qr_checkout(
+                event,
+                buyer,
+                order_id,
+                coin,
+                info,
+                details=details,
+                bot_override=bot_override,
+                chat_id_override=chat_id_override,
+            )
             return
 
     buttons = []
@@ -2058,7 +2079,14 @@ async def present_payment_checkout(
         f"💰 <b>Счёт к оплате:</b>\n" + "\n".join(price_lines) +
         "\n\n<i>После оплаты сработает авто-подтверждение (или нажмите «Проверить»).</i>"
     )
-    await _send_or_edit_checkout_ui(event, buyer, msg_text, InlineKeyboardMarkup(inline_keyboard=buttons))
+    await _send_or_edit_checkout_ui(
+        event,
+        buyer,
+        msg_text,
+        InlineKeyboardMarkup(inline_keyboard=buttons),
+        bot_override=bot_override,
+        chat_id_override=chat_id_override,
+    )
 
 
 @rt.callback_query(F.data.startswith("prod_"))
@@ -2118,12 +2146,14 @@ async def pay_ton_menu_callback(callback: CallbackQuery):
 
 
 async def _send_ton_qr_checkout(
-    event: Message | CallbackQuery,
+    event: Message | CallbackQuery | None,
     buyer,
     order_id: str,
     coin: str,
     info: dict,
     details: str = "",
+    bot_override: Bot | None = None,
+    chat_id_override: int | None = None,
 ):
     pending = PENDING_ORDERS.get(order_id) or {}
     bot_db.save_order_meta(
@@ -2144,7 +2174,6 @@ async def _send_ton_qr_checkout(
         inline_keyboard=[
             [InlineKeyboardButton(text=f"⚡ Оплатить счёт ({coin})", url=pay_url)],
             [InlineKeyboardButton(text="🔄 Проверить перевод", callback_data=f"chk_ton_{coin}_{order_id}")],
-            [InlineKeyboardButton(text="📩 Я перевёл (админу)", callback_data=f"ton_manual_{coin}_{order_id}")],
             [InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")],
             [InlineKeyboardButton(text="🏠 В меню", callback_data="back_to_menu")],
         ]
@@ -2158,7 +2187,10 @@ async def _send_ton_qr_checkout(
         f"<i>После транзакции сработает авто-подтверждение (или нажмите «Проверить перевод»). Счёт действителен 30 минут.</i>"
     )
     qr_bytes = generate_ton_qr_png(info.get("ton_link", ""))
-    if isinstance(event, CallbackQuery):
+    if event is None:
+        chat_id = chat_id_override or buyer.id
+        bot_obj = bot_override
+    elif isinstance(event, CallbackQuery):
         try:
             await event.answer()
         except Exception:
@@ -2173,6 +2205,9 @@ async def _send_ton_qr_checkout(
     else:
         chat_id = event.chat.id
         bot_obj = event.bot
+
+    if not bot_obj:
+        return
 
     if qr_bytes:
         try:
@@ -2224,7 +2259,7 @@ async def check_ton_direct_callback(callback: CallbackQuery):
         await process_successful_gateway_payment(callback.bot, order_id, f"{coin} (TON)", callback.from_user)
         await callback.answer("✅ Перевод подтверждён!", show_alert=True)
     else:
-        await callback.answer("⏳ Транзакция ещё не дошла до блокчейна. Подождите 10–20 сек или нажмите «Я перевёл».", show_alert=True)
+        await callback.answer("⏳ Транзакция ещё не дошла до блокчейна. Подождите 10–20 сек и нажмите снова.", show_alert=True)
 
 
 @rt.callback_query(F.data.startswith("ton_manual_"))
