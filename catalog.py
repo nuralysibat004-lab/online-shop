@@ -43,18 +43,18 @@ PRICES = {
         "title": "2500 Telegram Stars", "type": "stars", "quantity": 2500,
     },
 
-    # === TELEGRAM PREMIUM ===
+    # === TELEGRAM PREMIUM (только крипта на старте) ===
     "prod_prem_3": {
-        "amount": 1250, "crypto_rub": 1190, "usdt": 14.39,
-        "title": "Telegram Premium (3 месяца)", "type": "premium", "months": 3,
+        "amount": 0, "crypto_rub": 1190, "usdt": 14.39,
+        "title": "Telegram Premium (3 месяца)", "type": "premium", "months": 3, "crypto_only": True,
     },
     "prod_prem_6": {
-        "amount": 1690, "crypto_rub": 1590, "usdt": 19.25,
-        "title": "Telegram Premium (6 месяцев)", "type": "premium", "months": 6,
+        "amount": 0, "crypto_rub": 1590, "usdt": 19.25,
+        "title": "Telegram Premium (6 месяцев)", "type": "premium", "months": 6, "crypto_only": True,
     },
     "prod_prem_12": {
-        "amount": 2900, "crypto_rub": 2890, "usdt": 34.95,
-        "title": "Telegram Premium (12 месяцев)", "type": "premium", "months": 12,
+        "amount": 0, "crypto_rub": 2890, "usdt": 34.95,
+        "title": "Telegram Premium (12 месяцев)", "type": "premium", "months": 12, "crypto_only": True,
     },
 
     # === VPN (Нидерланды, Амстердам · до 2 устройств) ===

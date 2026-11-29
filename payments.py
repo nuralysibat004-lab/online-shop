@@ -176,10 +176,11 @@ async def create_xrocket_invoice(
     description: str = "",
     payload_str: str = "",
 ) -> dict:
-    """Создаёт счёт на оплату через xRocket Pay (POST /tg-invoices)"""
+    """Создаёт счёт на оплату через xRocket Pay (поддерживает Rocket-Pay-Key и v1 Bearer API)"""
     if not is_xrocket_configured():
         return {"ok": False, "error": "XROCKET_API_KEY не настроен"}
 
+    # 1. Пробуем классический эндпоинт pay.xrocket.tg/tg-invoices
     headers = {
         "Rocket-Pay-Key": XROCKET_API_KEY,
         "Content-Type": "application/json",
@@ -207,8 +208,36 @@ async def create_xrocket_invoice(
                         "url": str(inner["link"]),
                         "raw": inner,
                     }
-                logger.warning("xRocket create invoice HTTP %s: %s", resp.status, data)
-                return {"ok": False, "error": f"xRocket HTTP {resp.status}"}
+                if resp.status not in (401, 403):
+                    logger.warning("xRocket create invoice HTTP %s: %s", resp.status, data)
+                    return {"ok": False, "error": f"xRocket HTTP {resp.status}"}
+
+            # 2. Fallback на новый xRocket Exchange Pay API v1 (Bearer token)
+            v1_headers = {
+                "Authorization": f"Bearer {XROCKET_API_KEY}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            }
+            v1_body = {
+                "priceCurrency": currency,
+                "priceAmount": str(round(float(amount), 4)),
+                "description": description[:120],
+                "clientInvoiceId": payload_str[:120],
+                "expiresIn": 1800000,
+            }
+            async with session.post("https://pay.api.xrocket.exchange/api/v1/invoices", json=v1_body, headers=v1_headers) as resp2:
+                data2 = await resp2.json(content_type=None)
+                inner2 = data2.get("data") if isinstance(data2, dict) and isinstance(data2.get("data"), dict) else data2
+                if resp2.status in (200, 201) and isinstance(inner2, dict) and (inner2.get("link") or inner2.get("url")):
+                    return {
+                        "ok": True,
+                        "provider": "xrocket",
+                        "invoice_id": str(inner2.get("id") or ""),
+                        "url": str(inner2.get("link") or inner2.get("url")),
+                        "raw": inner2,
+                    }
+                logger.warning("xRocket v1 invoice HTTP %s: %s", resp2.status, data2)
+                return {"ok": False, "error": f"xRocket HTTP {resp2.status}"}
     except Exception as e:
         logger.error("xRocket create invoice exception: %s", e)
         return {"ok": False, "error": str(e)}
@@ -244,7 +273,7 @@ async def check_xrocket_invoice(invoice_id: str) -> dict:
 
 
 async def get_ton_usd_rate(token_symbol: str = "TON") -> float:
-    """Возвращает актуальный курс TON или GRAM в USD через TonAPI (с кэшем на 120 сек)"""
+    """Возвращает актуальный курс TON / Gram в USD через TonAPI (с кэшем на 120 сек)"""
     sym = token_symbol.upper()
     if sym == "USDT":
         return 1.0
@@ -253,7 +282,8 @@ async def get_ton_usd_rate(token_symbol: str = "TON") -> float:
     if cached and (time.time() - cached[1]) < 120:
         return cached[0]
 
-    token_id = "ton" if sym == "TON" else GRAM_TON_JETTON
+    # В актуальном Telegram Wallet / Tonkeeper нативная монета TON переименована в Gram (GRAM)
+    token_id = "ton" if sym in ("TON", "GRAM") else GRAM_TON_JETTON
     headers = {"Accept": "application/json"}
     if TON_API_KEY:
         headers["Authorization"] = f"Bearer {TON_API_KEY}"
@@ -277,8 +307,7 @@ async def get_ton_usd_rate(token_symbol: str = "TON") -> float:
     except Exception as e:
         logger.debug("TonAPI rate lookup (%s) fallback: %s", sym, e)
 
-    fallback = 3.5 if sym == "TON" else 0.002
-    return fallback
+    return 0.95
 
 
 async def build_ton_direct_payment(usdt_amount: float, coin: str = "USDT") -> dict:
@@ -288,25 +317,21 @@ async def build_ton_direct_payment(usdt_amount: float, coin: str = "USDT") -> di
 
     coin_up = coin.upper()
     rate_usd = await get_ton_usd_rate(coin_up)
+    volatility_buffer = 1.07  # +7% зазор на волатильность курса нестейблкоина (Gram / TON)
     if coin_up == "USDT":
         coin_amount = round(float(usdt_amount), 2)
-    elif coin_up == "TON":
-        coin_amount = round(float(usdt_amount) / max(rate_usd, 0.1), 4)
-    else:  # GRAM
-        coin_amount = round(float(usdt_amount) / max(rate_usd, 0.00001), 2)
+    else:  # TON / GRAM (нативная монета сети TON, ~78 ₽)
+        coin_amount = round((float(usdt_amount) * volatility_buffer) / max(rate_usd, 0.05), 2)
 
     memo = f"GS-{uuid.uuid4().hex[:8].upper()}"
     encoded_memo = urllib.parse.quote(memo)
 
-    if coin_up == "TON":
+    if coin_up in ("TON", "GRAM"):
         nanotons = int(round(coin_amount * 1_000_000_000))
         ton_link = f"ton://transfer/{TON_WALLET_ADDRESS}?amount={nanotons}&text={encoded_memo}"
-    elif coin_up == "USDT":
+    else:  # USDT (Jetton)
         micro_usdt = int(round(coin_amount * 1_000_000))
         ton_link = f"ton://transfer/{TON_WALLET_ADDRESS}?jetton={USDT_TON_JETTON}&amount={micro_usdt}&text={encoded_memo}"
-    else:
-        nano_gram = int(round(coin_amount * 1_000_000_000))
-        ton_link = f"ton://transfer/{TON_WALLET_ADDRESS}?jetton={GRAM_TON_JETTON}&amount={nano_gram}&text={encoded_memo}"
 
     return {
         "ok": True,
@@ -347,19 +372,19 @@ async def check_ton_direct_transfer(memo: str, expected_coin: str, expected_amou
                         continue
                     for act in ev.get("actions", []):
                         atype = act.get("type")
-                        if atype == "TonTransfer" and coin_up == "TON":
+                        if atype == "TonTransfer" and coin_up in ("TON", "GRAM"):
                             tt = act.get("TonTransfer", {})
                             comment = str(tt.get("comment") or "").strip()
                             amt = float(tt.get("amount") or 0) / 1_000_000_000
                             if comment == memo and amt >= min_amt:
                                 return {"ok": True, "is_paid": True, "tx_hash": ev.get("event_id", "")}
-                        elif atype == "JettonTransfer" and coin_up in ("USDT", "GRAM"):
+                        elif atype == "JettonTransfer" and coin_up == "USDT":
                             jt = act.get("JettonTransfer", {})
                             comment = str(jt.get("comment") or "").strip()
                             jetton_sym = str((jt.get("jetton") or {}).get("symbol") or "").upper()
-                            decimals = int((jt.get("jetton") or {}).get("decimals") or (6 if coin_up == "USDT" else 9))
+                            decimals = int((jt.get("jetton") or {}).get("decimals") or 6)
                             amt = float(jt.get("amount") or 0) / (10 ** decimals)
-                            if comment == memo and amt >= min_amt and (coin_up in jetton_sym or not jetton_sym):
+                            if comment == memo and amt >= min_amt and ("USDT" in jetton_sym or not jetton_sym):
                                 return {"ok": True, "is_paid": True, "tx_hash": ev.get("event_id", "")}
     except Exception as e:
         logger.warning("TonAPI transfer check (%s) error: %s", memo, e)

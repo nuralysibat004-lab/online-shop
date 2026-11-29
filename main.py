@@ -177,7 +177,7 @@ async def start_web_server(bot: Bot):
         if coinso_id and is_coinso_configured():
             c_res = await check_coinso_status(str(coinso_id))
             if c_res.get("is_paid"):
-                await process_successful_gateway_payment(bot, order_id, "СБП / Карта РФ (Coinso)")
+                await process_successful_gateway_payment(bot, order_id, "СБП")
                 return web.json_response({"ok": True, "status": "paid"})
 
         cbot_id = pending.get("options", {}).get("cryptobot", {}).get("invoice_id")

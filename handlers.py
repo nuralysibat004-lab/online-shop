@@ -429,19 +429,25 @@ async def send_section(
         await event.answer(caption, reply_markup=reply_markup, parse_mode="HTML")
 
 
+def _reply_webapp_btn(label: str, tab: str) -> KeyboardButton:
+    if WEBAPP_URL:
+        return KeyboardButton(text=label, web_app=WebAppInfo(url=f"{WEBAPP_URL}/webapp?tab={tab}&single=1"))
+    return KeyboardButton(text=label)
+
+
 def get_main_reply_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
             [
                 KeyboardButton(text="⭐ Звёзды и Premium"),
-                KeyboardButton(text="🛡 VPN"),
+                _reply_webapp_btn("🛡 VPN", "vpn"),
             ],
             [
-                KeyboardButton(text="🌍 eSIM"),
-                KeyboardButton(text="🎬 Подписки"),
+                _reply_webapp_btn("🌍 eSIM", "esim"),
+                _reply_webapp_btn("🎬 Подписки", "subs"),
             ],
             [
-                KeyboardButton(text="💸 Продать звёзды"),
+                _reply_webapp_btn("💸 Продать звёзды", "sell"),
                 KeyboardButton(text="📦 История заказов"),
             ],
             [
@@ -454,7 +460,7 @@ def get_main_reply_keyboard():
             ],
         ],
         resize_keyboard=True,
-        input_field_placeholder="Выберите раздел GumStars 👇",
+        input_field_placeholder="Выберите раздел 👇",
     )
 
 
@@ -556,7 +562,10 @@ async def notify_admin_order(
     if extra:
         text += f"\n\nℹ️ <i>{html.escape(extra)}</i>"
     if buyer_id and str(buyer_id).isdigit():
-        text += f"\n\n💬 Быстрый ответ: <code>/reply {buyer_id} Ваш текст</code>"
+        text += (
+            f"\n\n💬 Быстрый ответ (текст или фото QR): "
+            f"<code>/reply {buyer_id} Ваш текст</code>"
+        )
 
     rows = []
     if order_id and str(buyer_id).isdigit():
@@ -620,45 +629,88 @@ async def publish_to_reviews_channel(order_id, product_title, buyer, target_user
 
 
 # === АДМИН КОМАНДЫ ===
+async def _send_admin_reply_payload(message: Message, target_uid: int, text_body: str = ""):
+    caption_html = f"💬 <b>Сообщение от GumStars:</b>\n\n{html.escape(text_body)}" if text_body else "📦 <b>Выдача от GumStars</b>"
+    if message.photo:
+        await message.bot.send_photo(
+            chat_id=target_uid,
+            photo=message.photo[-1].file_id,
+            caption=caption_html,
+            parse_mode="HTML",
+        )
+    elif message.document:
+        await message.bot.send_document(
+            chat_id=target_uid,
+            document=message.document.file_id,
+            caption=caption_html,
+            parse_mode="HTML",
+        )
+    elif message.reply_to_message and (message.reply_to_message.photo or message.reply_to_message.document):
+        src = message.reply_to_message
+        if src.photo:
+            await message.bot.send_photo(
+                chat_id=target_uid,
+                photo=src.photo[-1].file_id,
+                caption=caption_html,
+                parse_mode="HTML",
+            )
+        else:
+            await message.bot.send_document(
+                chat_id=target_uid,
+                document=src.document.file_id,
+                caption=caption_html,
+                parse_mode="HTML",
+            )
+    else:
+        await message.bot.send_message(
+            chat_id=target_uid,
+            text=f"💬 <b>Сообщение от GumStars:</b>\n\n{html.escape(text_body)}",
+            parse_mode="HTML",
+        )
+
+
 @rt.message(Command("reply"))
 async def cmd_admin_reply(message: Message, command: CommandObject = None):
-    """Отправка ответа покупателю по ID или @username: /reply @user Текст или /reply 123456 Текст"""
+    """Отправка ответа или фото/QR покупателю: /reply @user Текст или фото с подписью /reply 123456"""
     if not is_admin(message.from_user.id):
         return
 
     raw_args = (command.args or "").strip() if command else ""
+    has_media = bool(message.photo or message.document)
+    reply_has_media = bool(message.reply_to_message and (message.reply_to_message.photo or message.reply_to_message.document))
 
-    # Если админ сделал Reply на уведомление бота
-    if message.reply_to_message and raw_args and not raw_args.startswith("@") and not raw_args.split()[0].isdigit():
+    # 1) Если админ сделал Reply на уведомление бота (с ID покупателя)
+    if message.reply_to_message:
         src_text = message.reply_to_message.text or message.reply_to_message.caption or ""
         m = re.search(r"ID:\s*(\d{5,15})", src_text)
-        if m:
-            target_uid = int(m.group(1))
-            try:
-                await message.bot.send_message(
-                    chat_id=target_uid,
-                    text=f"💬 <b>Сообщение от службы выдачи GumStars:</b>\n\n{html.escape(raw_args)}",
-                    parse_mode="HTML",
-                )
-                await message.answer(f"✅ Сообщение доставлено пользователю <code>{target_uid}</code>.", parse_mode="HTML")
-                return
-            except Exception as e:
-                await message.answer(f"❌ Не удалось отправить: <code>{html.escape(str(e))}</code>", parse_mode="HTML")
-                return
+        first_tok = raw_args.split()[0] if raw_args else ""
+        if m and not first_tok.startswith("@") and not first_tok.isdigit():
+            if raw_args or has_media:
+                target_uid = int(m.group(1))
+                try:
+                    await _send_admin_reply_payload(message, target_uid, raw_args)
+                    await message.answer(f"✅ Доставлено пользователю <code>{target_uid}</code>.", parse_mode="HTML")
+                    return
+                except Exception as e:
+                    await message.answer(f"❌ Не удалось отправить: <code>{html.escape(str(e))}</code>", parse_mode="HTML")
+                    return
 
-    parts = raw_args.split(maxsplit=1)
-    if len(parts) < 2:
+    parts = raw_args.split(maxsplit=1) if raw_args else []
+    target_raw = parts[0] if len(parts) >= 1 else ""
+    body = parts[1].strip() if len(parts) >= 2 else ""
+
+    if not target_raw or (not body and not has_media and not reply_has_media):
         await message.answer(
-            "✉️ <b>Быстрый ответ покупателю:</b>\n\n"
+            "✉️ <b>Быстрый ответ или отправка фото/QR клиенту:</b>\n\n"
             "<blockquote>"
-            "• <code>/reply &lt;user_id | @username&gt; &lt;текст&gt;</code>\n"
-            "• Либо сделайте Reply на уведомление о заказе и напишите <code>/reply &lt;текст&gt;</code>"
+            "• Текст: <code>/reply &lt;ID | @username&gt; &lt;текст&gt;</code>\n"
+            "• Фото / QR-код eSIM: прикрепите фото и в подписи укажите <code>/reply &lt;ID | @username&gt; [комментарий]</code>\n"
+            "• Либо сделайте Reply на уведомление о заказе с текстом <code>/reply &lt;текст&gt;</code> или с фото <code>/reply</code>"
             "</blockquote>",
             parse_mode="HTML",
         )
         return
 
-    target_raw, body = parts[0], parts[1].strip()
     target_uid = bot_db.resolve_user_id(target_raw)
     if not target_uid:
         await message.answer(
@@ -668,11 +720,7 @@ async def cmd_admin_reply(message: Message, command: CommandObject = None):
         return
 
     try:
-        await message.bot.send_message(
-            chat_id=target_uid,
-            text=f"💬 <b>Сообщение от GumStars:</b>\n\n{html.escape(body)}",
-            parse_mode="HTML",
-        )
+        await _send_admin_reply_payload(message, target_uid, body)
         await message.answer(
             f"✅ <b>Отправлено пользователю <code>{target_uid}</code>!</b>",
             parse_mode="HTML",
@@ -1105,7 +1153,7 @@ async def text_stars(message: Message, state: FSMContext):
         "stars",
         "<b>⭐ Telegram Stars & Premium</b>\n\n"
         "<blockquote>⭐ Stars — <b>Автомат (1–3 мин)</b>\n"
-        "💎 Premium — <b>Полуавтомат (5–30 мин, до 2 часов)</b></blockquote>\n\n"
+        "💎 Premium — <b>Полуавтомат (5–20 мин)</b></blockquote>\n\n"
         "Выберите категорию 👇",
         InlineKeyboardMarkup(inline_keyboard=rows),
     )
@@ -1186,17 +1234,17 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>⭐ Выберите пакет Telegram Stars</b>\n\n<blockquote>⚡ Автомат (1–3 мин) · Первая цена — крипта, вторая — СБП (Coinso).</blockquote>"
+        text = "<b>⭐ Выберите пакет Telegram Stars</b>\n\n<blockquote>⚡ Автомат (1–3 мин) · Первая цена — крипта, вторая — СБП.</blockquote>"
     else:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="💎 3 месяца — 14.39 USDT / 1250 ₽", callback_data="prod_prem_3")],
-                [InlineKeyboardButton(text="💎 6 месяцев — 19.25 USDT / 1690 ₽", callback_data="prod_prem_6")],
-                [InlineKeyboardButton(text="💎 12 месяцев — 34.95 USDT / 2900 ₽", callback_data="prod_prem_12")],
+                [InlineKeyboardButton(text="💎 3 месяца — 14.39 USDT", callback_data="prod_prem_3")],
+                [InlineKeyboardButton(text="💎 6 месяцев — 19.25 USDT", callback_data="prod_prem_6")],
+                [InlineKeyboardButton(text="💎 12 месяцев — 34.95 USDT", callback_data="prod_prem_12")],
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>💎 Выберите срок Telegram Premium</b>\n\n<blockquote>⏳ Полуавтомат (5–30 мин, до 2 часов) · Подарок на @username.</blockquote>"
+        text = "<b>💎 Выберите срок Telegram Premium</b>\n\n<blockquote>⏳ Полуавтомат (5–20 мин) · Только крипта · Подарок на @username.</blockquote>"
     await state.set_state(BuySteps.choosing_product)
     if isinstance(event, CallbackQuery):
         await safe_edit(event, text, kb)
@@ -1251,7 +1299,7 @@ async def send_esim_countries(event: Message | CallbackQuery):
     rows.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
     text = (
         "<b>🌍 eSIM</b>\n\n"
-        "<blockquote>⏳ <b>Полуавтомат (5–20 мин, до 2 часов)</b> · Только интернет · Global (199 стран) — только крипта</blockquote>\n\n"
+        "<blockquote>⏳ <b>Полуавтомат (5–20 мин)</b> · Только интернет · Global (199 стран) — только крипта</blockquote>\n\n"
         "Выберите направление 👇"
     )
     await send_section(event, "esim", text, InlineKeyboardMarkup(inline_keyboard=rows))
@@ -1277,13 +1325,13 @@ async def esim_country_callback(callback: CallbackQuery):
     rows.append([InlineKeyboardButton(text="🔙 Все страны eSIM", callback_data="menu_esim")])
 
     note = (
-        "⚠️ <b>Только оплата криптовалютой</b> (CryptoBot / xRocket / TON)."
+        "⚠️ <b>Только крипта</b> (CryptoBot / xRocket / USDT / GRAM)."
         if cinfo.get("crypto_only")
-        else "💳 Доступна оплата СБП (Coinso) и криптовалютой."
+        else "💳 Доступна оплата СБП и криптовалютой."
     )
     text = (
         f"<b>{cinfo['name']} — тарифы eSIM</b>\n\n"
-        f"<blockquote>• Включён только мобильный интернет без номера телефона\n• {note}</blockquote>\n\n"
+        f"<blockquote>• Только интернет\n• {note}</blockquote>\n\n"
         "Выберите пакет 👇"
     )
     await safe_edit(callback, text, InlineKeyboardMarkup(inline_keyboard=rows))
@@ -1307,7 +1355,7 @@ async def text_subscriptions(message: Message, state: FSMContext):
         message,
         "subs",
         "<b>🎬 Подписки (1 месяц)</b>\n\n"
-        "<blockquote>⏳ <b>Полуавтомат (1–15 мин, до 4 часов)</b> · Оплата СБП (Coinso) и криптой</blockquote>\n\n"
+        "<blockquote>⏳ <b>Полуавтомат (1–15 мин, до 4 часов)</b> · Оплата СБП и криптой</blockquote>\n\n"
         "Выберите сервис 👇",
         InlineKeyboardMarkup(inline_keyboard=rows),
     )
@@ -1507,19 +1555,19 @@ async def present_payment_checkout(
     if "coinso" in options:
         buttons.append([
             InlineKeyboardButton(
-                text=f"🇷🇺 Оплатить СБП / Картой ({int(rub_price)} ₽)",
+                text=f"🇷🇺 Оплатить СБП ({int(rub_price)} ₽)",
                 url=options["coinso"]["url"],
             )
         ])
         buttons.append([
             InlineKeyboardButton(
-                text="🔄 Проверить оплату Coinso",
+                text="🔄 Проверить оплату СБП",
                 callback_data=f"chk_coinso_{order_id}",
             )
         ])
-        price_lines.append(f"• 🇷🇺 <b>СБП / Карта РФ (Coinso):</b> <b>{int(rub_price)} ₽</b>")
+        price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{int(rub_price)} ₽</b>")
     elif not crypto_only and rub_price > 0:
-        price_lines.append(f"• 🇷🇺 <b>СБП (Coinso):</b> <b>{int(rub_price)} ₽</b> <i>(скоро после модерации)</i>")
+        price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{int(rub_price)} ₽</b>")
 
     if "cryptobot" in options:
         buttons.append([
@@ -1663,7 +1711,7 @@ async def pay_ton_coin_callback(callback: CallbackQuery):
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=f"⚡ Оплатить {coin} (TON)", url=info["ton_link"])],
-            [InlineKeyboardButton(text="🔄 Проверить перевод (TonAPI)", callback_data=f"chk_ton_{coin}_{order_id}")],
+            [InlineKeyboardButton(text="🔄 Проверить перевод", callback_data=f"chk_ton_{coin}_{order_id}")],
             [InlineKeyboardButton(text="📩 Я перевёл (админу)", callback_data=f"ton_manual_{coin}_{order_id}")],
             [InlineKeyboardButton(text=f"🪙 Выбрать {other_coin} (TON)", callback_data=f"pay_ton_coin_{other_coin}_{order_id}")],
             [InlineKeyboardButton(text="🏠 В меню", callback_data="back_to_menu")],
@@ -1697,7 +1745,7 @@ async def check_ton_direct_callback(callback: CallbackQuery):
         return
     res = await check_ton_direct_transfer(memo=memo, expected_coin=coin, expected_amount=float(exp_amt))
     if res.get("is_paid"):
-        await process_successful_gateway_payment(callback.bot, order_id, f"TON Direct ({coin})", callback.from_user)
+        await process_successful_gateway_payment(callback.bot, order_id, f"{coin} (TON)", callback.from_user)
         await callback.answer("✅ Перевод подтверждён!", show_alert=True)
     else:
         await callback.answer("⏳ Транзакция ещё не дошла до блокчейна. Подождите 10–20 сек или нажмите «Я перевёл».", show_alert=True)
@@ -1747,8 +1795,8 @@ async def check_coinso_callback(callback: CallbackQuery):
     inv_uuid = (pending.get("options", {}).get("coinso", {}).get("invoice_id")) or meta.get("payment_id") or order_id
     res = await check_coinso_status(inv_uuid)
     if res.get("is_paid"):
-        await process_successful_gateway_payment(callback.bot, order_id, "СБП / Карта РФ (Coinso)", callback.from_user)
-        await callback.answer("✅ Оплата Coinso подтверждена!", show_alert=True)
+        await process_successful_gateway_payment(callback.bot, order_id, "СБП", callback.from_user)
+        await callback.answer("✅ Оплата СБП подтверждена!", show_alert=True)
     else:
         await callback.answer("⏳ Оплата ещё не поступила. Завершите платёж и нажмите снова.", show_alert=True)
 
@@ -2002,7 +2050,7 @@ async def handle_coinso_webhook(bot_obj: Bot, raw_body: bytes, headers: dict) ->
                 if st.get("ok") and not st.get("is_paid"):
                     return 200, {"ok": True, "pending": True}
             asyncio.create_task(
-                process_successful_gateway_payment(bot_obj, order_id, "СБП / Карта РФ (Coinso)")
+                process_successful_gateway_payment(bot_obj, order_id, "СБП")
             )
     return 200, {"ok": True}
 
@@ -2062,7 +2110,7 @@ async def text_sell_stars(message: Message, state: FSMContext):
         "sell_stars",
         f"<b>💸 Продажа Telegram Stars</b>\n\n"
         f"<blockquote>"
-        f"• ⏳ <b>Полуавтомат</b> · выплата за <b>5–30 мин (до 2 часов)</b>\n"
+        f"• ⏳ <b>Полуавтомат (5–20 мин)</b>\n"
         f"• Курс: <b>1 ⭐ = ${SELL_STARS_RATE_USDT:.4f} USDT</b> (~{SELL_STARS_RATE_RUB:.2f} ₽)\n"
         f"• Заявка: <b>{SELL_STARS_MIN}–{SELL_STARS_MAX} ⭐</b> · выплата в <b>USDT (TON)</b>"
         f"</blockquote>\n\n"

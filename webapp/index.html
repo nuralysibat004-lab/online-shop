@@ -7,154 +7,284 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #120d1e;
-      --surface: #1b142d;
-      --surface-2: #251c3d;
-      --border: rgba(255, 92, 184, 0.24);
-      --border-soft: rgba(255, 255, 255, 0.08);
-      --text: #fff7fc;
-      --muted: #b6a6d1;
-      --pink: #ff5cb8;
-      --gold: #ffc815;
-      --cyan: #2cc5f6;
-      --teal: #19b292;
-      --ink: #140a1d;
+      --bg: #121216;
+      --surface: #1b1b22;
+      --surface-2: #24242e;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-active: rgba(232, 92, 169, 0.55);
+      --text: #f6f6f9;
+      --muted: #9896a8;
+      --pink: #e85ca9;
+      --gold: #f3bf2e;
+      --teal: #24b496;
+      --ink: #121216;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0; padding: 0 0 80px;
-      background: radial-gradient(circle at top right, rgba(255, 92, 184, 0.14), transparent 42%),
-                  radial-gradient(circle at top left, rgba(44, 197, 246, 0.10), transparent 40%),
-                  var(--bg);
+      margin: 0; padding: 0 0 84px;
+      background:
+        radial-gradient(ellipse 90% 34% at 50% -6%, rgba(232, 92, 169, 0.11), transparent 70%),
+        radial-gradient(ellipse 70% 24% at 85% 4%, rgba(243, 191, 46, 0.06), transparent 65%),
+        var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 14px; line-height: 1.4;
+      font-size: 14px; line-height: 1.42;
       min-height: 100vh;
     }
     .topbar {
       position: sticky; top: 0; z-index: 20;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 16px;
-      background: rgba(18, 13, 30, 0.92);
-      backdrop-filter: blur(12px);
+      padding: 13px 16px;
+      background: rgba(18, 18, 22, 0.86);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
-    .section-title {
-      font-size: 17px; font-weight: 800; letter-spacing: 0.01em;
-      background: linear-gradient(90deg, var(--pink), var(--gold));
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    .section-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+    .user-lbl {
+      font-size: 12px; font-weight: 600; color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 999px;
     }
-    .user-lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .user-lbl:empty { display: none; }
     .tabs {
-      display: flex; gap: 6px; padding: 12px 16px 8px;
+      display: flex; gap: 7px; padding: 12px 16px 4px;
+      max-width: 640px; margin: 0 auto;
       overflow-x: auto; scrollbar-width: none;
     }
     .tabs::-webkit-scrollbar { display: none; }
     .tabs.hidden { display: none; }
     .tab-btn {
-      flex: 0 0 auto; min-height: 40px; padding: 8px 14px; border-radius: 12px;
-      border: 1px solid var(--border-soft); background: var(--surface); color: var(--muted);
-      font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
-      transition: all 0.15s ease;
+      flex: 1 0 auto; min-height: 38px; padding: 7px 14px; border-radius: 12px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, #1f1f27 0%, #191920 100%);
+      color: var(--muted); font-size: 13px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
     }
+    .tab-btn:active { transform: scale(0.97); }
     .tab-btn.active {
-      background: linear-gradient(135deg, var(--pink), #e23e9d);
-      color: #fff; border-color: var(--pink);
-      box-shadow: 0 4px 14px rgba(255, 92, 184, 0.35);
+      background: linear-gradient(180deg, rgba(232, 92, 169, 0.16) 0%, rgba(232, 92, 169, 0.08) 100%);
+      color: #fff; border-color: var(--border-active);
+      box-shadow: 0 4px 14px rgba(232, 92, 169, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
-    .wrap { padding: 12px 16px; max-width: 720px; margin: 0 auto; }
-    .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
-    @media (min-width: 560px) { .grid { grid-template-columns: 1fr 1fr; } }
+    .wrap { padding: 14px 16px; max-width: 640px; margin: 0 auto; }
+    .step-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin: 0 0 11px;
+    }
+    .step-left { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .step-num {
+      width: 21px; height: 21px; border-radius: 999px;
+      background: rgba(232, 92, 169, 0.16); color: var(--pink);
+      border: 1px solid rgba(232, 92, 169, 0.3);
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .step-time { font-size: 12px; color: var(--muted); }
+    .search-wrap { position: relative; margin-bottom: 12px; }
+    .search-ico {
+      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); pointer-events: none;
+    }
+    .search-box {
+      width: 100%; min-height: 44px; padding: 10px 14px 10px 38px;
+      border-radius: 14px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 14px; outline: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 0.15s ease;
+    }
+    .search-box:focus { border-color: var(--border-active); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .country-btn {
+      min-height: 50px; padding: 11px 12px; border-radius: 14px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, #1f1f27 0%, #191920 100%);
+      color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.25;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; text-align: left;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .country-btn:hover { border-color: var(--border-active); }
+    .country-btn:active { transform: scale(0.98); }
+    .country-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .chev { color: var(--muted); font-size: 15px; line-height: 1; opacity: 0.7; }
+    .flag-ico {
+      width: 25px; height: 18px; border-radius: 4px; flex: 0 0 auto;
+      display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    }
+    .sub-banner {
+      width: 100%; min-height: 86px; padding: 16px 18px; border-radius: 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      margin-bottom: 10px; cursor: pointer; text-align: left; color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 20px rgba(0, 0, 0, 0.28);
+      transition: transform 0.12s ease, filter 0.15s ease;
+      position: relative; overflow: hidden;
+    }
+    .sub-banner:active { transform: scale(0.985); }
+    .sub-banner-title { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
+    .sub-banner-sub { font-size: 12px; color: rgba(255, 255, 255, 0.76); margin-top: 3px; }
+    .sub-banner-logo {
+      flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.3));
+    }
+    .back-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: linear-gradient(180deg, #1f1f27 0%, #191920 100%);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 11px 13px; margin-bottom: 14px; cursor: pointer; color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .back-bar-left { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+    .back-pill {
+      font-size: 12px; font-weight: 600; color: var(--pink);
+      padding: 5px 10px; border-radius: 9px; background: rgba(232, 92, 169, 0.14);
+      border: 1px solid rgba(232, 92, 169, 0.25);
+    }
+    .vpn-hero {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 13px 14px; border-radius: 16px; margin-bottom: 14px;
+      background: linear-gradient(135deg, rgba(36, 180, 150, 0.12) 0%, rgba(27, 27, 34, 0.95) 60%);
+      border: 1px solid rgba(36, 180, 150, 0.26);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 999px; background: var(--teal);
+      box-shadow: 0 0 8px rgba(36, 180, 150, 0.75);
+      display: inline-block; flex: 0 0 auto;
+    }
+    .tile {
+      background: linear-gradient(180deg, #1f1f27 0%, #191920 100%);
+      border: 1px solid var(--border); border-radius: 15px;
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      cursor: pointer; text-align: left; color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .tile:hover { border-color: var(--border-active); }
+    .tile:active { transform: scale(0.98); }
+    .tile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .tile-main { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .tile-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tile-badge {
+      font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 7px;
+      background: rgba(243, 191, 46, 0.14); color: var(--gold);
+      border: 1px solid rgba(243, 191, 46, 0.26); white-space: nowrap;
+    }
+    .tile-price { font-size: 15px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+    .tile-usd { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
-      padding: 14px;
-      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      background: linear-gradient(180deg, #1e1e26 0%, #191920 100%);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 15px; margin-bottom: 11px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
-    .card:hover { border-color: var(--border); }
-    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .mode-tag {
-      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px;
-      display: inline-block;
-    }
-    .mode-auto { background: rgba(25, 178, 146, 0.16); color: #5ef0cf; border: 1px solid rgba(25, 178, 146, 0.35); }
-    .mode-semi { background: rgba(255, 92, 184, 0.15); color: #ff9fd6; border: 1px solid rgba(255, 92, 184, 0.35); }
-    .time-tag { font-size: 11px; font-weight: 600; color: var(--muted); }
-    .card-title { font-weight: 700; font-size: 15px; color: var(--text); margin-top: 6px; }
-    .card-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .card-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
-    .price-rub { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 16px; color: var(--gold); }
-    .price-usd { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--cyan); font-weight: 600; }
-    .btn {
-      min-height: 42px; padding: 10px 14px; border-radius: 12px; border: 0;
-      background: linear-gradient(135deg, var(--gold), #ffb300);
-      color: var(--ink); font-weight: 800; font-size: 13px;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
-      box-shadow: 0 3px 12px rgba(255, 200, 21, 0.25);
-    }
-    .btn.pink {
-      background: linear-gradient(135deg, var(--pink), #e23e9d);
-      color: #fff; box-shadow: 0 3px 12px rgba(255, 92, 184, 0.3);
-    }
-    .btn.teal { background: linear-gradient(135deg, var(--teal), #129176); color: #fff; box-shadow: none; }
-    .btn.cyan { background: linear-gradient(135deg, var(--cyan), #0da4d8); color: var(--ink); box-shadow: none; }
-    .btn.sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-soft); box-shadow: none; }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 11px; }
     .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
     .field input {
-      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px;
-      border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--text); font-size: 14px;
-      outline: none;
+      width: 100%; min-height: 44px; padding: 10px 13px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 14px; outline: none;
+      transition: border-color 0.15s ease;
     }
-    .field input:focus { border-color: var(--pink); }
-    .country-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-    .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .field input:focus { border-color: var(--border-active); }
+    .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 11px; }
     .toggle-btn {
-      min-height: 36px; padding: 6px 8px; border-radius: 10px; font-size: 12px; font-weight: 700;
-      border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--muted); cursor: pointer;
+      min-height: 38px; border-radius: 11px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
     }
-    .toggle-btn.active { background: var(--pink); color: #fff; border-color: var(--pink); }
+    .toggle-btn.active {
+      border-color: var(--border-active); color: #fff;
+      background: rgba(232, 92, 169, 0.14);
+    }
+    .btn {
+      min-height: 46px; padding: 11px 15px; border-radius: 13px; border: 0;
+      background: linear-gradient(135deg, #e85ca9 0%, #d24494 100%);
+      color: #fff; font-weight: 700; font-size: 13px;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn.gold {
+      background: linear-gradient(135deg, #f6c944 0%, #e4aa18 100%);
+      color: var(--ink);
+    }
+    .btn.sec {
+      background: linear-gradient(180deg, #272733 0%, #21212b 100%);
+      color: var(--text); border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .modal-bg {
-      position: fixed; inset: 0; z-index: 50; background: rgba(10, 6, 18, 0.78);
-      backdrop-filter: blur(4px);
-      display: none; align-items: flex-end; justify-content: center; padding: 12px;
+      position: fixed; inset: 0; z-index: 50; background: rgba(8, 8, 12, 0.8);
+      backdrop-filter: blur(6px);
+      display: none; align-items: flex-end; justify-content: center; padding: 10px;
     }
     .modal-bg.open { display: flex; }
     .modal {
-      width: 100%; max-width: 520px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 20px; padding: 16px; max-height: 88vh; overflow-y: auto;
+      width: 100%; max-width: 500px;
+      background: linear-gradient(180deg, #202029 0%, #18181f 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 22px; padding: 12px 16px 18px; max-height: 88vh; overflow-y: auto;
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.55);
+    }
+    .sheet-handle {
+      width: 38px; height: 4px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16); margin: 0 auto 12px;
     }
     .pay-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .mono {
-      font-family: ui-monospace, monospace; word-break: break-all; font-size: 12px;
-      background: var(--bg); padding: 10px; border-radius: 10px; border: 1px solid var(--border-soft);
-      margin-top: 8px;
+    .copy-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 14px;
+      padding: 11px; display: flex; flex-direction: column; gap: 9px;
     }
-    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .copy-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .copy-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .copy-val {
+      font-family: ui-monospace, monospace; font-size: 12px; color: var(--text);
+      word-break: break-all;
+    }
+    .copy-lbl { font-size: 11px; color: var(--muted); }
+    .copy-btn {
+      flex: 0 0 auto; min-height: 30px; padding: 4px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 11px; }
+    .payout-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(243, 191, 46, 0.08); border: 1px solid rgba(243, 191, 46, 0.22);
+    }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <div class="section-title" id="sectionTitle">VPN</div>
+    <div class="section-title" id="sectionTitle">eSIM</div>
     <div class="user-lbl" id="userLabel"></div>
   </div>
 
   <div class="tabs" id="tabsBar">
-    <button class="tab-btn active" data-tab="vpn">🛡 VPN</button>
-    <button class="tab-btn" data-tab="esim">🌍 eSIM</button>
-    <button class="tab-btn" data-tab="subs">🎬 Подписки</button>
-    <button class="tab-btn" data-tab="sell">💸 Продать ⭐</button>
+    <button class="tab-btn active" data-tab="esim">eSIM</button>
+    <button class="tab-btn" data-tab="vpn">VPN</button>
+    <button class="tab-btn" data-tab="subs">Подписки</button>
+    <button class="tab-btn" data-tab="sell">Продать ⭐</button>
   </div>
 
   <div class="wrap" id="appRoot">Загрузка...</div>
 
   <div class="modal-bg" id="checkoutModal">
     <div class="modal">
-      <div class="card-top" style="margin-bottom:10px;">
-        <strong id="modalTitle">Оплата</strong>
-        <button class="btn sec" style="min-height:34px;padding:6px 10px;" onclick="closeModal()">Закрыть</button>
+      <div class="sheet-handle"></div>
+      <div class="step-head" style="margin-bottom:8px;">
+        <strong id="modalTitle" style="font-size:15px;">Оплата</strong>
+        <button class="copy-btn" onclick="closeModal()">Закрыть</button>
       </div>
       <div id="modalBody"></div>
     </div>
@@ -166,16 +296,20 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     const allowedTabs = ["vpn", "esim", "subs", "sell"];
-    let currentTab = allowedTabs.includes(urlParams.get("tab")) ? urlParams.get("tab") : "vpn";
+    let currentTab = allowedTabs.includes(urlParams.get("tab")) ? urlParams.get("tab") : "esim";
     const singleMode = urlParams.get("single") === "1";
     let currentEsimCountry = "turkey";
+    let esimStep = "countries";
+    let esimSearch = "";
+    let selectedSubKey = null;
     let ytKind = "Первая подписка";
     let catalog = null;
+    let currentTonData = {};
 
     const sectionTitles = {
-      vpn: "VPN · Нидерланды",
-      esim: "eSIM · Интернет",
-      subs: "Подписки · 1 мес",
+      vpn: "VPN",
+      esim: "eSIM",
+      subs: "Подписки",
       sell: "Продать звёзды"
     };
 
@@ -192,6 +326,8 @@
       btn.classList.toggle("active", btn.dataset.tab === currentTab);
       btn.addEventListener("click", () => {
         currentTab = btn.dataset.tab;
+        esimStep = "countries";
+        selectedSubKey = null;
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
         render();
       });
@@ -203,17 +339,76 @@
       render();
     }
 
-    function priceHtml(p) {
-      if (p.crypto_only || !p.amount) {
-        return `<div class="price-rub">$${Number(p.usdt).toFixed(2)}</div><div class="price-usd">Только крипта</div>`;
-      }
-      return `<div class="price-rub">${p.amount} ₽</div><div class="price-usd">$${Number(p.usdt).toFixed(2)} USDT</div>`;
+    function copyText(btn, text) {
+      navigator.clipboard.writeText(text);
+      const old = btn.textContent;
+      btn.textContent = "✓ Скопировано";
+      setTimeout(() => { btn.textContent = old; }, 1200);
     }
 
-    function modeBadge(isAuto, timeStr) {
-      return isAuto
-        ? `<span class="mode-tag mode-auto">⚡ Автомат</span><span class="time-tag">${timeStr}</span>`
-        : `<span class="mode-tag mode-semi">⏳ Полуавтомат</span><span class="time-tag">${timeStr}</span>`;
+    function flagSvg(code) {
+      const svgs = {
+        turkey: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#E30A17"/><circle cx="10.2" cy="8.5" r="4.2" fill="#fff"/><circle cx="11.3" cy="8.5" r="3.4" fill="#E30A17"/><polygon points="15.8,8.5 13.7,9.2 14.5,7.1 14.5,9.9 13.7,7.8" fill="#fff"/></svg>`,
+        china: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#DE2910"/><polygon points="5,2.5 5.6,4.3 7.5,4.3 6,5.4 6.5,7.2 5,6.1 3.5,7.2 4,5.4 2.5,4.3 4.4,4.3" fill="#FFDE00"/><circle cx="9" cy="2.2" r="0.7" fill="#FFDE00"/><circle cx="10.4" cy="3.8" r="0.7" fill="#FFDE00"/><circle cx="10.2" cy="5.8" r="0.7" fill="#FFDE00"/><circle cx="8.8" cy="7.2" r="0.7" fill="#FFDE00"/></svg>`,
+        thailand: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#A51931"/><rect y="2.8" width="24" height="11.4" fill="#F4F5F8"/><rect y="5.6" width="24" height="5.8" fill="#2D2A4A"/></svg>`,
+        georgia: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#fff"/><rect x="10.2" width="3.6" height="17" fill="#FF0000"/><rect y="6.7" width="24" height="3.6" fill="#FF0000"/><rect x="4.2" y="2.3" width="2" height="2" fill="#FF0000"/><rect x="17.8" y="2.3" width="2" height="2" fill="#FF0000"/><rect x="4.2" y="12.7" width="2" height="2" fill="#FF0000"/><rect x="17.8" y="12.7" width="2" height="2" fill="#FF0000"/></svg>`,
+        vietnam: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#DA251D"/><polygon points="12,3.4 13.3,7.3 17.4,7.3 14.1,9.7 15.3,13.6 12,11.2 8.7,13.6 9.9,9.7 6.6,7.3 10.7,7.3" fill="#FFFF00"/></svg>`,
+        europe: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#003399"/><circle cx="12" cy="3.6" r="0.85" fill="#FFCC00"/><circle cx="14.5" cy="4.3" r="0.85" fill="#FFCC00"/><circle cx="16.3" cy="6.1" r="0.85" fill="#FFCC00"/><circle cx="17" cy="8.5" r="0.85" fill="#FFCC00"/><circle cx="16.3" cy="10.9" r="0.85" fill="#FFCC00"/><circle cx="14.5" cy="12.7" r="0.85" fill="#FFCC00"/><circle cx="12" cy="13.4" r="0.85" fill="#FFCC00"/><circle cx="9.5" cy="12.7" r="0.85" fill="#FFCC00"/><circle cx="7.7" cy="10.9" r="0.85" fill="#FFCC00"/><circle cx="7" cy="8.5" r="0.85" fill="#FFCC00"/><circle cx="7.7" cy="6.1" r="0.85" fill="#FFCC00"/><circle cx="9.5" cy="4.3" r="0.85" fill="#FFCC00"/></svg>`,
+        global: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="17" fill="#212530"/><circle cx="12" cy="8.5" r="5.5" fill="none" stroke="#24b496" stroke-width="1.3"/><ellipse cx="12" cy="8.5" rx="2.6" ry="5.5" fill="none" stroke="#24b496" stroke-width="1.1"/><line x1="6.5" y1="8.5" x2="17.5" y2="8.5" stroke="#24b496" stroke-width="1.1"/></svg>`,
+        nl: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="5.7" fill="#AE1C28"/><rect y="5.7" width="24" height="5.6" fill="#fff"/><rect y="11.3" width="24" height="5.7" fill="#21468B"/></svg>`,
+        ru: `<svg viewBox="0 0 24 17" width="25" height="18"><rect width="24" height="5.7" fill="#fff"/><rect y="5.7" width="24" height="5.6" fill="#0039A6"/><rect y="11.3" width="24" height="5.7" fill="#D52B1E"/></svg>`
+      };
+      return `<span class="flag-ico">${svgs[code] || svgs.global}</span>`;
+    }
+
+    function subBannerStyle(service) {
+      if (service === "youtube") {
+        return "background:radial-gradient(circle at 88% 50%,rgba(255,45,60,0.28),transparent 52%),linear-gradient(125deg,#250b10 0%,#72101c 100%);border-color:rgba(255,64,74,0.3);";
+      }
+      if (service === "spotify") {
+        return "background:radial-gradient(circle at 88% 50%,rgba(30,215,96,0.24),transparent 52%),linear-gradient(125deg,#082818 0%,#0b6838 100%);border-color:rgba(30,215,96,0.3);";
+      }
+      return "background:radial-gradient(circle at 88% 50%,rgba(229,9,20,0.26),transparent 52%),linear-gradient(125deg,#180b0f 0%,#5d0b14 100%);border-color:rgba(229,9,20,0.34);";
+    }
+
+    function subBannerLogoSvg(service) {
+      if (service === "youtube") {
+        return `<span class="sub-banner-logo">
+          <svg viewBox="0 0 44 32" width="44" height="32">
+            <path d="M41.2 6.8a5.2 5.2 0 0 0-3.65-3.67C34.3 2.25 22 2.25 22 2.25s-12.3 0-15.55.88A5.2 5.2 0 0 0 2.8 6.8C1.92 10.05 1.92 16 1.92 16s0 5.95.88 9.2a5.2 5.2 0 0 0 3.65 3.67c3.25.88 15.55.88 15.55.88s12.3 0 15.55-.88a5.2 5.2 0 0 0 3.65-3.67c.88-3.25.88-9.2.88-9.2s0-5.95-.88-9.2z" fill="#fff"/>
+            <polygon points="18,10.5 28.5,16 18,21.5" fill="#72101c"/>
+          </svg>
+        </span>`;
+      }
+      if (service === "spotify") {
+        return `<span class="sub-banner-logo">
+          <svg viewBox="0 0 36 36" width="38" height="38">
+            <circle cx="18" cy="18" r="16" fill="#fff"/>
+            <path d="M9.6 13.7c5.1-1.5 12.4-1.2 17.2 1.6" fill="none" stroke="#0b6838" stroke-width="2.7" stroke-linecap="round"/>
+            <path d="M10.9 18.2c4.1-1.2 10.1-.9 14.1 1.4" fill="none" stroke="#0b6838" stroke-width="2.3" stroke-linecap="round"/>
+            <path d="M12.1 22.4c3.2-.8 7.7-.5 11 1.1" fill="none" stroke="#0b6838" stroke-width="1.95" stroke-linecap="round"/>
+          </svg>
+        </span>`;
+      }
+      return `<span class="sub-banner-logo">
+        <svg viewBox="0 0 36 38" width="34" height="36">
+          <path d="M7 4h6.5v29.2a45 45 0 0 0-6.5.8V4z" fill="rgba(255,255,255,0.72)"/>
+          <path d="M22.5 4H29v30a45 45 0 0 0-6.5-.8V4z" fill="rgba(255,255,255,0.72)"/>
+          <path d="M13.5 4L29 34l-1.3-.2L12.2 4h1.3z" fill="rgba(25,11,15,0.28)"/>
+          <path d="M7 4h6.5L29 34a45 45 0 0 0-6.6-.9L7 4z" fill="#fff"/>
+        </svg>
+      </span>`;
+    }
+
+    function cleanCountryName(name) {
+      return String(name || "").replace(/^[\u{1F1E6}-\u{1F1FF}]{2}\s*|^🌐\s*/u, "").trim();
+    }
+
+    function priceBlock(p) {
+      if (p.crypto_only || !p.amount) {
+        return `<div class="tile-price">$${Number(p.usdt).toFixed(2)}</div><div class="tile-usd">Только крипта</div>`;
+      }
+      return `<div class="tile-price">${p.amount} ₽</div><div class="tile-usd">$${Number(p.usdt).toFixed(2)}</div>`;
     }
 
     function render() {
@@ -221,100 +416,175 @@
       if (!catalog) return;
       const root = document.getElementById("appRoot");
 
-      if (currentTab === "vpn") {
+      if (currentTab === "esim") {
+        if (esimStep === "countries") {
+          const countries = Object.entries(catalog.countries || {}).filter(([, c]) =>
+            !esimSearch.trim() || c.name.toLowerCase().includes(esimSearch.trim().toLowerCase())
+          );
+          root.innerHTML = `
+            <div class="step-head">
+              <div class="step-left"><span class="step-num">1</span><span>Страна поездки</span></div>
+              <span class="step-time">Полуавтомат · 5–20 мин</span>
+            </div>
+            <div class="search-wrap">
+              <svg class="search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+              <input class="search-box" placeholder="Поиск страны..." value="${esimSearch}" oninput="esimSearch=this.value;render();" />
+            </div>
+            <div class="grid-2">
+              ${countries.map(([code, c]) => `
+                <button class="country-btn" onclick="currentEsimCountry='${code}';esimStep='plans';render();">
+                  <span class="country-left">${flagSvg(code)}<span>${cleanCountryName(c.name)}</span></span>
+                  <span class="chev">›</span>
+                </button>
+              `).join("")}
+            </div>`;
+        } else {
+          const cObj = (catalog.countries || {})[currentEsimCountry] || { name: currentEsimCountry };
+          const items = catalog.products.filter(p => p.type === "esim" && p.country === currentEsimCountry);
+          root.innerHTML = `
+            <button class="back-bar" style="width:100%;" onclick="esimStep='countries';render();">
+              <span class="back-bar-left">${flagSvg(currentEsimCountry)}<span>${cleanCountryName(cObj.name)}</span></span>
+              <span class="back-pill">← Страны</span>
+            </button>
+            <div class="step-head">
+              <div class="step-left"><span class="step-num">2</span><span>Выберите тариф</span></div>
+              <span class="step-time">Только интернет · 5–20 мин</span>
+            </div>
+            <div class="grid-2">
+              ${items.map(p => {
+                const parts = p.title.split("·").map(s => s.trim());
+                const mainLbl = parts[2] || parts[1] || p.title;
+                const subLbl = parts[1] && parts[2] ? `${parts[1]} · Только интернет` : "Только интернет";
+                return `
+                  <button class="tile" onclick="openBuy('${p.key}')">
+                    <div>
+                      <div class="tile-main">${mainLbl}</div>
+                      <div class="tile-sub">${subLbl}</div>
+                    </div>
+                    <div>${priceBlock(p)}</div>
+                  </button>`;
+              }).join("")}
+            </div>`;
+        }
+      } else if (currentTab === "vpn") {
         const items = catalog.products.filter(p => p.type === "vpn");
         root.innerHTML = `
-          <div class="grid">
-            ${items.map(p => `
-              <div class="card">
-                <div>
-                  <div class="card-top">${modeBadge(true, "1–5 мин")}</div>
-                  <div class="card-title">${p.title}</div>
-                  <div class="card-meta">До 2 устройств · Безлимит</div>
-                </div>
-                <div class="card-row">
-                  <div>${priceHtml(p)}</div>
-                  <button class="btn" onclick="openBuy('${p.key}')">Подключить</button>
-                </div>
+          <div class="vpn-hero">
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${flagSvg("nl")}
+              <div>
+                <div style="font-size:14px;font-weight:700;color:#fff;">Нидерланды · Амстердам</div>
+                <div class="tile-sub">До 2 устройств · Безлимит</div>
               </div>
-            `).join("")}
-          </div>`;
-      } else if (currentTab === "esim") {
-        const countries = catalog.countries || {};
-        const items = catalog.products.filter(p => p.type === "esim" && p.country === currentEsimCountry);
-        root.innerHTML = `
-          <div class="country-bar">
-            ${Object.entries(countries).map(([code, c]) => `
-              <button class="tab-btn ${code === currentEsimCountry ? "active" : ""}" onclick="currentEsimCountry='${code}';render();">${c.name}</button>
-            `).join("")}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#24b496;">
+              <span class="status-dot"></span><span>1–5 мин</span>
+            </div>
           </div>
-          <div class="grid">
-            ${items.map(p => `
-              <div class="card">
-                <div>
-                  <div class="card-top">${modeBadge(false, "5–20 мин (до 2 ч)")}</div>
-                  <div class="card-title">${p.title}</div>
-                  <div class="card-meta">Только интернет</div>
-                </div>
-                <div class="card-row">
-                  <div>${priceHtml(p)}</div>
-                  <button class="btn" onclick="openBuy('${p.key}')">Купить</button>
-                </div>
-              </div>
-            `).join("")}
+          <div class="step-head">
+            <div class="step-left"><span class="step-num">1</span><span>Срок подключения</span></div>
+            <span class="step-time">Автомат</span>
+          </div>
+          <div class="grid-2">
+            ${items.map((p, idx) => {
+              const period = (p.title.split("·")[1] || p.title).trim();
+              const badge = idx === 1 ? "-20%" : idx === 2 ? "-25%" : "";
+              return `
+                <button class="tile" onclick="openBuy('${p.key}')">
+                  <div>
+                    <div class="tile-top">
+                      <div class="tile-main">${period}</div>
+                      ${badge ? `<span class="tile-badge">${badge}</span>` : ""}
+                    </div>
+                    <div class="tile-sub">До 2 устройств</div>
+                  </div>
+                  <div>${priceBlock(p)}</div>
+                </button>`;
+            }).join("")}
           </div>`;
       } else if (currentTab === "subs") {
         const items = catalog.products.filter(p => p.type === "subscription");
-        root.innerHTML = `
-          <div class="grid">
+        if (!selectedSubKey) {
+          root.innerHTML = `
+            <div class="step-head">
+              <div class="step-left"><span class="step-num">1</span><span>Выберите сервис</span></div>
+              <span class="step-time">Полуавтомат · 1–15 мин (до 4 ч)</span>
+            </div>
             ${items.map(p => {
               const isYt = p.service === "youtube";
               const isSp = p.service === "spotify";
-              const lbl = isYt
-                ? "Почта Google (аккаунт YouTube)"
-                : isSp
-                ? "Почта и пароль от Spotify"
-                : "Почта и пароль Netflix (или желаемые)";
-              const ph = isYt ? "name@gmail.com" : "email : password";
+              const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Basic";
+              const subNote = `${p.amount} ₽ · 1 мес`;
               return `
-              <div class="card">
-                <div>
-                  <div class="card-top">${modeBadge(false, "1–15 мин (до 4 ч)")}</div>
-                  <div class="card-title">${p.title}</div>
-                  <div class="field" style="margin:8px 0 0;">
-                    <label>${lbl}</label>
-                    <input id="subInput_${p.key}" placeholder="${ph}" />
+                <button class="sub-banner" style="${subBannerStyle(p.service)}" onclick="selectedSubKey='${p.key}';render();">
+                  <div>
+                    <div class="sub-banner-title">${shortTitle}</div>
+                    <div class="sub-banner-sub">${subNote}</div>
                   </div>
-                  ${isYt ? `
-                    <div class="toggle-row">
-                      <button type="button" class="toggle-btn ${ytKind === "Первая подписка" ? "active" : ""}" onclick="ytKind='Первая подписка';render();">Первая подписка</button>
-                      <button type="button" class="toggle-btn ${ytKind === "Продление" ? "active" : ""}" onclick="ytKind='Продление';render();">Продление</button>
-                    </div>
-                  ` : ""}
+                  ${subBannerLogoSvg(p.service)}
+                </button>`;
+            }).join("")}`;
+        } else {
+          const p = items.find(x => x.key === selectedSubKey) || items[0];
+          const isYt = p.service === "youtube";
+          const isSp = p.service === "spotify";
+          const lbl = isYt
+            ? "Почта Google (аккаунт YouTube)"
+            : isSp
+            ? "Почта и пароль от Spotify"
+            : "Почта и пароль Netflix (или желаемые)";
+          const ph = isYt ? "name@gmail.com" : "email : password";
+          const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Basic";
+          root.innerHTML = `
+            <button class="back-bar" style="width:100%;" onclick="selectedSubKey=null;render();">
+              <span class="back-bar-left"><span>${shortTitle}</span></span>
+              <span class="back-pill">← Подписки</span>
+            </button>
+            <div class="sub-banner" style="${subBannerStyle(p.service)}cursor:default;">
+              <div>
+                <div class="sub-banner-title">${shortTitle}</div>
+                <div class="sub-banner-sub">${p.amount} ₽ · $${Number(p.usdt).toFixed(2)} · 1 мес</div>
+              </div>
+              ${subBannerLogoSvg(p.service)}
+            </div>
+            <div class="card">
+              <div class="field">
+                <label>${lbl}</label>
+                <input id="subInput_${p.key}" placeholder="${ph}" />
+              </div>
+              ${isYt ? `
+                <div class="toggle-row">
+                  <button type="button" class="toggle-btn ${ytKind === "Первая подписка" ? "active" : ""}" onclick="ytKind='Первая подписка';render();">Первая подписка</button>
+                  <button type="button" class="toggle-btn ${ytKind === "Продление" ? "active" : ""}" onclick="ytKind='Продление';render();">Продление</button>
                 </div>
-                <div class="card-row">
-                  <div>${priceHtml(p)}</div>
-                  <button class="btn" onclick="submitSub('${p.key}', '${p.service || ""}')">Заказать</button>
-                </div>
-              </div>`;
-            }).join("")}
-          </div>`;
+              ` : ""}
+              <button class="btn gold" style="width:100%;" onclick="submitSub('${p.key}', '${p.service || ""}')">Перейти к оплате · ${p.amount} ₽</button>
+            </div>`;
+        }
       } else if (currentTab === "sell") {
         const s = catalog.sell_stars || { rate_usdt: 0.0108, min: 100, max: 2000 };
         root.innerHTML = `
+          <div class="step-head">
+            <div class="step-left"><span class="step-num">1</span><span>Количество звёзд</span></div>
+            <span class="step-time">Полуавтомат · 5–20 мин</span>
+          </div>
           <div class="card">
-            <div class="card-top">${modeBadge(false, "5–30 мин (до 2 ч)")}<span class="price-usd">1 ⭐ = $${s.rate_usdt}</span></div>
             <div class="preset-row">
-              ${[100, 250, 500, 1000].map(q => `<button class="btn sec" style="min-height:38px;padding:6px;" onclick="document.getElementById('sellQty').value=${q};updateSellCalc();">${q} ⭐</button>`).join("")}
+              ${[100, 250, 500, 1000].map(q => `<button class="toggle-btn" onclick="document.getElementById('sellQty').value=${q};updateSellCalc();">${q} ⭐</button>`).join("")}
             </div>
             <div class="field">
-              <label>Количество звёзд (${s.min}–${s.max})</label>
+              <label>От ${s.min} до ${s.max} ⭐ (1 ⭐ = $${s.rate_usdt})</label>
               <input id="sellQty" type="number" min="${s.min}" max="${s.max}" value="250" oninput="updateSellCalc()" />
             </div>
-            <div class="card-row" style="border-top:0;padding-top:0;margin-bottom:8px;">
-              <span class="card-meta">К выплате в USDT (TON):</span>
-              <strong class="price-rub" id="sellOutUsdt">$${(250 * s.rate_usdt).toFixed(2)}</strong>
+            <div class="payout-strip">
+              <span style="font-size:12px;color:#d6d4e0;font-weight:600;">К выплате в USDT (TON):</span>
+              <strong class="tile-price" id="sellOutUsdt">$${(250 * s.rate_usdt).toFixed(2)}</strong>
             </div>
+          </div>
+          <div class="step-head">
+            <div class="step-left"><span class="step-num">2</span><span>Реквизиты для выплаты</span></div>
+          </div>
+          <div class="card">
             <div class="field">
               <label>TON-кошелёк (UQ / EQ, 48 символов)</label>
               <input id="sellWallet" placeholder="UQ..." />
@@ -323,8 +593,7 @@
               <label>Телефон или @username</label>
               <input id="sellPhone" placeholder="+7..." />
             </div>
-            <div class="card-meta" style="margin-bottom:6px;">Переписка не нужна: после оплаты счёта в Telegram выплата придёт на указанный кошелёк.</div>
-            <button class="btn pink" onclick="submitSellStars()">Продать звёзды</button>
+            <button class="btn" style="width:100%;" onclick="submitSellStars()">Продать звёзды</button>
           </div>`;
       }
     }
@@ -345,21 +614,35 @@
       document.getElementById("sellOutUsdt").textContent = "$" + (qty * rate).toFixed(2);
     }
 
-    let currentTonData = {};
-
     function showTonDetails(coin) {
       const box = document.getElementById("tonDetailsBox");
       const info = currentTonData[coin];
       if (!box || !info) return;
       box.innerHTML = `
-        <div class="mono">
-          <strong>${coin} (TON)</strong><br>
-          Сумма: <b>${info.amount} ${coin}</b><br>
-          Кошелёк: ${info.wallet}<br>
-          MEMO: <b>${info.memo}</b>
-        </div>
-        <a class="btn ${coin === "USDT" ? "teal" : "cyan"}" style="width:100%;margin-top:8px;" href="${info.ton_link}">Оплатить ${coin} (TON)</a>
-      `;
+        <div class="copy-box">
+          <div class="copy-row">
+            <div>
+              <div class="copy-lbl">Сумма (${coin})</div>
+              <div class="copy-val">${info.amount} ${coin}</div>
+            </div>
+            <button class="copy-btn" onclick="copyText(this, '${info.amount}')">Копировать</button>
+          </div>
+          <div class="copy-row">
+            <div>
+              <div class="copy-lbl">Кошелёк</div>
+              <div class="copy-val">${info.wallet}</div>
+            </div>
+            <button class="copy-btn" onclick="copyText(this, '${info.wallet}')">Копировать</button>
+          </div>
+          <div class="copy-row">
+            <div>
+              <div class="copy-lbl">MEMO / Тег</div>
+              <div class="copy-val">${info.memo}</div>
+            </div>
+            <button class="copy-btn" onclick="copyText(this, '${info.memo}')">Копировать</button>
+          </div>
+          <a class="btn gold" style="width:100%;" href="${info.ton_link}">Оплатить ${coin}</a>
+        </div>`;
     }
 
     async function openBuy(prodKey, targetUser = "", details = "") {
@@ -367,7 +650,7 @@
       const modal = document.getElementById("checkoutModal");
       const body = document.getElementById("modalBody");
       document.getElementById("modalTitle").textContent = product ? product.title : "Оплата";
-      body.innerHTML = "Загрузка...";
+      body.innerHTML = "<div class='tile-sub'>Создаём счёт...</div>";
       modal.classList.add("open");
 
       const res = await fetch("/api/miniapp/order", {
@@ -382,30 +665,30 @@
       });
       const data = await res.json();
       if (!data.ok) {
-        body.innerHTML = `<div class="card-meta">${data.error || "Ошибка"}</div>`;
+        body.innerHTML = `<div class="tile-sub">${data.error || "Ошибка"}</div>`;
         return;
       }
       const opts = data.options || {};
       currentTonData = data.ton_options || {};
-      let html = `<div class="card-meta">Заказ #${data.order_id}</div><div class="pay-list">`;
+      let html = `<div class="tile-sub">Заказ #${data.order_id}</div><div class="pay-list">`;
       if (opts.coinso) {
-        html += `<a class="btn pink" href="${opts.coinso.url}" target="_blank">🇷🇺 СБП (Coinso) · ${data.product.amount} ₽</a>`;
+        html += `<a class="btn" style="gap:8px;justify-content:space-between;" href="${opts.coinso.url}" target="_blank"><span style="display:inline-flex;align-items:center;gap:8px;">${flagSvg("ru")} <span>СБП · QR / выбор банка РФ</span></span><span>${data.product.amount} ₽</span></a>`;
       }
       if (opts.cryptobot) {
-        html += `<a class="btn cyan" href="${opts.cryptobot.url}" target="_blank">💎 CryptoBot · ${data.product.usdt} USDT</a>`;
+        html += `<a class="btn sec" style="justify-content:space-between;" href="${opts.cryptobot.url}" target="_blank"><span>💎 CryptoBot (счёт в боте)</span><span>${data.product.usdt} USDT</span></a>`;
       }
       if (opts.xrocket) {
-        html += `<a class="btn" href="${opts.xrocket.url}" target="_blank">🚀 xRocket · ${data.product.usdt} USDT</a>`;
+        html += `<a class="btn sec" style="justify-content:space-between;" href="${opts.xrocket.url}" target="_blank"><span>🚀 xRocket (счёт в боте)</span><span>${data.product.usdt} USDT</span></a>`;
       }
       if (currentTonData.USDT) {
-        html += `<button class="btn teal" onclick="showTonDetails('USDT')">🟢 USDT (TON) · ${currentTonData.USDT.amount} USDT</button>`;
+        html += `<button class="btn sec" style="justify-content:space-between;" onclick="showTonDetails('USDT')"><span>🟢 USDT (TON)</span><span>${currentTonData.USDT.amount} USDT</span></button>`;
       }
       if (currentTonData.GRAM) {
-        html += `<button class="btn sec" onclick="showTonDetails('GRAM')">🔵 GRAM (TON) · ${currentTonData.GRAM.amount} GRAM</button>`;
+        html += `<button class="btn sec" style="justify-content:space-between;" onclick="showTonDetails('GRAM')"><span>🔵 GRAM (TON)</span><span>${currentTonData.GRAM.amount} GRAM</span></button>`;
       }
       html += `<div id="tonDetailsBox"></div>`;
-      html += `<button class="btn sec" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить оплату</button>`;
-      html += `<div id="statusRes" class="card-meta"></div></div>`;
+      html += `<button class="btn sec" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить перевод</button>`;
+      html += `<div id="statusRes" class="tile-sub"></div></div>`;
       body.innerHTML = html;
     }
 
@@ -417,7 +700,7 @@
       });
       const data = await res.json();
       if (data.status === "paid" || data.status === "completed") {
-        el.innerHTML = "<strong style='color:#5ef0cf'>✅ Оплачено! Проверьте чат с ботом.</strong>";
+        el.innerHTML = "<strong style='color:#24b496'>✅ Оплачено! Проверьте чат с ботом.</strong>";
       } else {
         el.textContent = "⏳ Оплата пока не поступила.";
       }
@@ -445,7 +728,7 @@
       if (tg && tg.openInvoice) {
         tg.openInvoice(data.invoice_link, function(status) {
           if (status === "paid") {
-            alert("Готово! Ожидайте " + data.payout_usdt + " USDT (5–30 мин, до 2 часов).");
+            alert("Готово! Ожидайте " + data.payout_usdt + " USDT (5–20 мин).");
           }
         });
       } else {
