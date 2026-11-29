@@ -38,6 +38,7 @@ from catalog import (
     ESIM_COUNTRIES,
     PRICES,
     get_esim_products_by_country,
+    get_product_info,
 )
 from config import (
     ADMIN_PASSWORD,
@@ -59,6 +60,8 @@ from config import (
     WEBAPP_URL,
     calc_gateway_rub,
     calc_gateway_usdt,
+    is_test_prices_active,
+    set_runtime_test_mode,
 )
 from db import BotDB
 from payments import (
@@ -811,6 +814,136 @@ async def cmd_admin_templates(message: Message):
     await message.answer("\n\n──────────\n\n".join(blocks), parse_mode="HTML")
 
 
+@rt.message(Command("testmode"))
+async def cmd_admin_testmode(message: Message, command: CommandObject = None):
+    """Переключение тестовых цен (0.01 USDT / мин. СБП) без перезапуска бота."""
+    if not is_admin(message.from_user.id):
+        return
+    arg = ((command.args if command else "") or "").strip().lower()
+    if arg in ("on", "1", "вкл", "да"):
+        active = set_runtime_test_mode(True)
+    elif arg in ("off", "0", "выкл", "нет"):
+        active = set_runtime_test_mode(False)
+    else:
+        active = set_runtime_test_mode(not is_test_prices_active())
+
+    state_txt = "🧪 <b>ВКЛЮЧЕН</b> (везде 0.01 USDT / 1 ⭐ тест, без списания Gramix)" if active else "🚀 <b>ВЫКЛЮЧЕН</b> (боевые цены)"
+    await message.answer(
+        f"⚙️ <b>Тестовый режим цен:</b> {state_txt}\n\n"
+        f"• Команды: <code>/testmode on</code>, <code>/testmode off</code>\n"
+        f"• Быстрая проверка экрана после оплаты: <code>/testpay</code>",
+        parse_mode="HTML",
+    )
+
+
+@rt.message(Command("testpay"))
+async def cmd_admin_testpay(message: Message):
+    """Показывает админу точный сценарий после оплаты для любого типа товара (без траты денег)."""
+    if not is_admin(message.from_user.id):
+        return
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="⭐ 1 звезда (тест автовыдачи)", callback_data="testpay_stars1")],
+            [InlineKeyboardButton(text="💎 Premium 3 мес (тест автовыдачи)", callback_data="testpay_prem3")],
+            [InlineKeyboardButton(text="🛡 VPN 1 мес (ручная выдача + шаблоны)", callback_data="testpay_vpn1")],
+            [InlineKeyboardButton(text="🌍 eSIM Турция (ручная выдача + QR /reply)", callback_data="testpay_esim1")],
+            [InlineKeyboardButton(text="▶️ Подписка YouTube (ручная выдача)", callback_data="testpay_yt1")],
+        ]
+    )
+    mode_label = "🧪 Тест-цены ВКЛ" if is_test_prices_active() else "🚀 Боевые цены"
+    await message.answer(
+        f"<b>🧪 Тест экрана после оплаты ({mode_label})</b>\n\n"
+        "<blockquote>Нажмите любую кнопку ниже — бот симулирует успешную оплату и пришлёт вам оба сообщения как в бою: "
+        "уведомление покупателю и карточку администратора (без списания баланса и без публикации в канал отзывов).</blockquote>",
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+
+
+@rt.callback_query(F.data.startswith("testpay_"))
+async def admin_testpay_callback(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Только для администратора.", show_alert=True)
+        return
+    kind = callback.data.replace("testpay_", "", 1)
+    sample_map = {
+        "stars1": ("prod_stars_50", "1 Telegram Star [ТЕСТ · автовыдача]", 1, "stars", ""),
+        "prem3": ("prod_prem_3", "Telegram Premium 3 мес [ТЕСТ]", 0, "premium", ""),
+        "vpn1": ("prod_vpn_1", None, 0, "vpn", ""),
+        "esim1": ("prod_esim_turkey_7d_1gb", None, 0, "esim", ""),
+        "yt1": ("prod_sub_yt_1", None, 0, "subscription", "test.buyer@gmail.com (первая подписка)"),
+    }
+    if kind not in sample_map:
+        await callback.answer("❌ Неизвестный тест", show_alert=True)
+        return
+    prod_key, title_ovr, qty_ovr, _, details = sample_map[kind]
+    pinfo = dict(PRICES.get(prod_key) or {"title": prod_key, "type": "other", "amount": 0, "usdt": 0.01})
+    pinfo["is_test_price"] = True
+    pinfo["usdt"] = 0.01
+    if title_ovr:
+        pinfo["title"] = title_ovr
+    if qty_ovr:
+        pinfo["quantity"] = qty_ovr
+
+    order_id = f"TEST_{uuid.uuid4().hex[:8].upper()}"
+    target_user = f"@{callback.from_user.username}" if callback.from_user.username else str(callback.from_user.id)
+    PENDING_ORDERS[order_id] = {
+        "order_id": order_id,
+        "prod_key": prod_key,
+        "target_user": target_user,
+        "details": details,
+        "user_id": callback.from_user.id,
+        "username": callback.from_user.username or "",
+        "product_override": pinfo,
+        "created_at": time.time(),
+        "processed": False,
+    }
+    bot_db.save_order_meta(
+        order_id=order_id,
+        user_id=callback.from_user.id,
+        username=callback.from_user.username or "",
+        prod_key=prod_key,
+        target_user=target_user,
+        rub_price=1,
+        payment_provider="🧪 Тест-оплата",
+        details=details,
+    )
+    bot_db.add_transaction(
+        order_id=order_id,
+        user_id=callback.from_user.id,
+        amount=0.01,
+        provider="🧪 Тест-оплата",
+        status="in_progress",
+    )
+    await callback.answer("🧪 Запускаем тест после оплаты...")
+    await process_successful_gateway_payment(
+        callback.bot,
+        order_id,
+        "🧪 Тест-оплата (0.01 USDT)",
+        callback.from_user,
+        simulate_test=True,
+    )
+
+
+@rt.callback_query(F.data.startswith("test_sim_pay_"))
+async def admin_test_sim_order_callback(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Только для администратора.", show_alert=True)
+        return
+    order_id = callback.data.replace("test_sim_pay_", "", 1)
+    if bot_db.get_transaction_status(order_id) == "completed":
+        await callback.answer("✅ Заказ уже подтверждён!", show_alert=True)
+        return
+    await callback.answer("🧪 Симулируем подтверждение оплаты...")
+    await process_successful_gateway_payment(
+        callback.bot,
+        order_id,
+        "🧪 Тест-оплата (админ)",
+        callback.from_user,
+        simulate_test=True,
+    )
+
+
 @rt.callback_query(F.data.startswith("admin_tpl_"))
 async def admin_send_template_callback(callback: CallbackQuery):
     if not is_admin(callback.from_user.id):
@@ -1431,7 +1564,7 @@ async def text_subscriptions(message: Message, state: FSMContext):
 @rt.callback_query(F.data.startswith("sub_pick_"))
 async def subscription_pick_callback(callback: CallbackQuery, state: FSMContext):
     prod_key = callback.data.replace("sub_pick_", "", 1)
-    pinfo = PRICES.get(prod_key)
+    pinfo = get_product_info(prod_key)
     if not pinfo:
         await callback.answer("❌ Товар не найден", show_alert=True)
         return
@@ -1457,7 +1590,7 @@ async def subscription_details_input(message: Message, state: FSMContext):
     data = await state.get_data()
     prod_key = data.get("pending_prod_key")
     await state.clear()
-    if not prod_key or prod_key not in PRICES:
+    if not prod_key or not get_product_info(prod_key):
         await message.answer("❌ Заказ устарел, выберите товар заново.")
         return
     target_user = f"@{message.from_user.username}" if message.from_user.username else str(message.from_user.id)
@@ -1474,7 +1607,7 @@ async def create_unified_checkout_data(
     preferred_method: str | None = None,
 ) -> dict:
     """Создаёт ссылки/реквизиты оплаты с учётом комиссий и сохраняет pending_order_meta."""
-    pinfo = PRICES.get(prod_key)
+    pinfo = get_product_info(prod_key)
     if not pinfo:
         return {"ok": False, "error": "Товар не найден"}
 
@@ -1710,7 +1843,7 @@ async def present_payment_method_picker(
     details: str = "",
     draft_id_override: str | None = None,
 ):
-    pinfo = PRICES.get(prod_key)
+    pinfo = get_product_info(prod_key)
     if not pinfo:
         if isinstance(event, CallbackQuery):
             await event.answer("❌ Товар не найден", show_alert=True)
@@ -1747,29 +1880,21 @@ async def present_payment_method_picker(
         return InlineKeyboardButton(text=label, callback_data=f"pick_pay_{method_key}_{draft_id}")
 
     buttons = []
-    fee_lines = []
 
-    if not crypto_only and is_coinso_configured():
-        if rub_price >= MIN_COINSO_SBP_RUB:
-            buttons.append([_pay_btn(f"🇷🇺 СБП — {coinso_rub} ₽ (+{FEE_COINSO_PCT:g}%)", "coinso")])
-            fee_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{coinso_rub} ₽</b> <i>(ком. {FEE_COINSO_PCT:g}%, от {MIN_COINSO_SBP_RUB} ₽)</i>")
-        else:
-            fee_lines.append(f"• ℹ️ <b>СБП:</b> <i>недоступен для заказов до {MIN_COINSO_SBP_RUB} ₽</i>")
+    if not crypto_only and is_coinso_configured() and rub_price >= MIN_COINSO_SBP_RUB:
+        buttons.append([_pay_btn(f"🇷🇺 СБП — {coinso_rub} ₽ (+{FEE_COINSO_PCT:g}%)", "coinso")])
 
     if cryptopay is not None and cbot_usdt > 0:
         buttons.append([_pay_btn(f"💎 CryptoBot — {cbot_usdt:.2f} USDT (+{FEE_CRYPTOBOT_PCT:g}%)", "cryptobot")])
-        fee_lines.append(f"• 💎 <b>CryptoBot:</b> <b>{cbot_usdt:.2f} USDT</b> <i>(ком. {FEE_CRYPTOBOT_PCT:g}%)</i>")
 
     if is_xrocket_configured() and xr_usdt > 0:
         buttons.append([_pay_btn(f"🚀 xRocket Pay — {xr_usdt:.2f} USDT (+{FEE_XROCKET_PCT:g}%)", "xrocket")])
-        fee_lines.append(f"• 🚀 <b>xRocket Pay:</b> <b>{xr_usdt:.2f} USDT</b> <i>(ком. {FEE_XROCKET_PCT:g}%)</i>")
 
     if is_ton_direct_configured() and usdt_base > 0:
         buttons.append([_pay_btn(f"🟢 USDT (TON) — {usdt_base:.2f} USDT (0%)", "usdt")])
         buttons.append([_pay_btn(f"🔵 GRAM (TON) — ~{gram_est:.2f} GRAM (+7%)", "gram")])
-        fee_lines.append(f"• 🟢 <b>USDT (TON):</b> <b>{usdt_base:.2f} USDT</b> <i>(0% ком., QR-код)</i>")
-        fee_lines.append(f"• 🔵 <b>GRAM (TON):</b> <b>~{gram_est:.2f} GRAM</b> <i>(+7% буфер курса, QR-код)</i>")
 
+    has_gateways = bool(buttons)
     buttons.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
 
     details_line = f"\n📝 <b>Данные:</b> <code>{html.escape(details)}</code>" if details else ""
@@ -1779,10 +1904,11 @@ async def present_payment_method_picker(
         f"📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
         f"👤 <b>Получатель:</b> <code>{html.escape(target_user)}</code>"
         f"{details_line}"
-        f"</blockquote>\n\n"
-        f"💳 <b>К оплате:</b>\n"
-        + ("\n".join(fee_lines) if fee_lines else "<i>Платёжные шлюзы временно недоступны.</i>")
+        f"</blockquote>"
     )
+    if not has_gateways:
+        msg_text += "\n\n<i>Платёжные шлюзы временно недоступны.</i>"
+
     sent_msg = await _send_or_edit_checkout_ui(event, buyer, msg_text, InlineKeyboardMarkup(inline_keyboard=buttons))
     if sent_msg and draft_id in PENDING_DRAFTS:
         PENDING_DRAFTS[draft_id]["prompt_chat_id"] = sent_msg.chat.id
@@ -1814,7 +1940,7 @@ async def pick_payment_method_callback(callback: CallbackQuery):
     draft["prompt_chat_id"] = callback.message.chat.id if callback.message else callback.from_user.id
     draft["prompt_msg_id"] = callback.message.message_id if callback.message else None
 
-    pinfo = PRICES.get(draft["prod_key"], {"title": draft["prod_key"]})
+    pinfo = get_product_info(draft["prod_key"]) or {"title": draft["prod_key"]}
     m_label = _method_display_name(method)
 
     if WEBAPP_URL:
@@ -2015,7 +2141,6 @@ async def present_payment_checkout(
                 callback_data=f"chk_coinso_{order_id}",
             )
         ])
-        price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{rub_amt} ₽</b> <i>(ком. {FEE_COINSO_PCT:g}%)</i>")
 
     if "cryptobot" in options:
         cbot_amt = options["cryptobot"]["amount"]
@@ -2031,7 +2156,6 @@ async def present_payment_checkout(
                 callback_data=f"chk_cbot_{order_id}",
             )
         ])
-        price_lines.append(f"• 💎 <b>CryptoBot:</b> <b>{cbot_amt} USDT</b> <i>(ком. {FEE_CRYPTOBOT_PCT:g}%)</i>")
 
     if "xrocket" in options:
         xr_amt = options["xrocket"]["amount"]
@@ -2047,7 +2171,6 @@ async def present_payment_checkout(
                 callback_data=f"chk_xrocket_{order_id}",
             )
         ])
-        price_lines.append(f"• 🚀 <b>xRocket Pay:</b> <b>{xr_amt} USDT</b> <i>(ком. {FEE_XROCKET_PCT:g}%)</i>")
 
     if "USDT" in ton_options:
         u_amt = ton_options["USDT"]["amount"]
@@ -2057,7 +2180,6 @@ async def present_payment_checkout(
                 callback_data=f"pay_ton_coin_USDT_{order_id}",
             )
         ])
-        price_lines.append(f"• 🟢 <b>USDT (TON):</b> <b>{u_amt} USDT</b>")
 
     if "GRAM" in ton_options:
         g_amt = ton_options["GRAM"]["amount"]
@@ -2067,7 +2189,9 @@ async def present_payment_checkout(
                 callback_data=f"pay_ton_coin_GRAM_{order_id}",
             )
         ])
-        price_lines.append(f"• 🔵 <b>GRAM (TON):</b> <b>{g_amt} GRAM</b>")
+
+    if is_admin(buyer.id) and (is_test_prices_active() or pinfo.get("is_test_price")):
+        buttons.append([InlineKeyboardButton(text="🧪 Симулировать оплату (админ)", callback_data=f"test_sim_pay_{order_id}")])
 
     buttons.append([InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")])
     buttons.append([InlineKeyboardButton(text="❌ Отменить заказ", callback_data=f"cancel_order_{order_id}")])
@@ -2081,8 +2205,7 @@ async def present_payment_checkout(
         f"👤 <b>Получатель:</b> <code>{html.escape(target_user)}</code>"
         f"{details_line}"
         f"</blockquote>\n\n"
-        f"💰 <b>Счёт к оплате:</b>\n" + "\n".join(price_lines) +
-        "\n\n<i>После оплаты сработает авто-подтверждение (или нажмите «Проверить»).</i>"
+        f"<i>После оплаты сработает авто-подтверждение (или нажмите «Проверить»).</i>"
     )
     await _send_or_edit_checkout_ui(
         event,
@@ -2097,7 +2220,7 @@ async def present_payment_checkout(
 @rt.callback_query(F.data.startswith("prod_"))
 async def direct_product_callback(callback: CallbackQuery, state: FSMContext):
     prod_key = callback.data
-    if prod_key not in PRICES:
+    if not get_product_info(prod_key):
         await callback.answer("❌ Товар не найден!", show_alert=True)
         return
     uid = callback.from_user.id
@@ -2161,13 +2284,14 @@ async def _send_ton_qr_checkout(
     chat_id_override: int | None = None,
 ):
     pending = PENDING_ORDERS.get(order_id) or {}
+    pinfo_cur = get_product_info(pending.get("prod_key", "")) or {}
     bot_db.save_order_meta(
         order_id=order_id,
         user_id=buyer.id,
         username=getattr(buyer, "username", "") or "",
         prod_key=pending.get("prod_key", ""),
         target_user=pending.get("target_user", ""),
-        rub_price=PRICES.get(pending.get("prod_key", ""), {}).get("amount", 0),
+        rub_price=pinfo_cur.get("amount", 0),
         payment_provider=f"{coin} (TON)",
         memo_code=info["memo"],
         coin=coin,
@@ -2175,21 +2299,22 @@ async def _send_ton_qr_checkout(
         details=pending.get("details", details),
     )
     pay_url = info.get("tonkeeper_url") or info.get("ton_link")
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=f"⚡ Оплатить счёт ({coin})", url=pay_url)],
-            [InlineKeyboardButton(text="🔄 Проверить перевод", callback_data=f"chk_ton_{coin}_{order_id}")],
-            [InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")],
-            [InlineKeyboardButton(text="🏠 В меню", callback_data="back_to_menu")],
-        ]
-    )
+    ton_rows = [
+        [InlineKeyboardButton(text=f"⚡ Оплатить счёт ({coin})", url=pay_url)],
+        [InlineKeyboardButton(text="🔄 Проверить перевод", callback_data=f"chk_ton_{coin}_{order_id}")],
+    ]
+    if is_admin(buyer.id) and (is_test_prices_active() or pinfo_cur.get("is_test_price")):
+        ton_rows.append([InlineKeyboardButton(text="🧪 Симулировать оплату (админ)", callback_data=f"test_sim_pay_{order_id}")])
+    ton_rows.append([InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")])
+    ton_rows.append([InlineKeyboardButton(text="🏠 В меню", callback_data="back_to_menu")])
+    kb = InlineKeyboardMarkup(inline_keyboard=ton_rows)
     caption_text = (
         f"⚡ <b>Оплата заказа <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
         f"📸 <b>Отсканируйте индивидуальный QR-код кошельком:</b> сумма и комментарий подставятся сами.\n\n"
         f"💵 <b>ТОЧНАЯ СУММА:</b> <code>{info['amount']}</code> <b>{coin}</b>\n\n"
         f"👛 <b>На кошелёк:</b>\n<code>{html.escape(info['wallet'])}</code>\n\n"
         f"💬 <b>ОБЯЗАТЕЛЬНО укажите комментарий (MEMO):</b>\n<code>{info['memo']}</code>\n\n"
-        f"<i>После транзакции сработает авто-подтверждение (или нажмите «Проверить перевод»). Счёт действителен 30 минут.</i>"
+        f"⚠️ <i>Держите на кошельке небольшой запас ~0.1 TON/GRAM на комиссию сети (иначе Tonkeeper может уменьшить сумму перевода). После транзакции сработает авто-подтверждение.</i>"
     )
     qr_bytes = generate_ton_qr_png(info.get("ton_link", ""))
     if event is None:
@@ -2424,6 +2549,7 @@ async def process_successful_gateway_payment(
     order_id: str,
     provider_display: str,
     buyer=None,
+    simulate_test: bool = False,
 ):
     lock = ORDER_PROCESS_LOCKS.setdefault(str(order_id), asyncio.Lock())
     async with lock:
@@ -2445,7 +2571,18 @@ async def process_successful_gateway_payment(
         if not buyer:
             buyer = SimpleNamespace(id=buyer_id, username=buyer_username or None, first_name="Клиент")
 
-        pinfo = PRICES.get(prod_key, {"title": prod_key, "amount": 0, "usdt": 0, "type": "other"})
+        pinfo = (
+            pending.get("product_override")
+            or get_product_info(prod_key)
+            or {"title": prod_key, "amount": 0, "usdt": 0, "type": "other"}
+        )
+        is_test_order = bool(
+            simulate_test
+            or pinfo.get("is_test_price")
+            or is_test_prices_active()
+            or "тест" in str(provider_display or "").lower()
+            or str(order_id).startswith("TEST_")
+        )
         rub_price = float(pinfo.get("amount") or meta.get("rub_price") or 0)
         ptype = pinfo.get("type", "other")
         is_fulfilled = False
@@ -2453,22 +2590,29 @@ async def process_successful_gateway_payment(
 
         # 1. Автодоставка Stars
         if ptype == "stars":
-            frag_res = await deliver_stars_via_fragment(target_user, int(pinfo.get("quantity", 50)))
-            is_fulfilled = bool(frag_res.get("ok"))
+            if is_test_order:
+                is_fulfilled = True
+            else:
+                frag_res = await deliver_stars_via_fragment(target_user, int(pinfo.get("quantity", 50)))
+                is_fulfilled = bool(frag_res.get("ok"))
             user_msg = (
                 f"<b>🎉 Оплата получена! Звёзды доставлены! ⭐</b>\n\n"
-                f"<blockquote>📦 <b>Товар:</b> {pinfo['title']}\n🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code></blockquote>"
+                f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code></blockquote>"
                 if is_fulfilled
-                else f"<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {pinfo['title']}\n⏳ Звёзды будут доставлены администратором в ближайшее время.</blockquote>"
+                else f"<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n⏳ Звёзды будут доставлены администратором в ближайшее время.</blockquote>"
             )
         # 2. Telegram Premium
         elif ptype == "premium":
-            prem_res = await deliver_premium_via_gramix(target_user, int(pinfo.get("months", 3)))
-            is_fulfilled = bool(prem_res.get("ok"))
+            if is_test_order:
+                is_fulfilled = True
+            else:
+                prem_res = await deliver_premium_via_gramix(target_user, int(pinfo.get("months", 3)))
+                is_fulfilled = bool(prem_res.get("ok"))
             user_msg = (
-                f"<b>🎉 Оплата получена! Telegram Premium активирован! 💎</b>"
+                f"<b>🎉 Оплата получена! Telegram Premium активирован! 💎</b>\n\n"
+                f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code></blockquote>"
                 if is_fulfilled
-                else f"<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {pinfo['title']}\n🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code>\n⏳ Администратор активирует подписку в течение 5–15 минут.</blockquote>"
+                else f"<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code>\n⏳ Администратор активирует подписку в течение 5–15 минут.</blockquote>"
             )
         # 3. VPN / eSIM / Подписки (полуавтомат)
         else:
@@ -2500,16 +2644,23 @@ async def process_successful_gateway_payment(
         extra_str = f"Получатель: {target_user}"
         if details:
             extra_str += f" | Данные клиента: {details}"
-        amount_display = f"{int(rub_price)} ₽" if rub_price > 0 else f"${pinfo.get('usdt', 0):.2f}"
+        amount_display = f"${pinfo.get('usdt', 0):.2f}" if float(pinfo.get("usdt") or 0) > 0 and is_test_order else (
+            f"{int(rub_price)} ₽" if rub_price > 0 else f"${pinfo.get('usdt', 0):.2f}"
+        )
 
+        status_text = (
+            "🧪 Тестовая автовыдача (без списания Gramix)"
+            if (is_test_order and is_fulfilled)
+            else ("✅ Автовыдача выполнена" if is_fulfilled else "⏳ Ожидает ручной выдачи")
+        )
         await notify_admin_order(
             bot_obj=bot_obj,
-            order_type=f"ОПЛАЧЕНО ({provider_display})",
+            order_type=f"{'[ТЕСТ] ' if is_test_order else ''}ОПЛАЧЕНО ({provider_display})",
             product_title=pinfo.get("title", prod_key),
             buyer=buyer,
             amount_str=amount_display,
             method=provider_display,
-            status="✅ Автовыдача выполнена" if is_fulfilled else "⏳ Ожидает ручной выдачи",
+            status=status_text,
             extra=extra_str,
             order_id="" if is_fulfilled else order_id,
             buyer_id_override=int(buyer_id or 0),
@@ -2517,15 +2668,17 @@ async def process_successful_gateway_payment(
         )
 
         if buyer_id:
-            await _grant_referral_bonus_if_eligible(bot_obj, int(buyer_id), rub_price)
+            if not is_test_order:
+                await _grant_referral_bonus_if_eligible(bot_obj, int(buyer_id), rub_price)
             bot_db.add_transaction(
                 order_id=order_id,
                 user_id=int(buyer_id),
-                amount=rub_price if rub_price > 0 else float(pinfo.get("usdt", 0)),
+                amount=float(pinfo.get("usdt", 0)) if is_test_order else (rub_price if rub_price > 0 else float(pinfo.get("usdt", 0))),
                 provider=provider_display,
                 status="completed" if is_fulfilled else "in_progress",
             )
-        await publish_to_reviews_channel(order_id, pinfo.get("title", prod_key), buyer, target_user, amount_display)
+        if not is_test_order:
+            await publish_to_reviews_channel(order_id, pinfo.get("title", prod_key), buyer, target_user, amount_display)
 
 
 # === ВЕБХУКИ COINSO И XROCKET ===

@@ -2,6 +2,8 @@
 Единый каталог товаров GumStars v2 для Telegram-бота и Mini App.
 """
 
+from config import MIN_COINSO_SBP_RUB, is_test_prices_active
+
 ESIM_COUNTRIES = {
     "turkey": {"name": "🇹🇷 Турция", "short": "Турция", "crypto_only": False},
     "china": {"name": "🇨🇳 Китай", "short": "Китай", "crypto_only": False},
@@ -217,6 +219,25 @@ DELIVERY_TEMPLATES = {
 }
 
 
+def get_product_info(prod_key: str) -> dict | None:
+    base = PRICES.get(prod_key)
+    if not base:
+        return None
+    item = dict(base)
+    if is_test_prices_active():
+        item["is_test_price"] = True
+        item["usdt"] = 0.01
+        if not item.get("crypto_only") and float(item.get("amount") or 0) > 0:
+            item["amount"] = int(MIN_COINSO_SBP_RUB)
+            item["crypto_rub"] = 1
+        if item.get("type") == "stars":
+            item["quantity"] = 1
+            item["title"] = f"{item['title']} [ТЕСТ · 1⭐]"
+        else:
+            item["title"] = f"{item['title']} [ТЕСТ]"
+    return item
+
+
 def get_esim_products_by_country(country_code: str) -> list[tuple[str, dict]]:
     return [
         (k, v)
@@ -227,9 +248,12 @@ def get_esim_products_by_country(country_code: str) -> list[tuple[str, dict]]:
 
 def get_miniapp_catalog() -> dict:
     items = []
-    for key, val in PRICES.items():
-        items.append({"key": key, **val})
+    for key in PRICES.keys():
+        prod = get_product_info(key)
+        if prod:
+            items.append({"key": key, **prod})
     return {
         "countries": ESIM_COUNTRIES,
         "products": items,
+        "test_mode": is_test_prices_active(),
     }

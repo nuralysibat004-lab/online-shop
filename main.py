@@ -14,7 +14,7 @@ from aiogram.enums import ParseMode
 from aiogram.types import LabeledPrice
 from aiohttp import web
 
-from catalog import PRICES, get_miniapp_catalog
+from catalog import get_miniapp_catalog, get_product_info
 from config import (
     FEE_COINSO_PCT,
     FEE_CRYPTOBOT_PCT,
@@ -238,7 +238,7 @@ async def start_web_server(bot: Bot):
         bot_db.add_user(buyer_id, username=buyer_username)
 
         prod_key = str(body.get("prod_key") or "").strip()
-        if prod_key not in PRICES:
+        if not get_product_info(prod_key):
             return web.json_response({"ok": False, "error": "Товар не найден"}, status=404)
 
         target_user = str(body.get("target_user") or (f"@{buyer_username}" if buyer_username else str(buyer_id))).strip()

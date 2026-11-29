@@ -69,6 +69,23 @@ def calc_gateway_usdt(base_usdt: float, provider: str) -> float:
 GRAMIX_API_KEY = os.getenv("GRAMIX_API_KEY", "").strip()
 FRAGMENT_API_KEY = os.getenv("FRAGMENT_API_KEY", "").strip()
 
+# Тестовый режим цен (0.01 USDT / минимальные цены для проверки шлюзов, без реальной траты Gramix)
+TEST_PRICES_MODE = os.getenv("TEST_PRICES_MODE", "0").strip().lower() in ("1", "true", "yes", "on")
+_RUNTIME_TEST_MODE: bool | None = None
+
+
+def is_test_prices_active() -> bool:
+    if _RUNTIME_TEST_MODE is not None:
+        return _RUNTIME_TEST_MODE
+    return TEST_PRICES_MODE
+
+
+def set_runtime_test_mode(enabled: bool | None) -> bool:
+    global _RUNTIME_TEST_MODE
+    _RUNTIME_TEST_MODE = enabled
+    return is_test_prices_active()
+
+
 # Канал отзывов и публичный URL сервиса на Render (для Mini App и вебхуков)
 REVIEW_CHANNEL_ID = os.getenv("REVIEW_CHANNEL_ID", "@GumNyam1").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")

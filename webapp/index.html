@@ -774,6 +774,11 @@
         const res = await fetch("/api/miniapp/catalog");
         if (!res.ok) throw new Error("HTTP " + res.status);
         catalog = await res.json();
+        const ul = document.getElementById("userLabel");
+        if (ul && catalog && catalog.test_mode) {
+          ul.textContent = "🧪 ТЕСТ · 0.01 USDT";
+          ul.style.color = "#f4c242";
+        }
         render();
       } catch (e) {
         root.innerHTML = `
@@ -1116,6 +1121,7 @@
             </div>
             <button type="button" class="copy-btn" onclick="copyText(this, '${info.memo}')">Копировать</button>
           </div>
+          <div class="qr-hint" style="text-align:left;">⚠️ Держите на кошельке небольшой запас ~0.1 TON/GRAM на комиссию сети, иначе Tonkeeper может уменьшить сумму перевода.</div>
           <button type="button" class="btn" style="width:100%;" onclick="openTonPay('${coin}')">⚡ Оплатить ${coin} (Tonkeeper)</button>
         </div>`;
     }
