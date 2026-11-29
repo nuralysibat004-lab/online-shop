@@ -653,6 +653,7 @@
     const singleMode = urlParams.get("single") === "1";
     const appMode = urlParams.get("mode") || "";
     const draftParam = urlParams.get("draft") || "";
+    const methodParam = urlParams.get("method") || "";
 
     // Подпись из URL для запусков из ReplyKeyboardMarkup (где Telegram не передаёт tg.initData)
     const fallbackAuth = {
@@ -734,6 +735,7 @@
             un: fallbackAuth.un,
             sig: fallbackAuth.sig,
             draft_id: draftParam,
+            method: methodParam,
             captcha_token: cap.token,
           }),
         });
@@ -1129,6 +1131,14 @@
       return (Math.round(Number(baseUsdt || 0) * (1 + Number(pct || 0) / 100) * 100) / 100).toFixed(2);
     }
 
+    function calcCoinsoRub(baseRub, pct) {
+      const amt = Number(baseRub || 0);
+      const fee = Number(pct || 0);
+      if (amt <= 0) return 0;
+      if (fee > 0 && fee < 100) return Math.ceil(amt / (1 - fee / 100));
+      return Math.round(amt);
+    }
+
     function openBuy(prodKey, targetUser = "", details = "") {
       stopOrderPolling();
       const product = (catalog.products || []).find(x => x.key === prodKey);
@@ -1151,20 +1161,23 @@
       const gw = catalog.gateways || {};
       const rules = catalog.pricing_rules || {
         min_sbp_rub: 100,
+        fee_coinso_pct: 9,
         fee_cryptobot_pct: 3,
         fee_xrocket_pct: 1.5,
         gram_buffer_pct: 7,
         ton_usd_rate: 0.95,
       };
       const minSbp = Number(rules.min_sbp_rub || 100);
+      const coinsoPct = Number(rules.fee_coinso_pct != null ? rules.fee_coinso_pct : 9);
       const cbotPct = Number(rules.fee_cryptobot_pct || 3);
       const xrPct = Number(rules.fee_xrocket_pct || 1.5);
       const tonRate = Math.max(Number(rules.ton_usd_rate || 0.95), 0.01);
       const gramEst = ((Number(p.usdt || 0) * (1 + Number(rules.gram_buffer_pct || 7) / 100)) / tonRate).toFixed(2);
+      const coinsoAmt = calcCoinsoRub(p.amount, coinsoPct);
       const cbotAmt = calcFeeUsdt(p.usdt, cbotPct);
       const xrAmt = calcFeeUsdt(p.usdt, xrPct);
 
-      let html = `<div class="tile-sub">Шаг 1 · Выберите способ оплаты (итого с комиссией)</div><div class="pay-list">`;
+      let html = `<div class="tile-sub">Шаг 1 · Выберите способ оплаты</div><div class="pay-list">`;
 
       if (!p.crypto_only && gw.coinso) {
         if (Number(p.amount || 0) >= minSbp) {
@@ -1174,10 +1187,10 @@
                 ${flagSvg("ru")}
                 <span class="pay-meta">
                   <span>СБП · QR / банк РФ</span>
-                  <span class="pay-fee">Комиссия 0% · от ${minSbp} ₽</span>
+                  <span class="pay-fee">Комиссия шлюза +${coinsoPct}% · от ${minSbp} ₽</span>
                 </span>
               </span>
-              <span class="num">${p.amount} ₽</span>
+              <span class="num">${coinsoAmt} ₽</span>
             </button>`;
         } else if (Number(p.amount || 0) > 0) {
           html += `<div class="sbp-note">ℹ️ СБП доступен для заказов от ${minSbp} ₽ (выберите крипту ниже).</div>`;

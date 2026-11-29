@@ -1,3 +1,4 @@
+import math
 import os
 from dotenv import load_dotenv
 
@@ -36,8 +37,19 @@ COINSO_API_URL = os.getenv("COINSO_API_URL", "https://coinso.io/api").strip().rs
 
 # Ограничения и комиссии платёжных шлюзов
 MIN_COINSO_SBP_RUB = int(os.getenv("MIN_COINSO_SBP_RUB", "100"))
+FEE_COINSO_PCT = float(os.getenv("FEE_COINSO_PCT", "9.0"))
 FEE_CRYPTOBOT_PCT = float(os.getenv("FEE_CRYPTOBOT_PCT", "3.0"))
 FEE_XROCKET_PCT = float(os.getenv("FEE_XROCKET_PCT", "1.5"))
+
+
+def calc_gateway_rub(base_rub: float, provider: str = "coinso") -> int:
+    """Рассчитывает сумму в рублях с полной компенсацией комиссии шлюза (Coinso СБП 9%)."""
+    amt = float(base_rub or 0)
+    if amt <= 0:
+        return 0
+    if provider.lower().strip() == "coinso" and 0 < FEE_COINSO_PCT < 100:
+        return int(math.ceil(amt / (1.0 - FEE_COINSO_PCT / 100.0)))
+    return int(round(amt))
 
 
 def calc_gateway_usdt(base_usdt: float, provider: str) -> float:

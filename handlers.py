@@ -44,6 +44,7 @@ from config import (
     ALLOWED_ADMIN_IDS,
     CRYPTO_BOT_TOKEN,
     DATABASE,
+    FEE_COINSO_PCT,
     FEE_CRYPTOBOT_PCT,
     FEE_XROCKET_PCT,
     FRAGMENT_API_KEY,
@@ -56,6 +57,7 @@ from config import (
     SELL_STARS_RATE_USDT,
     TOKEN,
     WEBAPP_URL,
+    calc_gateway_rub,
     calc_gateway_usdt,
 )
 from db import BotDB
@@ -1304,7 +1306,7 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>⭐ Выберите пакет Telegram Stars</b>\n\n<i>Стоимость и комиссии будут показаны на шаге выбора оплаты.</i>"
+        text = "<b>⭐ Выберите пакет Telegram Stars</b>"
     else:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
@@ -1314,7 +1316,7 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>💎 Выберите срок Telegram Premium</b>\n\n<i>Стоимость и комиссии будут показаны на шаге выбора оплаты.</i>"
+        text = "<b>💎 Выберите срок Telegram Premium</b>"
     await state.set_state(BuySteps.choosing_product)
     if isinstance(event, CallbackQuery):
         await safe_edit(event, text, kb)
@@ -1488,6 +1490,7 @@ async def create_unified_checkout_data(
         if not is_coinso_configured():
             return {"ok": False, "error": "Шлюз СБП временно недоступен"}
 
+    coinso_rub = calc_gateway_rub(rub_price, "coinso")
     cbot_usdt = calc_gateway_usdt(usdt_base, "cryptobot")
     xr_usdt = calc_gateway_usdt(usdt_base, "xrocket")
 
@@ -1505,13 +1508,14 @@ async def create_unified_checkout_data(
         if not crypto_only and is_coinso_configured() and rub_price >= MIN_COINSO_SBP_RUB:
             res = await create_coinso_payment(
                 order_id=order_id,
-                amount=rub_price,
+                amount=coinso_rub,
                 description=f"{pinfo['title']} ({target_user})",
                 amount_currency="RUB",
                 payment_method="sbp",
             )
             if res.get("ok") and res.get("url"):
-                res["amount"] = int(round(rub_price))
+                res["amount"] = coinso_rub
+                res["fee_pct"] = FEE_COINSO_PCT
                 return ("coinso", res)
             errors["coinso"] = str(res.get("error") or "Coinso unavailable")
         return None
@@ -1659,23 +1663,27 @@ async def _send_or_edit_checkout_ui(
     bot_override: Bot | None = None,
     chat_id_override: int | None = None,
 ):
+    sent_msg = None
     if event is None:
         if bot_override and chat_id_override:
-            await bot_override.send_message(chat_id_override, msg_text, reply_markup=kb, parse_mode="HTML")
-        return
+            sent_msg = await bot_override.send_message(chat_id_override, msg_text, reply_markup=kb, parse_mode="HTML")
+        return sent_msg
     if isinstance(event, CallbackQuery):
         msg = event.message
         is_photo = bool(msg and (getattr(msg, "photo", None) or getattr(msg, "caption", None) is not None))
         if msg and not is_photo:
             try:
-                await msg.edit_text(msg_text, reply_markup=kb, parse_mode="HTML")
+                res = await msg.edit_text(msg_text, reply_markup=kb, parse_mode="HTML")
+                sent_msg = res if isinstance(res, Message) else msg
             except Exception as e:
                 if "message is not modified" not in str(e).lower():
                     try:
                         await msg.delete()
                     except Exception:
                         pass
-                    await event.bot.send_message(msg.chat.id, msg_text, reply_markup=kb, parse_mode="HTML")
+                    sent_msg = await event.bot.send_message(msg.chat.id, msg_text, reply_markup=kb, parse_mode="HTML")
+                else:
+                    sent_msg = msg
         else:
             if msg:
                 try:
@@ -1683,13 +1691,15 @@ async def _send_or_edit_checkout_ui(
                 except Exception:
                     pass
             chat_id = msg.chat.id if msg else buyer.id
-            await event.bot.send_message(chat_id, msg_text, reply_markup=kb, parse_mode="HTML")
+            sent_msg = await event.bot.send_message(chat_id, msg_text, reply_markup=kb, parse_mode="HTML")
         try:
             await event.answer()
         except Exception:
             pass
+        return sent_msg
     else:
-        await event.answer(msg_text, reply_markup=kb, parse_mode="HTML")
+        sent_msg = await event.answer(msg_text, reply_markup=kb, parse_mode="HTML")
+        return sent_msg
 
 
 async def present_payment_method_picker(
@@ -1722,57 +1732,41 @@ async def present_payment_method_picker(
     usdt_base = float(pinfo.get("usdt") or 0)
     crypto_only = bool(pinfo.get("crypto_only")) or rub_price <= 0
 
+    coinso_rub = calc_gateway_rub(rub_price, "coinso")
     cbot_usdt = calc_gateway_usdt(usdt_base, "cryptobot")
     xr_usdt = calc_gateway_usdt(usdt_base, "xrocket")
     ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 1.0
     gram_est = round((usdt_base * 1.07) / max(ton_rate, 0.01), 2)
+
+    auth_q = make_webapp_auth_params(buyer.id, getattr(buyer, "username", "") or "")
+
+    def _pay_btn(label: str, method_key: str) -> InlineKeyboardButton:
+        if WEBAPP_URL:
+            verify_url = f"{WEBAPP_URL}/webapp?mode=verify&draft={draft_id}&method={method_key}{auth_q}"
+            return InlineKeyboardButton(text=label, web_app=WebAppInfo(url=verify_url))
+        return InlineKeyboardButton(text=label, callback_data=f"pick_pay_{method_key}_{draft_id}")
 
     buttons = []
     fee_lines = []
 
     if not crypto_only and is_coinso_configured():
         if rub_price >= MIN_COINSO_SBP_RUB:
-            buttons.append([
-                InlineKeyboardButton(
-                    text=f"🇷🇺 СБП — {int(rub_price)} ₽ (0%)",
-                    callback_data=f"pick_pay_coinso_{draft_id}",
-                )
-            ])
-            fee_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{int(rub_price)} ₽</b> <i>(0% ком., от {MIN_COINSO_SBP_RUB} ₽)</i>")
+            buttons.append([_pay_btn(f"🇷🇺 СБП — {coinso_rub} ₽ (+{FEE_COINSO_PCT:g}%)", "coinso")])
+            fee_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{coinso_rub} ₽</b> <i>(ком. {FEE_COINSO_PCT:g}%, от {MIN_COINSO_SBP_RUB} ₽)</i>")
         else:
             fee_lines.append(f"• ℹ️ <b>СБП:</b> <i>недоступен для заказов до {MIN_COINSO_SBP_RUB} ₽</i>")
 
     if cryptopay is not None and cbot_usdt > 0:
-        buttons.append([
-            InlineKeyboardButton(
-                text=f"💎 CryptoBot — {cbot_usdt:.2f} USDT (+{FEE_CRYPTOBOT_PCT:g}%)",
-                callback_data=f"pick_pay_cryptobot_{draft_id}",
-            )
-        ])
+        buttons.append([_pay_btn(f"💎 CryptoBot — {cbot_usdt:.2f} USDT (+{FEE_CRYPTOBOT_PCT:g}%)", "cryptobot")])
         fee_lines.append(f"• 💎 <b>CryptoBot:</b> <b>{cbot_usdt:.2f} USDT</b> <i>(ком. {FEE_CRYPTOBOT_PCT:g}%)</i>")
 
     if is_xrocket_configured() and xr_usdt > 0:
-        buttons.append([
-            InlineKeyboardButton(
-                text=f"🚀 xRocket Pay — {xr_usdt:.2f} USDT (+{FEE_XROCKET_PCT:g}%)",
-                callback_data=f"pick_pay_xrocket_{draft_id}",
-            )
-        ])
+        buttons.append([_pay_btn(f"🚀 xRocket Pay — {xr_usdt:.2f} USDT (+{FEE_XROCKET_PCT:g}%)", "xrocket")])
         fee_lines.append(f"• 🚀 <b>xRocket Pay:</b> <b>{xr_usdt:.2f} USDT</b> <i>(ком. {FEE_XROCKET_PCT:g}%)</i>")
 
     if is_ton_direct_configured() and usdt_base > 0:
-        buttons.append([
-            InlineKeyboardButton(
-                text=f"🟢 USDT (TON) — {usdt_base:.2f} USDT (0%)",
-                callback_data=f"pick_pay_usdt_{draft_id}",
-            )
-        ])
-        buttons.append([
-            InlineKeyboardButton(
-                text=f"🔵 GRAM (TON) — ~{gram_est:.2f} GRAM (+7%)",
-                callback_data=f"pick_pay_gram_{draft_id}",
-            )
-        ])
+        buttons.append([_pay_btn(f"🟢 USDT (TON) — {usdt_base:.2f} USDT (0%)", "usdt")])
+        buttons.append([_pay_btn(f"🔵 GRAM (TON) — ~{gram_est:.2f} GRAM (+7%)", "gram")])
         fee_lines.append(f"• 🟢 <b>USDT (TON):</b> <b>{usdt_base:.2f} USDT</b> <i>(0% ком., QR-код)</i>")
         fee_lines.append(f"• 🔵 <b>GRAM (TON):</b> <b>~{gram_est:.2f} GRAM</b> <i>(+7% буфер курса, QR-код)</i>")
 
@@ -1786,11 +1780,13 @@ async def present_payment_method_picker(
         f"👤 <b>Получатель:</b> <code>{html.escape(target_user)}</code>"
         f"{details_line}"
         f"</blockquote>\n\n"
-        f"💰 <b>Итого с учётом комиссий шлюзов:</b>\n"
+        f"💳 <b>К оплате:</b>\n"
         + ("\n".join(fee_lines) if fee_lines else "<i>Платёжные шлюзы временно недоступны.</i>")
-        + "\n\n<i>После выбора способа откроется быстрая автоматическая проверка.</i>"
     )
-    await _send_or_edit_checkout_ui(event, buyer, msg_text, InlineKeyboardMarkup(inline_keyboard=buttons))
+    sent_msg = await _send_or_edit_checkout_ui(event, buyer, msg_text, InlineKeyboardMarkup(inline_keyboard=buttons))
+    if sent_msg and draft_id in PENDING_DRAFTS:
+        PENDING_DRAFTS[draft_id]["prompt_chat_id"] = sent_msg.chat.id
+        PENDING_DRAFTS[draft_id]["prompt_msg_id"] = sent_msg.message_id
 
 
 def _method_display_name(method: str) -> str:
@@ -1864,13 +1860,22 @@ async def pick_payment_method_callback(callback: CallbackQuery):
     )
 
 
-async def complete_draft_verification(bot_obj: Bot, draft_id: str, user_id: int) -> dict:
-    """Вызывается Mini App после автоматической 2-секундной проверки — удаляет промпт и присылает счёт в чат."""
+async def complete_draft_verification(
+    bot_obj: Bot,
+    draft_id: str,
+    user_id: int,
+    method_override: str = "",
+) -> dict:
+    """Вызывается Mini App после автоматической 2-секундной проверки — удаляет экран выбора оплаты и присылает счёт в чат."""
     draft = PENDING_DRAFTS.get(draft_id)
     if not draft or int(draft.get("buyer_id") or 0) != int(user_id):
         return {"ok": False, "error": "Заявка на проверку устарела. Выберите товар в боте заново."}
     if int(user_id) in USER_CHECKOUT_INFLIGHT:
         return {"ok": False, "error": "Счёт уже формируется..."}
+
+    allowed_methods = ("coinso", "cryptobot", "xrocket", "usdt", "gram")
+    m_clean = str(method_override or "").strip().lower()
+    chosen_method = m_clean if m_clean in allowed_methods else (draft.get("selected_method") or None)
 
     USER_CHECKOUT_INFLIGHT.add(int(user_id))
     PENDING_DRAFTS.pop(draft_id, None)
@@ -1894,7 +1899,7 @@ async def complete_draft_verification(bot_obj: Bot, draft_id: str, user_id: int)
             draft["prod_key"],
             draft["target_user"],
             details=draft.get("details", ""),
-            preferred_method=draft.get("selected_method") or None,
+            preferred_method=chosen_method,
             bot_override=bot_obj,
             chat_id_override=chat_id,
         )
@@ -2010,7 +2015,7 @@ async def present_payment_checkout(
                 callback_data=f"chk_coinso_{order_id}",
             )
         ])
-        price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{rub_amt} ₽</b> <i>(0% ком.)</i>")
+        price_lines.append(f"• 🇷🇺 <b>СБП:</b> <b>{rub_amt} ₽</b> <i>(ком. {FEE_COINSO_PCT:g}%)</i>")
 
     if "cryptobot" in options:
         cbot_amt = options["cryptobot"]["amount"]

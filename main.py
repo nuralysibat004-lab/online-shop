@@ -16,6 +16,7 @@ from aiohttp import web
 
 from catalog import PRICES, get_miniapp_catalog
 from config import (
+    FEE_COINSO_PCT,
     FEE_CRYPTOBOT_PCT,
     FEE_XROCKET_PCT,
     MIN_COINSO_SBP_RUB,
@@ -198,6 +199,7 @@ async def start_web_server(bot: Bot):
         }
         cat["pricing_rules"] = {
             "min_sbp_rub": MIN_COINSO_SBP_RUB,
+            "fee_coinso_pct": FEE_COINSO_PCT,
             "fee_cryptobot_pct": FEE_CRYPTOBOT_PCT,
             "fee_xrocket_pct": FEE_XROCKET_PCT,
             "gram_buffer_pct": 7.0,
@@ -403,7 +405,8 @@ async def start_web_server(bot: Bot):
         if not draft_id:
             return web.json_response({"ok": False, "error": "Не указан ID черновика"}, status=400)
 
-        res = await complete_draft_verification(bot, draft_id, int(verified["user"]["id"]))
+        method_override = str(body.get("method") or "").strip().lower()
+        res = await complete_draft_verification(bot, draft_id, int(verified["user"]["id"]), method_override=method_override)
         return web.json_response(res, status=200 if res.get("ok") else 400)
 
     app.router.add_post("/coinso/webhook", coinso_webhook)
