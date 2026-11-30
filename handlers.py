@@ -1629,8 +1629,8 @@ async def text_subscriptions(message: Message, state: FSMContext):
         message,
         "subs",
         "<b>🎬 Подписки (1 месяц)</b>\n\n"
-        "<blockquote>⏳ <b>Полуавтомат (1–15 мин, до 4 часов)</b> · Оплата СБП и криптой\n"
-        "📖 Подробные условия и гайд подключения — в карточке каждого сервиса.</blockquote>\n\n"
+        "<blockquote>⏳ Полуавтомат · Оплата СБП и криптой\n"
+        "📖 Подробные условия, график и гайд подключения — в карточке каждого сервиса.</blockquote>\n\n"
         "Выберите сервис 👇",
         InlineKeyboardMarkup(inline_keyboard=rows),
     )
@@ -1648,10 +1648,11 @@ async def subscription_pick_callback(callback: CallbackQuery, state: FSMContext)
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_menu")]])
     guide_list = pinfo.get("card_guide") or []
     guide_html = "\n".join(html.escape(x) for x in guide_list) if guide_list else html.escape(pinfo.get("note", ""))
+    eta_lbl = html.escape(pinfo.get("eta_label") or "1–15 мин (до 4 часов)")
     await safe_edit(
         callback,
         f"<b>{html.escape(pinfo['title'])}</b>\n\n"
-        f"<blockquote>{guide_html}\n\n⏳ Оформление: обычно 1–15 мин (до 4 часов)</blockquote>\n\n"
+        f"<blockquote>{guide_html}\n\n⏳ Оформление: {eta_lbl}</blockquote>\n\n"
         f"✍️ <b>{html.escape(pinfo.get('input_prompt', 'Введите данные для активации:'))}</b>",
         kb,
     )
@@ -2732,9 +2733,15 @@ async def process_successful_gateway_payment(
             elif ptype == "subscription":
                 svc = pinfo.get("service", "")
                 tpl_hint = "yt" if svc == "youtube" else ("sp" if svc == "spotify" else "nf")
-                eta_line = (
-                    "⏳ Администратор активирует подписку (обычно 1–15 мин, до 4 часов) и напишет вам."
-                )
+                if svc == "youtube":
+                    eta_line = (
+                        "⏳ Приглашение отправим за 15–60 мин в рабочее время (09:00–19:00 МСК, до 12 ч макс.).\n"
+                        "🌅 Заказы, оплаченные в нерабочее время, оформляются утром."
+                    )
+                else:
+                    eta_line = (
+                        "⏳ Администратор активирует подписку (обычно 1–15 мин, до 4 часов) и напишет вам."
+                    )
             else:
                 eta_line = "⏳ Администратор обработает ваш заказ в течение 5–20 минут."
             user_msg = (

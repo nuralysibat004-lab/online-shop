@@ -962,6 +962,11 @@
         }
       } else if (currentTab === "vpn") {
         const items = catalog.products.filter(p => p.type === "vpn");
+        const vpnGuide = Array.isArray(catalog.vpn_guide) && catalog.vpn_guide.length ? catalog.vpn_guide : [
+          "📲 Скачайте приложение: iOS — V2Box или Streisand · Android — v2rayNG или Hiddify · Windows / Mac — Hiddify или Nekoray.",
+          "🔑 Сразу после оплаты бот пришлёт ключ доступа (vless://) вместе с инструкцией — скопируйте его и нажмите в приложении «Добавить из буфера».",
+          "🛡 Сервер: Нидерланды (Амстердам) · Безлимитный трафик · Лимит: до 2 устройств одновременно.",
+        ];
         root.innerHTML = `
           <div class="vpn-hero">
             <div style="display:flex;align-items:center;gap:12px;">
@@ -977,7 +982,7 @@
             <span class="section-kicker">Выберите срок</span>
             <span class="section-meta">Автовыдача</span>
           </div>
-          <div class="grid-2 grid-3-sm">
+          <div class="grid-2 grid-3-sm" style="margin-bottom:12px;">
             ${items.map((p, idx) => {
               const period = (p.title.split("·")[1] || p.title).trim();
               const badge = idx === 1 ? "-20%" : idx === 2 ? "-25%" : "";
@@ -990,6 +995,10 @@
                   <div class="tile-sub" style="color:var(--pink);font-weight:700;">Выбрать ›</div>
                 </button>`;
             }).join("")}
+          </div>
+          <div class="info-card">
+            <div class="info-card-title">Как подключить VPN</div>
+            <ul class="info-list">${vpnGuide.map(g => `<li>${g}</li>`).join("")}</ul>
           </div>`;
       } else if (currentTab === "subs") {
         const items = catalog.products.filter(p => p.type === "subscription");
@@ -997,7 +1006,6 @@
           root.innerHTML = `
             <div class="section-head">
               <span class="section-kicker">Выберите сервис</span>
-              <span class="section-meta">1–15 мин (до 4 ч)</span>
             </div>
             ${items.map(p => {
               const isYt = p.service === "youtube";
@@ -1032,7 +1040,7 @@
             <div class="sub-banner" style="${subBannerStyle(p.service)}cursor:default;">
               <div>
                 <div class="sub-banner-title">${shortTitle}</div>
-                <div class="sub-banner-sub">Срок: 1 месяц · 1–15 мин (до 4 ч)</div>
+                <div class="sub-banner-sub">Срок: 1 месяц · ${p.eta_label || "1–15 мин (до 4 ч)"}</div>
               </div>
               ${subBannerLogoSvg(p.service)}
             </div>
