@@ -314,6 +314,41 @@
       padding: 16px;
       margin-bottom: 12px;
     }
+    .info-card {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px 14px;
+      margin-bottom: 12px;
+    }
+    .info-card-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 7px;
+      letter-spacing: -0.01em;
+    }
+    .info-card-lead {
+      font-size: 12px;
+      font-weight: 600;
+      color: #dfe2ee;
+      margin-bottom: 8px;
+      line-height: 1.45;
+    }
+    .info-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .info-list li {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #b4b7c7;
+      line-height: 1.42;
+    }
     .field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
     .field:last-child { margin-bottom: 0; }
     .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
@@ -880,7 +915,10 @@
                 <button class="country-btn" onclick="currentEsimCountry='${code}';esimStep='plans';render();">
                   <span class="country-left">
                     ${flagSvg(code)}
-                    <span class="country-name">${cleanCountryName(c.name)}</span>
+                    <span style="min-width:0;">
+                      <span class="country-name" style="display:block;">${cleanCountryName(c.name)}</span>
+                      ${c.tag ? `<span class="country-from" style="display:block;">${c.tag}</span>` : ""}
+                    </span>
                   </span>
                   <span class="chev">›</span>
                 </button>
@@ -889,11 +927,19 @@
         } else {
           const cObj = (catalog.countries || {})[currentEsimCountry] || { name: currentEsimCountry };
           const items = catalog.products.filter(p => p.type === "esim" && p.country === currentEsimCountry);
+          const esimGuide = Array.isArray(catalog.esim_guide) ? catalog.esim_guide : [];
           root.innerHTML = `
             <button class="back-bar" onclick="esimStep='countries';render();">
               <span class="back-bar-left">${flagSvg(currentEsimCountry)}<span>${cleanCountryName(cObj.name)}</span></span>
               <span class="back-link">← Страны</span>
             </button>
+            ${(cObj.card_desc || esimGuide.length) ? `
+              <div class="info-card">
+                <div class="info-card-title">Важно и как подключить</div>
+                ${cObj.card_desc ? `<div class="info-card-lead">${cObj.card_desc}</div>` : ""}
+                ${esimGuide.length ? `<ul class="info-list">${esimGuide.map(g => `<li>${g}</li>`).join("")}</ul>` : ""}
+              </div>
+            ` : ""}
             <div class="section-head">
               <span class="section-kicker">02. Выберите тариф</span>
               <span class="section-meta">Только интернет · 5–20 мин</span>
@@ -961,7 +1007,7 @@
                 <button class="sub-banner" style="${subBannerStyle(p.service)}" onclick="selectedSubKey='${p.key}';render();">
                   <div>
                     <div class="sub-banner-title">${shortTitle}</div>
-                    <div class="sub-banner-sub">1 месяц · Оформить ›</div>
+                    <div class="sub-banner-sub">${p.card_summary || "1 месяц · Оформить ›"}</div>
                   </div>
                   ${subBannerLogoSvg(p.service)}
                 </button>`;
@@ -977,6 +1023,7 @@
             : "Почта и пароль Netflix (или желаемые)";
           const ph = isYt ? "name@gmail.com" : "email : password";
           const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Basic";
+          const subGuide = Array.isArray(p.card_guide) ? p.card_guide : [];
           root.innerHTML = `
             <button class="back-bar" onclick="selectedSubKey=null;render();">
               <span class="back-bar-left"><span>${shortTitle}</span></span>
@@ -985,10 +1032,16 @@
             <div class="sub-banner" style="${subBannerStyle(p.service)}cursor:default;">
               <div>
                 <div class="sub-banner-title">${shortTitle}</div>
-                <div class="sub-banner-sub">Срок: 1 месяц</div>
+                <div class="sub-banner-sub">Срок: 1 месяц · 1–15 мин (до 4 ч)</div>
               </div>
               ${subBannerLogoSvg(p.service)}
             </div>
+            ${subGuide.length ? `
+              <div class="info-card">
+                <div class="info-card-title">Важно и как подключить</div>
+                <ul class="info-list">${subGuide.map(g => `<li>${g}</li>`).join("")}</ul>
+              </div>
+            ` : ""}
             <div class="card">
               <div class="field">
                 <label>${lbl}</label>

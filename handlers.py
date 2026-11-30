@@ -35,6 +35,7 @@ from aiogram.types import (
 
 from catalog import (
     DELIVERY_TEMPLATES,
+    ESIM_CARD_GUIDE,
     ESIM_COUNTRIES,
     PRICES,
     get_esim_products_by_country,
@@ -1596,9 +1597,15 @@ async def esim_country_callback(callback: CallbackQuery):
         if cinfo.get("crypto_only")
         else "💳 Доступна оплата СБП и криптовалютой."
     )
+    guide_lines = "\n".join(html.escape(line) for line in ESIM_CARD_GUIDE)
+    country_desc = html.escape(cinfo.get("card_desc", ""))
     text = (
         f"<b>{cinfo['name']} — тарифы eSIM</b>\n\n"
-        f"<blockquote>• Только интернет\n• {note}</blockquote>\n\n"
+        f"<blockquote>"
+        f"{f'{country_desc}' + chr(10) + chr(10) if country_desc else ''}"
+        f"{guide_lines}\n\n"
+        f"{note}"
+        f"</blockquote>\n\n"
         "Выберите пакет 👇"
     )
     await safe_edit(callback, text, InlineKeyboardMarkup(inline_keyboard=rows))
@@ -1622,7 +1629,8 @@ async def text_subscriptions(message: Message, state: FSMContext):
         message,
         "subs",
         "<b>🎬 Подписки (1 месяц)</b>\n\n"
-        "<blockquote>⏳ <b>Полуавтомат (1–15 мин, до 4 часов)</b> · Оплата СБП и криптой</blockquote>\n\n"
+        "<blockquote>⏳ <b>Полуавтомат (1–15 мин, до 4 часов)</b> · Оплата СБП и криптой\n"
+        "📖 Подробные условия и гайд подключения — в карточке каждого сервиса.</blockquote>\n\n"
         "Выберите сервис 👇",
         InlineKeyboardMarkup(inline_keyboard=rows),
     )
@@ -1638,11 +1646,13 @@ async def subscription_pick_callback(callback: CallbackQuery, state: FSMContext)
     await state.update_data(pending_prod_key=prod_key)
     await state.set_state(BuySteps.entering_details)
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_menu")]])
+    guide_list = pinfo.get("card_guide") or []
+    guide_html = "\n".join(html.escape(x) for x in guide_list) if guide_list else html.escape(pinfo.get("note", ""))
     await safe_edit(
         callback,
-        f"<b>{pinfo['title']}</b>\n\n"
-        f"<blockquote>{pinfo.get('note', '')}</blockquote>\n\n"
-        f"✍️ <b>{pinfo.get('input_prompt', 'Введите данные для активации:')}</b>",
+        f"<b>{html.escape(pinfo['title'])}</b>\n\n"
+        f"<blockquote>{guide_html}\n\n⏳ Оформление: обычно 1–15 мин (до 4 часов)</blockquote>\n\n"
+        f"✍️ <b>{html.escape(pinfo.get('input_prompt', 'Введите данные для активации:'))}</b>",
         kb,
     )
     await callback.answer()
@@ -2715,11 +2725,16 @@ async def process_successful_gateway_payment(
             is_fulfilled = False
             if ptype == "esim":
                 tpl_hint = "esim"
-                eta_line = "⏳ Администратор отправит вам QR-код eSIM и инструкцию в течение 5–20 минут."
+                eta_line = (
+                    "⏳ Администратор отправит вам QR-код eSIM в течение 5–20 минут.\n"
+                    "💡 Сканируйте QR по Wi-Fi; по прилёте включите «Роуминг данных»."
+                )
             elif ptype == "subscription":
                 svc = pinfo.get("service", "")
                 tpl_hint = "yt" if svc == "youtube" else ("sp" if svc == "spotify" else "nf")
-                eta_line = "⏳ Администратор подключит подписку и напишет вам (обычно 1–15 мин, до 4 часов)."
+                eta_line = (
+                    "⏳ Администратор активирует подписку (обычно 1–15 мин, до 4 часов) и напишет вам."
+                )
             else:
                 eta_line = "⏳ Администратор обработает ваш заказ в течение 5–20 минут."
             user_msg = (
