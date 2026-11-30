@@ -45,18 +45,18 @@ PRICES = {
         "title": "2500 Telegram Stars", "type": "stars", "quantity": 2500,
     },
 
-    # === TELEGRAM PREMIUM (только крипта на старте) ===
+    # === TELEGRAM PREMIUM (Полуавтомат: крипта 5–20 мин, СБП — до 24 часов) ===
     "prod_prem_3": {
-        "amount": 0, "crypto_rub": 1190, "usdt": 14.39,
-        "title": "Telegram Premium (3 месяца)", "type": "premium", "months": 3, "crypto_only": True,
+        "amount": 1190, "crypto_rub": 1190, "usdt": 14.39,
+        "title": "Telegram Premium (3 месяца)", "type": "premium", "months": 3, "crypto_only": False,
     },
     "prod_prem_6": {
-        "amount": 0, "crypto_rub": 1590, "usdt": 19.25,
-        "title": "Telegram Premium (6 месяцев)", "type": "premium", "months": 6, "crypto_only": True,
+        "amount": 1590, "crypto_rub": 1590, "usdt": 19.25,
+        "title": "Telegram Premium (6 месяцев)", "type": "premium", "months": 6, "crypto_only": False,
     },
     "prod_prem_12": {
-        "amount": 0, "crypto_rub": 2890, "usdt": 34.95,
-        "title": "Telegram Premium (12 месяцев)", "type": "premium", "months": 12, "crypto_only": True,
+        "amount": 2890, "crypto_rub": 2890, "usdt": 34.95,
+        "title": "Telegram Premium (12 месяцев)", "type": "premium", "months": 12, "crypto_only": False,
     },
 
     # === VPN (Нидерланды, Амстердам · до 2 устройств) ===
@@ -172,10 +172,10 @@ DELIVERY_TEMPLATES = {
         "btn": "▶️ Шаблон YouTube (инвайт)",
         "text": (
             "🎉 <b>YouTube Premium (1 месяц) — инструкция перед принятием приглашения:</b>\n\n"
-            "<blockquote>1. Закройте старые платёжные профили Google (pay.google.com ➔ Настройки ➔ Закрыть профиль).\n"
-            "2. Включите VPN Бангладеш или выберите страну <b>Bangladesh (BD)</b> при создании профиля.\n"
-            "3. Примите приглашение в семейную группу, которое отправлено на вашу почту!</blockquote>\n\n"
-            "<i>⚠️ Если в течение срока вы выйдете из семейной группы сами, гарантия аннулируется. Если возникнут вопросы — пишите @bull9bull.</i>"
+            "<blockquote>1. На аккаунте не должно быть активной подписки YouTube Premium и семейной группы за последние 12 месяцев.\n"
+            "2. Если ранее была другая страна — закройте старые платёжные профили (<code>pay.google.com</code> ➔ Настройки ➔ Закрыть профиль).\n"
+            "3. Включите VPN страны семейной группы (обычно <b>Bangladesh / Турция / Казахстан</b> — зависит от выданного инвайта) и примите приглашение с вашей почты.</blockquote>\n\n"
+            "<i>⚠️ Если вы сами выйдете из семейной группы раньше срока, гарантия аннулируется. Вопросы — @bull9bull.</i>"
         ),
     },
     "sp": {
@@ -202,7 +202,7 @@ DELIVERY_TEMPLATES = {
             "• iOS: <b>V2Box</b> или <b>Streisand</b>\n"
             "• Android: <b>v2rayNG</b> или <b>Hiddify</b>\n"
             "• Windows / Mac: <b>Hiddify</b> или <b>Nekoray</b>\n"
-            "2. Скопируйте ключ доступа (следующим сообщением) и нажмите «Добавить из буфера».\n"
+            "2. Скопируйте ключ доступа (указан выше или придёт отдельным сообщением) и нажмите «Добавить из буфера».\n"
             "3. Лимит: <b>до 2 устройств</b> одновременно.</blockquote>"
         ),
     },

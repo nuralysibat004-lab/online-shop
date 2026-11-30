@@ -705,6 +705,8 @@ async def publish_to_reviews_channel(order_id, product_title, buyer, target_user
 
 # === АДМИН КОМАНДЫ ===
 async def _send_admin_reply_payload(message: Message, target_uid: int, text_body: str = ""):
+    vpn_prefixes = ("vless://", "vmess://", "trojan://", "ss://", "hy2://", "hysteria2://")
+    is_vpn_key = bool(text_body and any(p in text_body for p in vpn_prefixes))
     caption_html = f"💬 <b>Сообщение от GumStars:</b>\n\n{html.escape(text_body)}" if text_body else "📦 <b>Выдача от GumStars</b>"
     if message.photo:
         await message.bot.send_photo(
@@ -736,6 +738,16 @@ async def _send_admin_reply_payload(message: Message, target_uid: int, text_body
                 caption=caption_html,
                 parse_mode="HTML",
             )
+    elif is_vpn_key:
+        await message.bot.send_message(
+            chat_id=target_uid,
+            text=(
+                f"🔑 <b>Ваш ключ доступа VPN (нажмите, чтобы скопировать):</b>\n"
+                f"<code>{html.escape(text_body)}</code>\n\n"
+                f"{DELIVERY_TEMPLATES['vpn']['text']}"
+            ),
+            parse_mode="HTML",
+        )
     else:
         await message.bot.send_message(
             chat_id=target_uid,
@@ -814,6 +826,53 @@ async def cmd_admin_templates(message: Message):
     await message.answer("\n\n──────────\n\n".join(blocks), parse_mode="HTML")
 
 
+@rt.message(Command("addvpn"))
+async def cmd_admin_add_vpn(message: Message, command: CommandObject = None):
+    """Загрузка ключей VPN в автовыдачу: /addvpn <1|3|6> <ключ1>\\n<ключ2>..."""
+    if not is_admin(message.from_user.id):
+        return
+    raw_args = (command.args or "").strip() if command else ""
+    parts = raw_args.split(maxsplit=1) if raw_args else []
+    if len(parts) < 2 or parts[0] not in ("1", "3", "6"):
+        stock = bot_db.get_vpn_stock_counts()
+        await message.answer(
+            "🛡 <b>Загрузка ключей VPN для автовыдачи</b>\n\n"
+            "<blockquote>Формат: <code>/addvpn &lt;1|3|6&gt; vless://...</code>\n"
+            "Можно вставить сразу несколько ключей с новой строки.</blockquote>\n\n"
+            f"📦 <b>Текущий остаток:</b> 1 мес — <b>{stock[1]}</b> шт. | 3 мес — <b>{stock[3]}</b> шт. | 6 мес — <b>{stock[6]}</b> шт.",
+            parse_mode="HTML",
+        )
+        return
+
+    months = int(parts[0])
+    keys = [line.strip() for line in parts[1].splitlines() if line.strip()]
+    added = bot_db.add_vpn_keys(months, keys)
+    stock = bot_db.get_vpn_stock_counts()
+    await message.answer(
+        f"✅ Загружено <b>{added}</b> ключ(ей) на тариф <b>{months} мес.</b>\n\n"
+        f"📦 <b>Остаток на складе:</b>\n"
+        f"• 1 мес: <b>{stock[1]}</b> шт.\n"
+        f"• 3 мес: <b>{stock[3]}</b> шт.\n"
+        f"• 6 мес: <b>{stock[6]}</b> шт.",
+        parse_mode="HTML",
+    )
+
+
+@rt.message(Command("vpnstock"))
+async def cmd_admin_vpn_stock(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    stock = bot_db.get_vpn_stock_counts()
+    await message.answer(
+        "📦 <b>Склад ключей VPN (автовыдача):</b>\n\n"
+        f"<blockquote>• 1 месяц: <b>{stock[1]}</b> шт.\n"
+        f"• 3 месяца: <b>{stock[3]}</b> шт.\n"
+        f"• 6 месяцев: <b>{stock[6]}</b> шт.</blockquote>\n\n"
+        "Добавить ключи: <code>/addvpn 1 vless://...</code>",
+        parse_mode="HTML",
+    )
+
+
 @rt.message(Command("testmode"))
 async def cmd_admin_testmode(message: Message, command: CommandObject = None):
     """Переключение тестовых цен (0.01 USDT / мин. СБП) без перезапуска бота."""
@@ -844,8 +903,8 @@ async def cmd_admin_testpay(message: Message):
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text="⭐ 1 звезда (тест автовыдачи)", callback_data="testpay_stars1")],
-            [InlineKeyboardButton(text="💎 Premium 3 мес (тест автовыдачи)", callback_data="testpay_prem3")],
-            [InlineKeyboardButton(text="🛡 VPN 1 мес (ручная выдача + шаблоны)", callback_data="testpay_vpn1")],
+            [InlineKeyboardButton(text="💎 Premium 3 мес (полуавтомат, СБП до 24ч)", callback_data="testpay_prem3")],
+            [InlineKeyboardButton(text="🛡 VPN 1 мес (автовыдача ключа + гайд)", callback_data="testpay_vpn1")],
             [InlineKeyboardButton(text="🌍 eSIM Турция (ручная выдача + QR /reply)", callback_data="testpay_esim1")],
             [InlineKeyboardButton(text="▶️ Подписка YouTube (ручная выдача)", callback_data="testpay_yt1")],
         ]
@@ -1010,12 +1069,16 @@ async def admin_reply_state_submit(message: Message, state: FSMContext):
         if message.photo or message.document:
             await message.copy_to(chat_id=int(buyer_id))
         else:
+            vpn_prefixes = ("vless://", "vmess://", "trojan://", "ss://", "hy2://", "hysteria2://")
+            is_vpn_key = bool(text_val and any(p in text_val for p in vpn_prefixes))
             await message.bot.send_message(
                 chat_id=int(buyer_id),
                 text=(
                     f"📦 <b>Выдача по заказу <code>#{html.escape(str(ord_id))}</code>:</b>\n\n"
-                    f"<code>{html.escape(text_val)}</code>"
-                    if "vless://" in text_val
+                    f"🔑 <b>Ключ доступа VPN (нажмите, чтобы скопировать):</b>\n"
+                    f"<code>{html.escape(text_val)}</code>\n\n"
+                    f"{DELIVERY_TEMPLATES['vpn']['text']}"
+                    if is_vpn_key
                     else f"📦 <b>Сообщение по заказу <code>#{html.escape(str(ord_id))}</code>:</b>\n\n{html.escape(text_val)}"
                 ),
                 parse_mode="HTML",
@@ -1357,8 +1420,8 @@ async def text_stars(message: Message, state: FSMContext):
         message,
         "stars",
         "<b>⭐ Telegram Stars & Premium</b>\n\n"
-        "<blockquote>⭐ Stars — <b>Автомат (1–3 мин)</b>\n"
-        "💎 Premium — <b>Полуавтомат (5–20 мин)</b></blockquote>\n\n"
+        "<blockquote>⭐ Stars — <b>Автовыдача (1–3 мин)</b>\n"
+        "💎 Premium — <b>Полуавтомат (при оплате СБП — в течение 24 часов)</b></blockquote>\n\n"
         "Выберите категорию 👇",
         InlineKeyboardMarkup(inline_keyboard=rows),
     )
@@ -1449,7 +1512,10 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
                 [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
             ]
         )
-        text = "<b>💎 Выберите срок Telegram Premium</b>"
+        text = (
+            "<b>💎 Выберите срок Telegram Premium</b>\n\n"
+            "<blockquote>⏳ <b>Полуавтомат:</b> при оплате СБП выдача в течение <b>24 часов</b>, криптой — 5–20 мин.</blockquote>"
+        )
     await state.set_state(BuySteps.choosing_product)
     if isinstance(event, CallbackQuery):
         await safe_edit(event, text, kb)
@@ -1504,7 +1570,8 @@ async def send_esim_countries(event: Message | CallbackQuery):
     rows.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
     text = (
         "<b>🌍 eSIM</b>\n\n"
-        "<blockquote>⏳ <b>Полуавтомат (5–20 мин)</b> · Только интернет · Global (199 стран) — только крипта</blockquote>\n\n"
+        "<blockquote>⏳ <b>Полуавтомат (5–20 мин)</b> · Только интернет · Global (199 стран) — только крипта\n"
+        "📱 Проверьте поддержку eSIM на телефоне перед заказом (<code>*#06#</code> → должен быть <b>EID</b>)</blockquote>\n\n"
         "Выберите направление 👇"
     )
     await send_section(event, "esim", text, InlineKeyboardMarkup(inline_keyboard=rows))
@@ -2601,33 +2668,64 @@ async def process_successful_gateway_payment(
                 if is_fulfilled
                 else f"<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n⏳ Звёзды будут доставлены администратором в ближайшее время.</blockquote>"
             )
-        # 2. Telegram Premium
+        # 2. Telegram Premium (Полуавтомат — админ оформляет вручную, до 24 ч при СБП)
         elif ptype == "premium":
-            if is_test_order:
-                is_fulfilled = True
-            else:
-                prem_res = await deliver_premium_via_gramix(target_user, int(pinfo.get("months", 3)))
-                is_fulfilled = bool(prem_res.get("ok"))
-            user_msg = (
-                f"<b>🎉 Оплата получена! Telegram Premium активирован! 💎</b>\n\n"
-                f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code></blockquote>"
-                if is_fulfilled
-                else f"<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code>\n⏳ Администратор активирует подписку в течение 5–15 минут.</blockquote>"
-            )
-        # 3. VPN / eSIM / Подписки (полуавтомат)
-        else:
             is_fulfilled = False
-            if ptype == "vpn":
-                tpl_hint = "vpn"
-            elif ptype == "esim":
-                tpl_hint = "esim"
-            elif ptype == "subscription":
-                svc = pinfo.get("service", "")
-                tpl_hint = "yt" if svc == "youtube" else ("sp" if svc == "spotify" else "nf")
+            is_sbp = ("сбп" in str(provider_display or "").lower()) or ("coinso" in str(provider_display or "").lower())
+            prem_eta = (
+                "⏳ В течение 24 часов вам отправят и активируют Telegram Premium."
+                if is_sbp
+                else "⏳ Администратор активирует Telegram Premium (криптой 5–20 мин, при оплате СБП — в течение 24 часов)."
+            )
             user_msg = (
                 f"<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n"
                 f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-                f"⏳ Администратор подготовит и отправит вам данные / ключ в течение 5–15 минут.</blockquote>"
+                f"🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code>\n"
+                f"{prem_eta}</blockquote>"
+            )
+        # 3. VPN (Автовыдача ключа + гайд сразу, или гайд сразу + ручной ключ при пустом складе)
+        elif ptype == "vpn":
+            months = int(pinfo.get("months") or 1)
+            if is_test_order:
+                vpn_key = "vless://test-demo-key-0000-0000@nl-ams.gumstars.test:443?security=reality&type=tcp#GumStars-Test-NL"
+            else:
+                vpn_key = bot_db.pop_vpn_key(months, str(order_id), int(buyer_id or 0))
+            stock_after = bot_db.get_vpn_stock_counts()
+            if vpn_key:
+                is_fulfilled = True
+                tpl_hint = ""
+                user_msg = (
+                    f"<b>🎉 Оплата получена! Ваш VPN готов!</b>\n\n"
+                    f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
+                    f"🔑 <b>Ключ доступа (нажмите, чтобы скопировать):</b>\n"
+                    f"<code>{html.escape(vpn_key)}</code></blockquote>\n\n"
+                    f"{DELIVERY_TEMPLATES['vpn']['text']}"
+                )
+            else:
+                is_fulfilled = False
+                tpl_hint = "vpn"
+                user_msg = (
+                    f"<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n"
+                    f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
+                    f"⏳ Ключ доступа VPN будет отправлен в течение 1–5 минут — пока установите приложение по инструкции ниже.</blockquote>\n\n"
+                    f"{DELIVERY_TEMPLATES['vpn']['text']}"
+                )
+        # 4. eSIM / Подписки
+        else:
+            is_fulfilled = False
+            if ptype == "esim":
+                tpl_hint = "esim"
+                eta_line = "⏳ Администратор отправит вам QR-код eSIM и инструкцию в течение 5–20 минут."
+            elif ptype == "subscription":
+                svc = pinfo.get("service", "")
+                tpl_hint = "yt" if svc == "youtube" else ("sp" if svc == "spotify" else "nf")
+                eta_line = "⏳ Администратор подключит подписку и напишет вам (обычно 1–15 мин, до 4 часов)."
+            else:
+                eta_line = "⏳ Администратор обработает ваш заказ в течение 5–20 минут."
+            user_msg = (
+                f"<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n"
+                f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
+                f"{eta_line}</blockquote>"
             )
 
         if buyer_id:
@@ -2644,6 +2742,13 @@ async def process_successful_gateway_payment(
         extra_str = f"Получатель: {target_user}"
         if details:
             extra_str += f" | Данные клиента: {details}"
+        if ptype == "vpn":
+            m_cnt = int(pinfo.get("months") or 1)
+            rem = stock_after.get(m_cnt, 0)
+            if is_fulfilled:
+                extra_str += f" | Автовыдача ключа + гайд (остаток {m_cnt} мес: {rem} шт.)"
+            else:
+                extra_str += f" | Гайд отправлен, склад пуст ({m_cnt} мес: 0 шт. — /addvpn)"
         amount_display = f"${pinfo.get('usdt', 0):.2f}" if float(pinfo.get("usdt") or 0) > 0 and is_test_order else (
             f"{int(rub_price)} ₽" if rub_price > 0 else f"${pinfo.get('usdt', 0):.2f}"
         )

@@ -190,6 +190,17 @@ class BotDB:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
+            self._run("""
+                CREATE TABLE IF NOT EXISTS vpn_keys (
+                    id SERIAL PRIMARY KEY,
+                    months INTEGER NOT NULL,
+                    key_value TEXT NOT NULL,
+                    used INTEGER DEFAULT 0,
+                    order_id TEXT DEFAULT '',
+                    buyer_id BIGINT DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
         else:
             self._run("""
                 CREATE TABLE IF NOT EXISTS users (
@@ -271,6 +282,17 @@ class BotDB:
                     ton_wallet TEXT,
                     status TEXT DEFAULT 'awaiting_stars',
                     telegram_charge_id TEXT DEFAULT '',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
+            self._run("""
+                CREATE TABLE IF NOT EXISTS vpn_keys (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    months INTEGER NOT NULL,
+                    key_value TEXT NOT NULL,
+                    used INTEGER DEFAULT 0,
+                    order_id TEXT DEFAULT '',
+                    buyer_id INTEGER DEFAULT 0,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
@@ -849,3 +871,91 @@ class BotDB:
             self._run(q, (str(request_id),))
         except Exception as e:
             logger.error(f"mark_sell_payout_completed error: {e}")
+
+    # === АВТОВЫДАЧА КЛЮЧЕЙ VPN ===
+    def add_vpn_keys(self, months: int, keys: list[str]) -> int:
+        m = int(months or 1)
+        added = 0
+        for raw_key in keys:
+            k = str(raw_key or "").strip()
+            if not k:
+                continue
+            q = (
+                "INSERT INTO vpn_keys (months, key_value, used) VALUES (%s, %s, 0)"
+                if self.is_postgres
+                else "INSERT INTO vpn_keys (months, key_value, used) VALUES (?, ?, 0)"
+            )
+            self._run(q, (m, k))
+            added += 1
+        return added
+
+    def pop_vpn_key(self, months: int, order_id: str = "", buyer_id: int = 0) -> str | None:
+        m = int(months or 1)
+        ord_s = str(order_id or "")
+        uid = int(buyer_id or 0)
+        try:
+            if self.is_postgres:
+                row = self._run(
+                    """
+                    UPDATE vpn_keys
+                    SET used = 1, order_id = %s, buyer_id = %s
+                    WHERE id = (
+                        SELECT id FROM vpn_keys
+                        WHERE months = %s AND used = 0
+                        ORDER BY id ASC
+                        LIMIT 1
+                        FOR UPDATE SKIP LOCKED
+                    )
+                    RETURNING key_value;
+                    """,
+                    (ord_s, uid, m),
+                    fetch="one",
+                )
+                return str(row[0]) if row and row[0] else None
+            else:
+                conn = self._get_connection()
+                try:
+                    conn.isolation_level = None
+                    cur = conn.cursor()
+                    cur.execute("BEGIN IMMEDIATE")
+                    cur.execute(
+                        "SELECT id, key_value FROM vpn_keys WHERE months = ? AND used = 0 ORDER BY id ASC LIMIT 1",
+                        (m,),
+                    )
+                    row = cur.fetchone()
+                    if not row:
+                        conn.commit()
+                        return None
+                    key_id, key_val = int(row[0]), str(row[1])
+                    cur.execute(
+                        "UPDATE vpn_keys SET used = 1, order_id = ?, buyer_id = ? WHERE id = ? AND used = 0",
+                        (ord_s, uid, key_id),
+                    )
+                    conn.commit()
+                    return key_val
+                except Exception:
+                    try:
+                        conn.rollback()
+                    except Exception:
+                        pass
+                    raise
+                finally:
+                    conn.close()
+        except Exception as e:
+            logger.error(f"pop_vpn_key error: {e}")
+            return None
+
+    def get_vpn_stock_counts(self) -> dict[int, int]:
+        counts = {1: 0, 3: 0, 6: 0}
+        try:
+            rows = self._run(
+                "SELECT months, COUNT(*) FROM vpn_keys WHERE used = 0 GROUP BY months",
+                fetch="all",
+            )
+            for row in rows or []:
+                if row and row[0] is not None:
+                    counts[int(row[0])] = int(row[1] or 0)
+        except Exception as e:
+            logger.warning(f"get_vpn_stock_counts error: {e}")
+        return counts
+
