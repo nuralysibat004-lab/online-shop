@@ -117,8 +117,14 @@ CAPTCHA_POOL = [
 ORDER_PROCESS_LOCKS: dict[str, asyncio.Lock] = {}
 USER_CHECKOUT_INFLIGHT: set[int] = set()
 
-OFERTA_URL = "https://telegra.ph/Publichnaya-oferta-i-Politika-vozvrata-GumStars-11-09"
-DOCS_URL = "https://telegra.ph/Dokumenty-i-Politika-GumStars-11-02"
+OFERTA_URL = os.getenv(
+    "OFERTA_URL",
+    "https://telegra.ph/Publichnaya-oferta-i-Politika-vozvrata-GumStars-11-30",
+).strip()
+DOCS_URL = os.getenv(
+    "DOCS_URL",
+    "https://telegra.ph/Dokumenty-servisa-i-Politika-konfidencialnosti-GumStars-11-30",
+).strip()
 
 
 def is_admin(user_id: int) -> bool:
