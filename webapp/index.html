@@ -659,10 +659,10 @@
   </div>
 
   <div class="tabs" id="tabsBar">
-    <button class="tab-btn active" data-tab="esim">eSIM</button>
-    <button class="tab-btn" data-tab="vpn">VPN</button>
-    <button class="tab-btn" data-tab="subs">Подписки</button>
-    <button class="tab-btn" data-tab="sell">Продать ⭐</button>
+    <button class="tab-btn active" data-tab="esim" id="tabBtnEsim">eSIM</button>
+    <button class="tab-btn" data-tab="vpn" id="tabBtnVpn">VPN</button>
+    <button class="tab-btn" data-tab="subs" id="tabBtnSubs">Подписки</button>
+    <button class="tab-btn" data-tab="sell" id="tabBtnSell">Продать ⭐</button>
   </div>
 
   <div class="wrap" id="appRoot">Загрузка каталога...</div>
@@ -672,7 +672,7 @@
       <div class="sheet-handle"></div>
       <div class="section-head" style="margin-bottom:6px;align-items:center;">
         <strong id="modalTitle" style="font-size:16px;font-weight:800;letter-spacing:-0.01em;">Оплата</strong>
-        <button class="copy-btn" onclick="closeModal()">Закрыть</button>
+        <button class="copy-btn" id="modalCloseBtn" onclick="closeModal()">Закрыть</button>
       </div>
       <div id="modalBody"></div>
     </div>
@@ -697,23 +697,484 @@
       sig: urlParams.get("sig") || "",
     };
 
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+
+    function normalizeLang(raw) {
+      const s = String(raw || "").trim().toLowerCase().split(/[-_]/)[0];
+      if (s === "ua" || s === "uk") return "uk";
+      if (s === "ru" || s === "en" || s === "es") return s;
+      return "ru";
+    }
+    let appLang = normalizeLang(urlParams.get("lang") || (tgUser && tgUser.language_code) || "ru");
+    document.documentElement.lang = appLang;
+
+    const I18N = {
+      ru: {
+        docTitle: "Витрина",
+        loadingCatalog: "Загрузка каталога...",
+        modalDefaultTitle: "Оплата",
+        btnClose: "Закрыть",
+        tabEsim: "eSIM",
+        tabVpn: "VPN",
+        tabSubs: "Подписки",
+        tabSell: "Продать ⭐",
+        titleSell: "Продать звёзды",
+        verifyTitle: "Проверка на человека",
+        verifySub: "Автоматическая защита от ботов · 2 сек",
+        verifyErrService: "Ошибка сервиса проверки",
+        verifyErrConfirm: "Не удалось подтвердить проверку",
+        verifyDoneTitle: "Проверка пройдена!",
+        verifyDoneSub: "Счёт отправлен в чат с ботом...",
+        verifyFailTitle: "Проверка не завершена",
+        verifyTryAgain: "Попробуйте снова",
+        verifyBtnRetry: "Повторить проверку",
+        testModeLabel: "🧪 ТЕСТ · 0.01 USDT",
+        catLoadErr: "Не удалось загрузить каталог",
+        catLoadSubFallback: "Проверьте подключение и попробуйте снова",
+        btnRefresh: "Обновить",
+        copied: "✓ Скопировано",
+        esimStep1: "01. Страна поездки",
+        esimMeta1: "Полуавтомат · 5–20 мин",
+        esimCheckNote: "📱 Перед покупкой проверьте поддержку eSIM (*#06# → строка EID).",
+        esimSearchPh: "Поиск страны...",
+        esimBackCountries: "← Страны",
+        esimGuideTitle: "Важно и как подключить",
+        esimStep2: "02. Выберите тариф",
+        esimMeta2: "Только интернет · 5–20 мин",
+        btnSelect: "Выбрать ›",
+        vpnHeroTitle: "Нидерланды · Амстердам",
+        vpnHeroSub: "До 2 устройств · Безлимит",
+        vpnHeroEta: "1–5 мин",
+        vpnStepTitle: "Выберите срок",
+        vpnStepMeta: "Автовыдача",
+        vpnGuideTitle: "Как подключить VPN",
+        vpnGuideFallback: [
+          "📲 Скачайте приложение: iOS — V2Box или Streisand · Android — v2rayNG или Hiddify · Windows / Mac — Hiddify или Nekoray.",
+          "🔑 Сразу после оплаты бот пришлёт ключ доступа (vless://) вместе с инструкцией — скопируйте его и нажмите в приложении «Добавить из буфера».",
+          "🛡 Сервер: Нидерланды (Амстердам) · Безлимитный трафик · Лимит: до 2 устройств одновременно.",
+        ],
+        subsStepTitle: "Выберите сервис",
+        subsDefaultSummary: "1 месяц · Оформить ›",
+        subsBackList: "← Подписки",
+        subsTermLine: "Срок: 1 месяц · {eta}",
+        subsDefaultEta: "1–15 мин (до 4 ч)",
+        subsGuideTitle: "Важно и как подключить",
+        subLblYt: "Почта Google (аккаунт YouTube)",
+        subLblSp: "Почта и пароль от Spotify",
+        subLblNf: "Почта и пароль Netflix (или желаемые)",
+        subPhEmailPass: "email : password",
+        ytFirst: "Первая подписка",
+        ytRenew: "Продление",
+        btnProceedPay: "Перейти к оплате",
+        errFillDetails: "Заполните данные для оформления",
+        sellStep1: "01. Количество звёзд",
+        sellMeta1: "Полуавтомат · 5–20 мин",
+        sellQtyLabel: "От {min} до {max} ⭐ (1 ⭐ = ${rate})",
+        sellPayoutLbl: "К выплате в USDT (TON)",
+        sellStep2: "02. Реквизиты для выплаты",
+        sellWalletLbl: "TON-кошелёк (UQ / EQ, 48 символов)",
+        sellPhoneLbl: "Телефон или @username",
+        sellSubmitBtn: "Продать звёзды",
+        sellCreating: "Создаём заявку...",
+        sellErr: "Ошибка оформления",
+        sellDone: "Готово! Ожидайте {usdt} USDT (5–20 мин).",
+        qrHint: "Отсканируйте QR-код кошельком — сумма и MEMO подставятся автоматически",
+        copyLblAmt: "Сумма ({coin})",
+        copyLblWallet: "Кошелёк",
+        copyLblMemo: "MEMO / Тег (обязательно)",
+        btnCopy: "Копировать",
+        tonFeeWarn: "⚠️ Держите на кошельке небольшой запас ~0.1 TON/GRAM на комиссию сети, иначе Tonkeeper может уменьшить сумму перевода.",
+        tonPayBtn: "⚡ Оплатить {coin} (Tonkeeper)",
+        step1PickPay: "Шаг 1 · Выберите способ оплаты",
+        sbpTitle: "СБП · QR / банк РФ",
+        sbpFee: "Комиссия шлюза +{pct}% · от {min} ₽",
+        sbpMinNote: "ℹ️ СБП доступен для заказов от {min} ₽ (выберите крипту ниже).",
+        gwFee: "Комиссия шлюза +{pct}%",
+        gwFeeAuto: "Комиссия шлюза +{pct}% · авто",
+        usdtFee: "Комиссия 0% · QR-код",
+        gramFee: "Буфер курса +7% · QR-код",
+        step2Method: "Шаг 2 · Способ: <strong style=\"color:#fff;\">{method}</strong>",
+        captchaTitle: "Проверка на человека",
+        captchaSub: "Автоматическая проверка безопасности...",
+        btnOtherMethodShort: "← Другой способ",
+        errCreateInvoice: "Ошибка создания счёта",
+        btnChooseOther: "← Выбрать другой способ",
+        errVerifyFail: "Не удалось выполнить проверку. Попробуйте снова.",
+        btnBack: "← Назад",
+        orderCreatedMeta: "Заказ #{orderId} · авто-подтверждение включено",
+        btnCheckTransfer: "🔄 Проверить перевод",
+        btnOtherPay: "← Другой способ оплаты",
+        btnPaySbp: "Оплатить СБП",
+        btnPayCbot: "💎 Оплатить через CryptoBot",
+        btnPayXr: "🚀 Оплатить через xRocket",
+        btnCheckPayment: "🔄 Проверить оплату",
+        chkChecking: "Проверяем платёж...",
+        chkPaidOk: "✅ Оплачено! Проверьте чат с ботом.",
+        chkWaiting: "⏳ Оплата пока не поступила.",
+        methodSbp: "🇷🇺 СБП",
+      },
+      en: {
+        docTitle: "Store",
+        loadingCatalog: "Loading catalog...",
+        modalDefaultTitle: "Payment",
+        btnClose: "Close",
+        tabEsim: "eSIM",
+        tabVpn: "VPN",
+        tabSubs: "Subscriptions",
+        tabSell: "Sell ⭐",
+        titleSell: "Sell Stars",
+        verifyTitle: "Human verification",
+        verifySub: "Automatic bot protection · 2 sec",
+        verifyErrService: "Verification service error",
+        verifyErrConfirm: "Failed to complete verification",
+        verifyDoneTitle: "Verified!",
+        verifyDoneSub: "Sending invoice to bot chat...",
+        verifyFailTitle: "Verification incomplete",
+        verifyTryAgain: "Please try again",
+        verifyBtnRetry: "Retry verification",
+        testModeLabel: "🧪 TEST · 0.01 USDT",
+        catLoadErr: "Failed to load catalog",
+        catLoadSubFallback: "Check your connection and try again",
+        btnRefresh: "Retry",
+        copied: "✓ Copied",
+        esimStep1: "01. Destination",
+        esimMeta1: "Semi-auto · 5–20 min",
+        esimCheckNote: "📱 Check eSIM support before ordering (*#06# → look for EID).",
+        esimSearchPh: "Search country...",
+        esimBackCountries: "← Countries",
+        esimGuideTitle: "Important & Setup",
+        esimStep2: "02. Choose a plan",
+        esimMeta2: "Data only · 5–20 min",
+        btnSelect: "Select ›",
+        vpnHeroTitle: "Netherlands · Amsterdam",
+        vpnHeroSub: "Up to 2 devices · Unlimited",
+        vpnHeroEta: "1–5 min",
+        vpnStepTitle: "Select duration",
+        vpnStepMeta: "Auto-delivery",
+        vpnGuideTitle: "How to connect VPN",
+        vpnGuideFallback: [
+          "📲 Download app: iOS — V2Box or Streisand · Android — v2rayNG or Hiddify · Windows / Mac — Hiddify or Nekoray.",
+          "🔑 Right after payment the bot sends your access key (vless://) and guide — copy it and tap «Import from clipboard».",
+          "🛡 Server: Netherlands (Amsterdam) · Unlimited data · Limit: up to 2 devices simultaneously.",
+        ],
+        subsStepTitle: "Choose a service",
+        subsDefaultSummary: "1 month · Order ›",
+        subsBackList: "← Subscriptions",
+        subsTermLine: "Duration: 1 month · {eta}",
+        subsDefaultEta: "1–15 min (up to 4h)",
+        subsGuideTitle: "Important & Setup",
+        subLblYt: "Google email (YouTube account)",
+        subLblSp: "Spotify email and password",
+        subLblNf: "Netflix email & password (or desired)",
+        subPhEmailPass: "email : password",
+        ytFirst: "First subscription",
+        ytRenew: "Renewal",
+        btnProceedPay: "Proceed to payment",
+        errFillDetails: "Please fill in the required details",
+        sellStep1: "01. Stars amount",
+        sellMeta1: "Semi-auto · 5–20 min",
+        sellQtyLabel: "From {min} to {max} ⭐ (1 ⭐ = ${rate})",
+        sellPayoutLbl: "Payout in USDT (TON)",
+        sellStep2: "02. Payout details",
+        sellWalletLbl: "TON wallet (UQ / EQ, 48 chars)",
+        sellPhoneLbl: "Phone or @username",
+        sellSubmitBtn: "Sell Stars",
+        sellCreating: "Creating request...",
+        sellErr: "Submission error",
+        sellDone: "Done! Expect {usdt} USDT within 5–20 min.",
+        qrHint: "Scan QR code with your wallet — amount & MEMO prefill automatically",
+        copyLblAmt: "Amount ({coin})",
+        copyLblWallet: "Wallet",
+        copyLblMemo: "MEMO / Tag (required)",
+        btnCopy: "Copy",
+        tonFeeWarn: "⚠️ Keep ~0.1 TON/GRAM in your wallet for network fees, otherwise Tonkeeper may reduce the transfer amount.",
+        tonPayBtn: "⚡ Pay {coin} (Tonkeeper)",
+        step1PickPay: "Step 1 · Choose payment method",
+        sbpTitle: "SBP · QR / RU bank",
+        sbpFee: "Gateway fee +{pct}% · from {min} ₽",
+        sbpMinNote: "ℹ️ SBP is available for orders from {min} ₽ (pick crypto below).",
+        gwFee: "Gateway fee +{pct}%",
+        gwFeeAuto: "Gateway fee +{pct}% · auto",
+        usdtFee: "0% fee · QR code",
+        gramFee: "+7% rate buffer · QR code",
+        step2Method: "Step 2 · Method: <strong style=\"color:#fff;\">{method}</strong>",
+        captchaTitle: "Human verification",
+        captchaSub: "Running automatic security check...",
+        btnOtherMethodShort: "← Other method",
+        errCreateInvoice: "Failed to create invoice",
+        btnChooseOther: "← Choose another method",
+        errVerifyFail: "Verification failed. Please try again.",
+        btnBack: "← Back",
+        orderCreatedMeta: "Order #{orderId} · auto-confirmation active",
+        btnCheckTransfer: "🔄 Check transfer",
+        btnOtherPay: "← Other payment method",
+        btnPaySbp: "Pay via SBP",
+        btnPayCbot: "💎 Pay via CryptoBot",
+        btnPayXr: "🚀 Pay via xRocket",
+        btnCheckPayment: "🔄 Check payment",
+        chkChecking: "Checking payment...",
+        chkPaidOk: "✅ Paid! Check the bot chat.",
+        chkWaiting: "⏳ Payment not received yet.",
+        methodSbp: "🇷🇺 SBP",
+      },
+      es: {
+        docTitle: "Tienda",
+        loadingCatalog: "Cargando catálogo...",
+        modalDefaultTitle: "Pago",
+        btnClose: "Cerrar",
+        tabEsim: "eSIM",
+        tabVpn: "VPN",
+        tabSubs: "Suscripciones",
+        tabSell: "Vender ⭐",
+        titleSell: "Vender estrellas",
+        verifyTitle: "Verificación humana",
+        verifySub: "Protección automática · 2 seg",
+        verifyErrService: "Error del servicio de verificación",
+        verifyErrConfirm: "No se pudo confirmar la verificación",
+        verifyDoneTitle: "¡Verificado!",
+        verifyDoneSub: "Enviando factura al chat del bot...",
+        verifyFailTitle: "Verificación incompleta",
+        verifyTryAgain: "Inténtalo de nuevo",
+        verifyBtnRetry: "Reintentar verificación",
+        testModeLabel: "🧪 TEST · 0.01 USDT",
+        catLoadErr: "No se pudo cargar el catálogo",
+        catLoadSubFallback: "Comprueba tu conexión e inténtalo de nuevo",
+        btnRefresh: "Actualizar",
+        copied: "✓ Copiado",
+        esimStep1: "01. País de destino",
+        esimMeta1: "Semiautomático · 5–20 min",
+        esimCheckNote: "📱 Comprueba compatibilidad eSIM (*#06# → busca EID).",
+        esimSearchPh: "Buscar país...",
+        esimBackCountries: "← Países",
+        esimGuideTitle: "Importante y cómo activar",
+        esimStep2: "02. Elige un plan",
+        esimMeta2: "Solo datos · 5–20 min",
+        btnSelect: "Elegir ›",
+        vpnHeroTitle: "Países Bajos · Ámsterdam",
+        vpnHeroSub: "Hasta 2 dispositivos · Ilimitado",
+        vpnHeroEta: "1–5 min",
+        vpnStepTitle: "Elige la duración",
+        vpnStepMeta: "Entrega automática",
+        vpnGuideTitle: "Cómo conectar VPN",
+        vpnGuideFallback: [
+          "📲 Descarga la app: iOS — V2Box o Streisand · Android — v2rayNG o Hiddify · Windows / Mac — Hiddify o Nekoray.",
+          "🔑 Tras el pago el bot envía tu clave (vless://) e instrucciones — cópiala y pulsa «Importar desde portapapeles».",
+          "🛡 Servidor: Países Bajos (Ámsterdam) · Datos ilimitados · Límite: hasta 2 dispositivos a la vez.",
+        ],
+        subsStepTitle: "Elige un servicio",
+        subsDefaultSummary: "1 mes · Contratar ›",
+        subsBackList: "← Suscripciones",
+        subsTermLine: "Duración: 1 mes · {eta}",
+        subsDefaultEta: "1–15 min (hasta 4 h)",
+        subsGuideTitle: "Importante y cómo activar",
+        subLblYt: "Correo de Google (cuenta YouTube)",
+        subLblSp: "Correo y contraseña de Spotify",
+        subLblNf: "Correo y contraseña de Netflix (o deseados)",
+        subPhEmailPass: "email : password",
+        ytFirst: "Primera suscripción",
+        ytRenew: "Renovación",
+        btnProceedPay: "Ir al pago",
+        errFillDetails: "Completa los datos para continuar",
+        sellStep1: "01. Cantidad de estrellas",
+        sellMeta1: "Semiautomático · 5–20 min",
+        sellQtyLabel: "De {min} a {max} ⭐ (1 ⭐ = ${rate})",
+        sellPayoutLbl: "Pago en USDT (TON)",
+        sellStep2: "02. Datos de cobro",
+        sellWalletLbl: "Billetera TON (UQ / EQ, 48 caracteres)",
+        sellPhoneLbl: "Teléfono o @username",
+        sellSubmitBtn: "Vender estrellas",
+        sellCreating: "Creando solicitud...",
+        sellErr: "Error al enviar",
+        sellDone: "¡Listo! Espera {usdt} USDT (5–20 min).",
+        qrHint: "Escanea el QR con tu billetera — importe y MEMO se rellenan solos",
+        copyLblAmt: "Importe ({coin})",
+        copyLblWallet: "Billetera",
+        copyLblMemo: "MEMO / Etiqueta (obligatorio)",
+        btnCopy: "Copiar",
+        tonFeeWarn: "⚠️ Mantén ~0.1 TON/GRAM en tu billetera para comisiones de red, o Tonkeeper podría descontarlo del envío.",
+        tonPayBtn: "⚡ Pagar {coin} (Tonkeeper)",
+        step1PickPay: "Paso 1 · Elige método de pago",
+        sbpTitle: "SBP · QR / banco RU",
+        sbpFee: "Comisión +{pct}% · desde {min} ₽",
+        sbpMinNote: "ℹ️ SBP disponible desde {min} ₽ (elige cripto abajo).",
+        gwFee: "Comisión pasarela +{pct}%",
+        gwFeeAuto: "Comisión +{pct}% · auto",
+        usdtFee: "0% comisión · código QR",
+        gramFee: "Margen +7% · código QR",
+        step2Method: "Paso 2 · Método: <strong style=\"color:#fff;\">{method}</strong>",
+        captchaTitle: "Verificación humana",
+        captchaSub: "Comprobación automática de seguridad...",
+        btnOtherMethodShort: "← Otro método",
+        errCreateInvoice: "Error al crear factura",
+        btnChooseOther: "← Elegir otro método",
+        errVerifyFail: "No se pudo verificar. Inténtalo de nuevo.",
+        btnBack: "← Atrás",
+        orderCreatedMeta: "Pedido #{orderId} · autoconfirmación activa",
+        btnCheckTransfer: "🔄 Comprobar envío",
+        btnOtherPay: "← Otro método de pago",
+        btnPaySbp: "Pagar con SBP",
+        btnPayCbot: "💎 Pagar con CryptoBot",
+        btnPayXr: "🚀 Pagar con xRocket",
+        btnCheckPayment: "🔄 Comprobar pago",
+        chkChecking: "Comprobando pago...",
+        chkPaidOk: "✅ ¡Pagado! Revisa el chat del bot.",
+        chkWaiting: "⏳ Pago aún no recibido.",
+        methodSbp: "🇷🇺 SBP",
+      },
+      uk: {
+        docTitle: "Вітрина",
+        loadingCatalog: "Завантаження каталогу...",
+        modalDefaultTitle: "Оплата",
+        btnClose: "Закрити",
+        tabEsim: "eSIM",
+        tabVpn: "VPN",
+        tabSubs: "Підписки",
+        tabSell: "Продати ⭐",
+        titleSell: "Продати зірки",
+        verifyTitle: "Перевірка на людину",
+        verifySub: "Автоматичний захист від ботів · 2 сек",
+        verifyErrService: "Помилка сервісу перевірки",
+        verifyErrConfirm: "Не вдалося підтвердити перевірку",
+        verifyDoneTitle: "Перевірку пройдено!",
+        verifyDoneSub: "Рахунок надіслано в чат із ботом...",
+        verifyFailTitle: "Перевірку не завершено",
+        verifyTryAgain: "Спробуйте ще раз",
+        verifyBtnRetry: "Повторити перевірку",
+        testModeLabel: "🧪 ТЕСТ · 0.01 USDT",
+        catLoadErr: "Не вдалося завантажити каталог",
+        catLoadSubFallback: "Перевірте з'єднання та спробуйте знову",
+        btnRefresh: "Оновити",
+        copied: "✓ Скопійовано",
+        esimStep1: "01. Країна поїздки",
+        esimMeta1: "Напівавтомат · 5–20 хв",
+        esimCheckNote: "📱 Перед покупкою перевірте підтримку eSIM (*#06# → рядок EID).",
+        esimSearchPh: "Пошук країни...",
+        esimBackCountries: "← Країни",
+        esimGuideTitle: "Важливо та як підключити",
+        esimStep2: "02. Оберіть тариф",
+        esimMeta2: "Лише інтернет · 5–20 хв",
+        btnSelect: "Обрати ›",
+        vpnHeroTitle: "Нідерланди · Амстердам",
+        vpnHeroSub: "До 2 пристроїв · Безліміт",
+        vpnHeroEta: "1–5 хв",
+        vpnStepTitle: "Оберіть термін",
+        vpnStepMeta: "Автовидача",
+        vpnGuideTitle: "Як підключити VPN",
+        vpnGuideFallback: [
+          "📲 Завантажте додаток: iOS — V2Box або Streisand · Android — v2rayNG або Hiddify · Windows / Mac — Hiddify або Nekoray.",
+          "🔑 Одразу після оплати бот надішле ключ доступу (vless://) з інструкцією — скопіюйте його і натисніть «Додати з буфера».",
+          "🛡 Сервер: Нідерланди (Амстердам) · Безлімітний трафік · Ліміт: до 2 пристроїв одночасно.",
+        ],
+        subsStepTitle: "Оберіть сервіс",
+        subsDefaultSummary: "1 місяць · Оформити ›",
+        subsBackList: "← Підписки",
+        subsTermLine: "Термін: 1 місяць · {eta}",
+        subsDefaultEta: "1–15 хв (до 4 год)",
+        subsGuideTitle: "Важливо та як підключити",
+        subLblYt: "Пошта Google (акаунт YouTube)",
+        subLblSp: "Пошта та пароль від Spotify",
+        subLblNf: "Пошта та пароль Netflix (або бажані)",
+        subPhEmailPass: "email : password",
+        ytFirst: "Перша підписка",
+        ytRenew: "Продовження",
+        btnProceedPay: "Перейти до оплати",
+        errFillDetails: "Заповніть дані для оформлення",
+        sellStep1: "01. Кількість зірок",
+        sellMeta1: "Напівавтомат · 5–20 хв",
+        sellQtyLabel: "Від {min} до {max} ⭐ (1 ⭐ = ${rate})",
+        sellPayoutLbl: "До виплати в USDT (TON)",
+        sellStep2: "02. Реквізити для виплати",
+        sellWalletLbl: "TON-гаманець (UQ / EQ, 48 символів)",
+        sellPhoneLbl: "Телефон або @username",
+        sellSubmitBtn: "Продати зірки",
+        sellCreating: "Створюємо заявку...",
+        sellErr: "Помилка оформлення",
+        sellDone: "Готово! Очікуйте {usdt} USDT (5–20 хв).",
+        qrHint: "Відскануйте QR-код гаманцем — сума та MEMO підставляться автоматично",
+        copyLblAmt: "Сума ({coin})",
+        copyLblWallet: "Гаманець",
+        copyLblMemo: "MEMO / Тег (обов'язково)",
+        btnCopy: "Копіювати",
+        tonFeeWarn: "⚠️ Тримайте на гаманці невеликий запас ~0.1 TON/GRAM на комісію мережі, інакше Tonkeeper може зменшити суму переказу.",
+        tonPayBtn: "⚡ Сплатити {coin} (Tonkeeper)",
+        step1PickPay: "Крок 1 · Оберіть спосіб оплати",
+        sbpTitle: "СБП · QR / банк РФ",
+        sbpFee: "Комісія шлюзу +{pct}% · від {min} ₽",
+        sbpMinNote: "ℹ️ СБП доступний для замовлень від {min} ₽ (оберіть крипту нижче).",
+        gwFee: "Комісія шлюзу +{pct}%",
+        gwFeeAuto: "Комісія шлюзу +{pct}% · авто",
+        usdtFee: "Комісія 0% · QR-код",
+        gramFee: "Буфер курсу +7% · QR-код",
+        step2Method: "Крок 2 · Спосіб: <strong style=\"color:#fff;\">{method}</strong>",
+        captchaTitle: "Перевірка на людину",
+        captchaSub: "Автоматична перевірка безпеки...",
+        btnOtherMethodShort: "← Інший спосіб",
+        errCreateInvoice: "Помилка створення рахунку",
+        btnChooseOther: "← Обрати інший спосіб",
+        errVerifyFail: "Не вдалося виконати перевірку. Спробуйте ще раз.",
+        btnBack: "← Назад",
+        orderCreatedMeta: "Замовлення #{orderId} · авто-підтвердження увімкнено",
+        btnCheckTransfer: "🔄 Перевірити переказ",
+        btnOtherPay: "← Інший спосіб оплати",
+        btnPaySbp: "Сплатити СБП",
+        btnPayCbot: "💎 Сплатити через CryptoBot",
+        btnPayXr: "🚀 Сплатити через xRocket",
+        btnCheckPayment: "🔄 Перевірити оплату",
+        chkChecking: "Перевіряємо платіж...",
+        chkPaidOk: "✅ Сплачено! Перевірте чат із ботом.",
+        chkWaiting: "⏳ Оплата ще не надійшла.",
+        methodSbp: "🇷🇺 СБП",
+      },
+    };
+
+    function tr(key, vars = {}) {
+      const pack = I18N[appLang] || I18N.ru;
+      let val = pack[key] !== undefined ? pack[key] : I18N.ru[key];
+      if (Array.isArray(val)) return val;
+      val = String(val || "");
+      return val.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ""));
+    }
+
+    function applyStaticTexts() {
+      document.documentElement.lang = appLang;
+      document.title = tr("docTitle");
+      const setTxt = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      setTxt("tabBtnEsim", tr("tabEsim"));
+      setTxt("tabBtnVpn", tr("tabVpn"));
+      setTxt("tabBtnSubs", tr("tabSubs"));
+      setTxt("tabBtnSell", tr("tabSell"));
+      setTxt("modalTitle", tr("modalDefaultTitle"));
+      setTxt("modalCloseBtn", tr("btnClose"));
+      const rootEl = document.getElementById("appRoot");
+      if (rootEl && !catalog && appMode !== "verify") {
+        rootEl.textContent = tr("loadingCatalog");
+      }
+    }
+
     let currentEsimCountry = "turkey";
     let esimStep = "countries";
     let esimSearch = "";
     let selectedSubKey = null;
-    let ytKind = "Первая подписка";
+    let ytRenewal = false;
     let catalog = null;
     let currentTonData = {};
     let checkoutDraft = null;
     let statusPollTimer = null;
     let captchaRunId = 0;
 
-    const sectionTitles = {
-      vpn: "VPN",
-      esim: "eSIM",
-      subs: "Подписки",
-      sell: "Продать звёзды"
-    };
+    function getSectionTitle(tab) {
+      return {
+        vpn: tr("tabVpn"),
+        esim: tr("tabEsim"),
+        subs: tr("tabSubs"),
+        sell: tr("titleSell"),
+      }[tab] || tr("docTitle");
+    }
+
+    applyStaticTexts();
 
     if (singleMode || appMode === "verify") {
       document.getElementById("tabsBar").classList.add("hidden");
@@ -723,7 +1184,6 @@
       if (tb) tb.classList.add("hidden");
     }
 
-    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
     if (tgUser) {
       document.getElementById("userLabel").textContent = tgUser.username ? "@" + tgUser.username : (tgUser.first_name || "");
     } else if (fallbackAuth.un) {
@@ -746,8 +1206,8 @@
       root.innerHTML = `
         <div class="verify-screen">
           <div class="verify-shield" id="verifyIcon">🛡</div>
-          <div class="captcha-title" id="verifyTitle">Проверка на человека</div>
-          <div class="captcha-sub" id="verifySub">Автоматическая защита от ботов · 2 сек</div>
+          <div class="captcha-title" id="verifyTitle">${tr("verifyTitle")}</div>
+          <div class="captcha-sub" id="verifySub">${tr("verifySub")}</div>
           <div class="verify-bar"><div class="verify-fill" id="verifyFill"></div></div>
           <div id="verifyErrWrap"></div>
         </div>`;
@@ -758,7 +1218,7 @@
       try {
         const capRes = await fetch("/api/miniapp/captcha");
         const cap = await capRes.json();
-        if (!cap.ok) throw new Error(cap.error || "Ошибка сервиса проверки");
+        if (!cap.ok) throw new Error(cap.error || tr("verifyErrService"));
         const waitMs = Math.max(1500, Number(cap.min_ms || 1500));
         await new Promise(r => setTimeout(r, waitMs));
         const res = await fetch("/api/miniapp/verify-draft", {
@@ -769,19 +1229,20 @@
             uid: fallbackAuth.uid,
             un: fallbackAuth.un,
             sig: fallbackAuth.sig,
+            lang: appLang,
             draft_id: draftParam,
             method: methodParam,
             captcha_token: cap.token,
           }),
         });
         const data = await res.json();
-        if (!data.ok) throw new Error(data.error || "Не удалось подтвердить проверку");
+        if (!data.ok) throw new Error(data.error || tr("verifyErrConfirm"));
         const icon = document.getElementById("verifyIcon");
         const title = document.getElementById("verifyTitle");
         const sub = document.getElementById("verifySub");
         if (icon) icon.textContent = "✅";
-        if (title) title.textContent = "Проверка пройдена!";
-        if (sub) sub.textContent = "Счёт отправлен в чат с ботом...";
+        if (title) title.textContent = tr("verifyDoneTitle");
+        if (sub) sub.textContent = tr("verifyDoneSub");
         setTimeout(() => {
           if (tg && typeof tg.close === "function") tg.close();
         }, 700);
@@ -791,10 +1252,10 @@
         const sub = document.getElementById("verifySub");
         const errWrap = document.getElementById("verifyErrWrap");
         if (icon) icon.textContent = "⚠️";
-        if (title) title.textContent = "Проверка не завершена";
-        if (sub) sub.textContent = (e && e.message) ? e.message : "Попробуйте снова";
+        if (title) title.textContent = tr("verifyFailTitle");
+        if (sub) sub.textContent = (e && e.message) ? e.message : tr("verifyTryAgain");
         if (errWrap) {
-          errWrap.innerHTML = `<button class="btn primary-pink" style="width:100%;margin-top:16px;" onclick="runStandaloneVerify()">Повторить проверку</button>`;
+          errWrap.innerHTML = `<button class="btn primary-pink" style="width:100%;margin-top:16px;" onclick="runStandaloneVerify()">${tr("verifyBtnRetry")}</button>`;
         }
       }
     }
@@ -806,21 +1267,27 @@
       }
       const root = document.getElementById("appRoot");
       try {
-        const res = await fetch("/api/miniapp/catalog");
+        const q = new URLSearchParams({ lang: appLang });
+        if (fallbackAuth.uid) q.set("uid", fallbackAuth.uid);
+        const res = await fetch("/api/miniapp/catalog?" + q.toString());
         if (!res.ok) throw new Error("HTTP " + res.status);
         catalog = await res.json();
+        if (catalog && catalog.lang && !urlParams.get("lang")) {
+          appLang = normalizeLang(catalog.lang);
+          applyStaticTexts();
+        }
         const ul = document.getElementById("userLabel");
         if (ul && catalog && catalog.test_mode) {
-          ul.textContent = "🧪 ТЕСТ · 0.01 USDT";
+          ul.textContent = tr("testModeLabel");
           ul.style.color = "#f4c242";
         }
         render();
       } catch (e) {
         root.innerHTML = `
           <div class="card" style="text-align:center;">
-            <div style="font-weight:800;font-size:15px;margin-bottom:6px;">Не удалось загрузить каталог</div>
-            <div class="tile-sub">${(e && e.message) ? e.message : "Проверьте подключение и попробуйте снова"}</div>
-            <button class="btn primary-pink" style="width:100%;margin-top:14px;" onclick="init()">Обновить</button>
+            <div style="font-weight:800;font-size:15px;margin-bottom:6px;">${tr("catLoadErr")}</div>
+            <div class="tile-sub">${(e && e.message) ? e.message : tr("catLoadSubFallback")}</div>
+            <button class="btn primary-pink" style="width:100%;margin-top:14px;" onclick="init()">${tr("btnRefresh")}</button>
           </div>`;
       }
     }
@@ -828,7 +1295,7 @@
     function copyText(btn, text) {
       if (navigator.clipboard) navigator.clipboard.writeText(text);
       const old = btn.textContent;
-      btn.textContent = "✓ Скопировано";
+      btn.textContent = tr("copied");
       setTimeout(() => { btn.textContent = old; }, 1200);
     }
 
@@ -891,7 +1358,7 @@
     }
 
     function render() {
-      document.getElementById("sectionTitle").textContent = sectionTitles[currentTab] || "Витрина";
+      document.getElementById("sectionTitle").textContent = getSectionTitle(currentTab);
       if (!catalog) return;
       const root = document.getElementById("appRoot");
 
@@ -902,13 +1369,13 @@
           );
           root.innerHTML = `
             <div class="section-head">
-              <span class="section-kicker">01. Страна поездки</span>
-              <span class="section-meta">Полуавтомат · 5–20 мин</span>
+              <span class="section-kicker">${tr("esimStep1")}</span>
+              <span class="section-meta">${tr("esimMeta1")}</span>
             </div>
-            <div class="sbp-note" style="margin-bottom:10px;">📱 Перед покупкой проверьте поддержку eSIM (*#06# → строка EID).</div>
+            <div class="sbp-note" style="margin-bottom:10px;">${tr("esimCheckNote")}</div>
             <div class="search-wrap">
               <svg class="search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
-              <input class="search-box" placeholder="Поиск страны..." value="${esimSearch}" oninput="esimSearch=this.value;render();" />
+              <input class="search-box" placeholder="${tr("esimSearchPh")}" value="${esimSearch}" oninput="esimSearch=this.value;render();" />
             </div>
             <div class="grid-2">
               ${countries.map(([code, c]) => `
@@ -931,18 +1398,18 @@
           root.innerHTML = `
             <button class="back-bar" onclick="esimStep='countries';render();">
               <span class="back-bar-left">${flagSvg(currentEsimCountry)}<span>${cleanCountryName(cObj.name)}</span></span>
-              <span class="back-link">← Страны</span>
+              <span class="back-link">${tr("esimBackCountries")}</span>
             </button>
             ${(cObj.card_desc || esimGuide.length) ? `
               <div class="info-card">
-                <div class="info-card-title">Важно и как подключить</div>
+                <div class="info-card-title">${tr("esimGuideTitle")}</div>
                 ${cObj.card_desc ? `<div class="info-card-lead">${cObj.card_desc}</div>` : ""}
                 ${esimGuide.length ? `<ul class="info-list">${esimGuide.map(g => `<li>${g}</li>`).join("")}</ul>` : ""}
               </div>
             ` : ""}
             <div class="section-head">
-              <span class="section-kicker">02. Выберите тариф</span>
-              <span class="section-meta">Только интернет · 5–20 мин</span>
+              <span class="section-kicker">${tr("esimStep2")}</span>
+              <span class="section-meta">${tr("esimMeta2")}</span>
             </div>
             <div class="grid-2 grid-3-sm">
               ${items.map(p => {
@@ -955,32 +1422,30 @@
                       <div class="tile-main">${mainLbl}</div>
                       ${durationLbl ? `<div class="tile-sub">${durationLbl}</div>` : ""}
                     </div>
-                    <div class="tile-sub" style="color:var(--pink);font-weight:700;">Выбрать ›</div>
+                    <div class="tile-sub" style="color:var(--pink);font-weight:700;">${tr("btnSelect")}</div>
                   </button>`;
               }).join("")}
             </div>`;
         }
       } else if (currentTab === "vpn") {
         const items = catalog.products.filter(p => p.type === "vpn");
-        const vpnGuide = Array.isArray(catalog.vpn_guide) && catalog.vpn_guide.length ? catalog.vpn_guide : [
-          "📲 Скачайте приложение: iOS — V2Box или Streisand · Android — v2rayNG или Hiddify · Windows / Mac — Hiddify или Nekoray.",
-          "🔑 Сразу после оплаты бот пришлёт ключ доступа (vless://) вместе с инструкцией — скопируйте его и нажмите в приложении «Добавить из буфера».",
-          "🛡 Сервер: Нидерланды (Амстердам) · Безлимитный трафик · Лимит: до 2 устройств одновременно.",
-        ];
+        const vpnGuide = Array.isArray(catalog.vpn_guide) && catalog.vpn_guide.length
+          ? catalog.vpn_guide
+          : tr("vpnGuideFallback");
         root.innerHTML = `
           <div class="vpn-hero">
             <div style="display:flex;align-items:center;gap:12px;">
               ${flagSvg("nl")}
               <div>
-                <div class="vpn-hero-title">Нидерланды · Амстердам</div>
-                <div class="vpn-hero-sub">До 2 устройств · Безлимит</div>
+                <div class="vpn-hero-title">${tr("vpnHeroTitle")}</div>
+                <div class="vpn-hero-sub">${tr("vpnHeroSub")}</div>
               </div>
             </div>
-            <div class="vpn-hero-eta">1–5 мин</div>
+            <div class="vpn-hero-eta">${tr("vpnHeroEta")}</div>
           </div>
           <div class="section-head">
-            <span class="section-kicker">Выберите срок</span>
-            <span class="section-meta">Автовыдача</span>
+            <span class="section-kicker">${tr("vpnStepTitle")}</span>
+            <span class="section-meta">${tr("vpnStepMeta")}</span>
           </div>
           <div class="grid-2 grid-3-sm" style="margin-bottom:12px;">
             ${items.map((p, idx) => {
@@ -992,12 +1457,12 @@
                     <div class="tile-main">${period}</div>
                     ${badge ? `<span class="tile-save">${badge}</span>` : ""}
                   </div>
-                  <div class="tile-sub" style="color:var(--pink);font-weight:700;">Выбрать ›</div>
+                  <div class="tile-sub" style="color:var(--pink);font-weight:700;">${tr("btnSelect")}</div>
                 </button>`;
             }).join("")}
           </div>
           <div class="info-card">
-            <div class="info-card-title">Как подключить VPN</div>
+            <div class="info-card-title">${tr("vpnGuideTitle")}</div>
             <ul class="info-list">${vpnGuide.map(g => `<li>${g}</li>`).join("")}</ul>
           </div>`;
       } else if (currentTab === "subs") {
@@ -1005,7 +1470,7 @@
         if (!selectedSubKey) {
           root.innerHTML = `
             <div class="section-head">
-              <span class="section-kicker">Выберите сервис</span>
+              <span class="section-kicker">${tr("subsStepTitle")}</span>
             </div>
             ${items.map(p => {
               const isYt = p.service === "youtube";
@@ -1015,7 +1480,7 @@
                 <button class="sub-banner" style="${subBannerStyle(p.service)}" onclick="selectedSubKey='${p.key}';render();">
                   <div>
                     <div class="sub-banner-title">${shortTitle}</div>
-                    <div class="sub-banner-sub">${p.card_summary || "1 месяц · Оформить ›"}</div>
+                    <div class="sub-banner-sub">${p.card_summary || tr("subsDefaultSummary")}</div>
                   </div>
                   ${subBannerLogoSvg(p.service)}
                 </button>`;
@@ -1024,29 +1489,25 @@
           const p = items.find(x => x.key === selectedSubKey) || items[0];
           const isYt = p.service === "youtube";
           const isSp = p.service === "spotify";
-          const lbl = isYt
-            ? "Почта Google (аккаунт YouTube)"
-            : isSp
-            ? "Почта и пароль от Spotify"
-            : "Почта и пароль Netflix (или желаемые)";
-          const ph = isYt ? "name@gmail.com" : "email : password";
+          const lbl = isYt ? tr("subLblYt") : isSp ? tr("subLblSp") : tr("subLblNf");
+          const ph = isYt ? "name@gmail.com" : tr("subPhEmailPass");
           const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Basic";
           const subGuide = Array.isArray(p.card_guide) ? p.card_guide : [];
           root.innerHTML = `
             <button class="back-bar" onclick="selectedSubKey=null;render();">
               <span class="back-bar-left"><span>${shortTitle}</span></span>
-              <span class="back-link">← Подписки</span>
+              <span class="back-link">${tr("subsBackList")}</span>
             </button>
             <div class="sub-banner" style="${subBannerStyle(p.service)}cursor:default;">
               <div>
                 <div class="sub-banner-title">${shortTitle}</div>
-                <div class="sub-banner-sub">Срок: 1 месяц · ${p.eta_label || "1–15 мин (до 4 ч)"}</div>
+                <div class="sub-banner-sub">${tr("subsTermLine", { eta: p.eta_label || tr("subsDefaultEta") })}</div>
               </div>
               ${subBannerLogoSvg(p.service)}
             </div>
             ${subGuide.length ? `
               <div class="info-card">
-                <div class="info-card-title">Важно и как подключить</div>
+                <div class="info-card-title">${tr("subsGuideTitle")}</div>
                 <ul class="info-list">${subGuide.map(g => `<li>${g}</li>`).join("")}</ul>
               </div>
             ` : ""}
@@ -1057,11 +1518,11 @@
               </div>
               ${isYt ? `
                 <div class="toggle-row">
-                  <button type="button" class="toggle-btn ${ytKind === "Первая подписка" ? "active" : ""}" onclick="ytKind='Первая подписка';render();">Первая подписка</button>
-                  <button type="button" class="toggle-btn ${ytKind === "Продление" ? "active" : ""}" onclick="ytKind='Продление';render();">Продление</button>
+                  <button type="button" class="toggle-btn ${!ytRenewal ? "active" : ""}" onclick="ytRenewal=false;render();">${tr("ytFirst")}</button>
+                  <button type="button" class="toggle-btn ${ytRenewal ? "active" : ""}" onclick="ytRenewal=true;render();">${tr("ytRenew")}</button>
                 </div>
               ` : ""}
-              <button class="btn" style="width:100%;" onclick="submitSub('${p.key}', '${p.service || ""}')">Перейти к оплате</button>
+              <button class="btn" style="width:100%;" onclick="submitSub('${p.key}', '${p.service || ""}')">${tr("btnProceedPay")}</button>
               <div id="subErr" class="inline-msg err"></div>
             </div>`;
         }
@@ -1069,35 +1530,35 @@
         const s = catalog.sell_stars || { rate_usdt: 0.0108, min: 100, max: 2000 };
         root.innerHTML = `
           <div class="section-head">
-            <span class="section-kicker">01. Количество звёзд</span>
-            <span class="section-meta">Полуавтомат · 5–20 мин</span>
+            <span class="section-kicker">${tr("sellStep1")}</span>
+            <span class="section-meta">${tr("sellMeta1")}</span>
           </div>
           <div class="card">
             <div class="preset-row">
               ${[100, 250, 500, 1000].map(q => `<button class="toggle-btn num" onclick="document.getElementById('sellQty').value=${q};updateSellCalc();">${q} ⭐</button>`).join("")}
             </div>
             <div class="field">
-              <label>От ${s.min} до ${s.max} ⭐ (1 ⭐ = $${s.rate_usdt})</label>
+              <label>${tr("sellQtyLabel", { min: s.min, max: s.max, rate: s.rate_usdt })}</label>
               <input id="sellQty" class="num" type="number" min="${s.min}" max="${s.max}" value="250" oninput="updateSellCalc()" />
             </div>
             <div class="payout-strip">
-              <span style="font-size:12px;color:#d6d8e4;font-weight:700;">К выплате в USDT (TON)</span>
+              <span style="font-size:12px;color:#d6d8e4;font-weight:700;">${tr("sellPayoutLbl")}</span>
               <strong class="tile-price num" id="sellOutUsdt">$${(250 * s.rate_usdt).toFixed(2)}</strong>
             </div>
           </div>
           <div class="section-head">
-            <span class="section-kicker">02. Реквизиты для выплаты</span>
+            <span class="section-kicker">${tr("sellStep2")}</span>
           </div>
           <div class="card">
             <div class="field">
-              <label>TON-кошелёк (UQ / EQ, 48 символов)</label>
+              <label>${tr("sellWalletLbl")}</label>
               <input id="sellWallet" class="mono" placeholder="UQ..." />
             </div>
             <div class="field">
-              <label>Телефон или @username</label>
+              <label>${tr("sellPhoneLbl")}</label>
               <input id="sellPhone" placeholder="+7..." />
             </div>
-            <button class="btn primary-pink" style="width:100%;" onclick="submitSellStars()">Продать звёзды</button>
+            <button class="btn primary-pink" style="width:100%;" onclick="submitSellStars()">${tr("sellSubmitBtn")}</button>
             <div id="sellMsg" class="inline-msg"></div>
           </div>`;
       }
@@ -1107,11 +1568,12 @@
       const val = (document.getElementById("subInput_" + prodKey).value || "").trim();
       const errEl = document.getElementById("subErr");
       if (!val) {
-        if (errEl) errEl.textContent = "Заполните данные для оформления";
+        if (errEl) errEl.textContent = tr("errFillDetails");
         return;
       }
       if (errEl) errEl.textContent = "";
-      const details = service === "youtube" ? `${val} (${ytKind})` : val;
+      const kindLabel = ytRenewal ? tr("ytRenew") : tr("ytFirst");
+      const details = service === "youtube" ? `${val} (${kindLabel})` : val;
       openBuy(prodKey, "", details);
     }
 
@@ -1159,32 +1621,32 @@
           ${qrSrc ? `
             <div class="qr-panel">
               <img src="${qrSrc}" alt="QR ${coin}" onerror="this.parentElement.style.display='none'" />
-              <div class="qr-hint">Отсканируйте QR-код кошельком — сумма и MEMO подставятся автоматически</div>
+              <div class="qr-hint">${tr("qrHint")}</div>
             </div>
           ` : ""}
           <div class="copy-row">
             <div>
-              <div class="copy-lbl">Сумма (${coin})</div>
+              <div class="copy-lbl">${tr("copyLblAmt", { coin })}</div>
               <div class="copy-val">${info.amount} ${coin}</div>
             </div>
-            <button type="button" class="copy-btn" onclick="copyText(this, '${info.amount}')">Копировать</button>
+            <button type="button" class="copy-btn" onclick="copyText(this, '${info.amount}')">${tr("btnCopy")}</button>
           </div>
           <div class="copy-row">
             <div>
-              <div class="copy-lbl">Кошелёк</div>
+              <div class="copy-lbl">${tr("copyLblWallet")}</div>
               <div class="copy-val">${info.wallet}</div>
             </div>
-            <button type="button" class="copy-btn" onclick="copyText(this, '${info.wallet}')">Копировать</button>
+            <button type="button" class="copy-btn" onclick="copyText(this, '${info.wallet}')">${tr("btnCopy")}</button>
           </div>
           <div class="copy-row">
             <div>
-              <div class="copy-lbl">MEMO / Тег (обязательно)</div>
+              <div class="copy-lbl">${tr("copyLblMemo")}</div>
               <div class="copy-val">${info.memo}</div>
             </div>
-            <button type="button" class="copy-btn" onclick="copyText(this, '${info.memo}')">Копировать</button>
+            <button type="button" class="copy-btn" onclick="copyText(this, '${info.memo}')">${tr("btnCopy")}</button>
           </div>
-          <div class="qr-hint" style="text-align:left;">⚠️ Держите на кошельке небольшой запас ~0.1 TON/GRAM на комиссию сети, иначе Tonkeeper может уменьшить сумму перевода.</div>
-          <button type="button" class="btn" style="width:100%;" onclick="openTonPay('${coin}')">⚡ Оплатить ${coin} (Tonkeeper)</button>
+          <div class="qr-hint" style="text-align:left;">${tr("tonFeeWarn")}</div>
+          <button type="button" class="btn" style="width:100%;" onclick="openTonPay('${coin}')">${tr("tonPayBtn", { coin })}</button>
         </div>`;
     }
 
@@ -1245,7 +1707,7 @@
       const cbotAmt = calcFeeUsdt(p.usdt, cbotPct);
       const xrAmt = calcFeeUsdt(p.usdt, xrPct);
 
-      let html = `<div class="tile-sub">Шаг 1 · Выберите способ оплаты</div><div class="pay-list">`;
+      let html = `<div class="tile-sub">${tr("step1PickPay")}</div><div class="pay-list">`;
 
       if (!p.crypto_only && gw.coinso) {
         if (Number(p.amount || 0) >= minSbp) {
@@ -1254,14 +1716,14 @@
               <span class="pay-row-left">
                 ${flagSvg("ru")}
                 <span class="pay-meta">
-                  <span>СБП · QR / банк РФ</span>
-                  <span class="pay-fee">Комиссия шлюза +${coinsoPct}% · от ${minSbp} ₽</span>
+                  <span>${tr("sbpTitle")}</span>
+                  <span class="pay-fee">${tr("sbpFee", { pct: coinsoPct, min: minSbp })}</span>
                 </span>
               </span>
               <span class="num">${coinsoAmt} ₽</span>
             </button>`;
         } else if (Number(p.amount || 0) > 0) {
-          html += `<div class="sbp-note">ℹ️ СБП доступен для заказов от ${minSbp} ₽ (выберите крипту ниже).</div>`;
+          html += `<div class="sbp-note">${tr("sbpMinNote", { min: minSbp })}</div>`;
         }
       }
 
@@ -1272,7 +1734,7 @@
               <span>💎</span>
               <span class="pay-meta">
                 <span>CryptoBot</span>
-                <span class="pay-fee">Комиссия шлюза +${cbotPct}%</span>
+                <span class="pay-fee">${tr("gwFee", { pct: cbotPct })}</span>
               </span>
             </span>
             <span class="num">${cbotAmt} USDT</span>
@@ -1286,7 +1748,7 @@
               <span>🚀</span>
               <span class="pay-meta">
                 <span>xRocket Pay</span>
-                <span class="pay-fee">Комиссия шлюза +${xrPct}% · авто</span>
+                <span class="pay-fee">${tr("gwFeeAuto", { pct: xrPct })}</span>
               </span>
             </span>
             <span class="num">${xrAmt} USDT</span>
@@ -1300,7 +1762,7 @@
               <span>🟢</span>
               <span class="pay-meta">
                 <span>USDT (TON)</span>
-                <span class="pay-fee">Комиссия 0% · QR-код</span>
+                <span class="pay-fee">${tr("usdtFee")}</span>
               </span>
             </span>
             <span class="num">${Number(p.usdt).toFixed(2)} USDT</span>
@@ -1310,7 +1772,7 @@
               <span>🔵</span>
               <span class="pay-meta">
                 <span>GRAM (TON)</span>
-                <span class="pay-fee">Буфер курса +7% · QR-код</span>
+                <span class="pay-fee">${tr("gramFee")}</span>
               </span>
             </span>
             <span class="num">~${gramEst} GRAM</span>
@@ -1326,7 +1788,7 @@
       const runId = ++captchaRunId;
       const body = document.getElementById("modalBody");
       const methodTitle = {
-        coinso: "🇷🇺 СБП",
+        coinso: tr("methodSbp"),
         cryptobot: "💎 CryptoBot",
         xrocket: "🚀 xRocket Pay",
         usdt: "🟢 USDT (TON)",
@@ -1334,14 +1796,14 @@
       }[method] || method;
 
       body.innerHTML = `
-        <div class="tile-sub">Шаг 2 · Способ: <strong style="color:#fff;">${methodTitle}</strong></div>
+        <div class="tile-sub">${tr("step2Method", { method: methodTitle })}</div>
         <div class="captcha-box">
           <div class="verify-shield">🛡</div>
-          <div class="captcha-title">Проверка на человека</div>
-          <div class="captcha-sub">Автоматическая проверка безопасности...</div>
+          <div class="captcha-title">${tr("captchaTitle")}</div>
+          <div class="captcha-sub">${tr("captchaSub")}</div>
           <div class="verify-bar"><div class="verify-fill" id="modalVerifyFill"></div></div>
         </div>
-        <button type="button" class="btn sec" style="width:100%;margin-top:12px;" onclick="captchaRunId++;renderMethodPicker()">← Другой способ</button>
+        <button type="button" class="btn sec" style="width:100%;margin-top:12px;" onclick="captchaRunId++;renderMethodPicker()">${tr("btnOtherMethodShort")}</button>
       `;
       requestAnimationFrame(() => {
         const fill = document.getElementById("modalVerifyFill");
@@ -1364,6 +1826,7 @@
             uid: fallbackAuth.uid,
             un: fallbackAuth.un,
             sig: fallbackAuth.sig,
+            lang: appLang,
             prod_key: checkoutDraft.prodKey,
             target_user: checkoutDraft.targetUser,
             details: checkoutDraft.details,
@@ -1374,15 +1837,15 @@
         const data = await orderRes.json();
         if (runId !== captchaRunId) return;
         if (!data.ok) {
-          body.innerHTML = `<div class="inline-msg err">${data.error || "Ошибка создания счёта"}</div>
-            <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">← Выбрать другой способ</button>`;
+          body.innerHTML = `<div class="inline-msg err">${data.error || tr("errCreateInvoice")}</div>
+            <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">${tr("btnChooseOther")}</button>`;
           return;
         }
         renderCheckoutReady(data, method);
       } catch (_e) {
         if (runId !== captchaRunId) return;
-        body.innerHTML = `<div class="inline-msg err">Не удалось выполнить проверку. Попробуйте снова.</div>
-          <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">← Назад</button>`;
+        body.innerHTML = `<div class="inline-msg err">${tr("errVerifyFail")}</div>
+          <button type="button" class="btn sec" style="width:100%;margin-top:10px;" onclick="renderMethodPicker()">${tr("btnBack")}</button>`;
       }
     }
 
@@ -1396,14 +1859,14 @@
         xrocket: opts.xrocket ? opts.xrocket.url : "",
       };
 
-      let html = `<div class="tile-sub num" style="margin-bottom:10px;">Заказ #${data.order_id} · авто-подтверждение включено</div>`;
+      let html = `<div class="tile-sub num" style="margin-bottom:10px;">${tr("orderCreatedMeta", { orderId: data.order_id })}</div>`;
 
       if (method === "usdt" || method === "gram") {
         const coin = method === "gram" ? "GRAM" : "USDT";
         html += `<div id="tonDetailsBox"></div>`;
         html += `<div class="pay-list">
-          <button type="button" class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить перевод</button>
-          <button type="button" class="btn sec" style="width:100%;" onclick="stopOrderPolling();renderMethodPicker()">← Другой способ оплаты</button>
+          <button type="button" class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">${tr("btnCheckTransfer")}</button>
+          <button type="button" class="btn sec" style="width:100%;" onclick="stopOrderPolling();renderMethodPicker()">${tr("btnOtherPay")}</button>
           <div id="statusRes" class="inline-msg"></div>
         </div>`;
         body.innerHTML = html;
@@ -1411,16 +1874,16 @@
       } else {
         html += `<div class="pay-list">`;
         if (opts.coinso) {
-          html += `<button type="button" class="pay-row-btn sbp" onclick="openGatewayUrl(window._currentPayUrls.coinso)"><span class="pay-row-left">${flagSvg("ru")} <span>Оплатить СБП</span></span><span class="num">${opts.coinso.amount || data.product.amount} ₽</span></button>`;
+          html += `<button type="button" class="pay-row-btn sbp" onclick="openGatewayUrl(window._currentPayUrls.coinso)"><span class="pay-row-left">${flagSvg("ru")} <span>${tr("btnPaySbp")}</span></span><span class="num">${opts.coinso.amount || data.product.amount} ₽</span></button>`;
         }
         if (opts.cryptobot) {
-          html += `<button type="button" class="pay-row-btn" onclick="openGatewayUrl(window._currentPayUrls.cryptobot)"><span>💎 Оплатить через CryptoBot</span><span class="num">${opts.cryptobot.amount} USDT</span></button>`;
+          html += `<button type="button" class="pay-row-btn" onclick="openGatewayUrl(window._currentPayUrls.cryptobot)"><span>${tr("btnPayCbot")}</span><span class="num">${opts.cryptobot.amount} USDT</span></button>`;
         }
         if (opts.xrocket) {
-          html += `<button type="button" class="pay-row-btn" onclick="openGatewayUrl(window._currentPayUrls.xrocket)"><span>🚀 Оплатить через xRocket</span><span class="num">${opts.xrocket.amount} USDT</span></button>`;
+          html += `<button type="button" class="pay-row-btn" onclick="openGatewayUrl(window._currentPayUrls.xrocket)"><span>${tr("btnPayXr")}</span><span class="num">${opts.xrocket.amount} USDT</span></button>`;
         }
-        html += `<button type="button" class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">🔄 Проверить оплату</button>`;
-        html += `<button type="button" class="btn sec" style="width:100%;" onclick="stopOrderPolling();renderMethodPicker()">← Другой способ оплаты</button>`;
+        html += `<button type="button" class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">${tr("btnCheckPayment")}</button>`;
+        html += `<button type="button" class="btn sec" style="width:100%;" onclick="stopOrderPolling();renderMethodPicker()">${tr("btnOtherPay")}</button>`;
         html += `<div id="statusRes" class="inline-msg"></div></div>`;
         body.innerHTML = html;
       }
@@ -1436,7 +1899,7 @@
       if (!el) return;
       if (!silent) {
         el.className = "inline-msg";
-        el.textContent = "Проверяем платёж...";
+        el.textContent = tr("chkChecking");
       }
       try {
         const res = await fetch("/api/miniapp/order/status?order_id=" + encodeURIComponent(orderId), {
@@ -1451,15 +1914,15 @@
         if (data.status === "paid" || data.status === "completed") {
           stopOrderPolling();
           el.className = "inline-msg ok";
-          el.textContent = "✅ Оплачено! Проверьте чат с ботом.";
+          el.textContent = tr("chkPaidOk");
         } else if (!silent) {
           el.className = "inline-msg";
-          el.textContent = "⏳ Оплата пока не поступила.";
+          el.textContent = tr("chkWaiting");
         }
       } catch (_e) {
         if (!silent) {
           el.className = "inline-msg";
-          el.textContent = "⏳ Оплата пока не поступила.";
+          el.textContent = tr("chkWaiting");
         }
       }
     }
@@ -1471,7 +1934,7 @@
       const msgEl = document.getElementById("sellMsg");
       if (msgEl) {
         msgEl.className = "inline-msg";
-        msgEl.textContent = "Создаём заявку...";
+        msgEl.textContent = tr("sellCreating");
       }
       const res = await fetch("/api/miniapp/sell-stars", {
         method: "POST",
@@ -1481,6 +1944,7 @@
           uid: fallbackAuth.uid,
           un: fallbackAuth.un,
           sig: fallbackAuth.sig,
+          lang: appLang,
           stars_amount: qty,
           ton_wallet: wallet,
           phone: phone,
@@ -1490,7 +1954,7 @@
       if (!data.ok) {
         if (msgEl) {
           msgEl.className = "inline-msg err";
-          msgEl.textContent = data.error || "Ошибка оформления";
+          msgEl.textContent = data.error || tr("sellErr");
         }
         return;
       }
@@ -1498,7 +1962,7 @@
         tg.openInvoice(data.invoice_link, function(status) {
           if (status === "paid" && msgEl) {
             msgEl.className = "inline-msg ok";
-            msgEl.textContent = "Готово! Ожидайте " + data.payout_usdt + " USDT (5–20 мин).";
+            msgEl.textContent = tr("sellDone", { usdt: data.payout_usdt });
           }
         });
       } else {

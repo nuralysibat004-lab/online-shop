@@ -92,12 +92,19 @@ class BotDB:
                     user_id BIGINT PRIMARY KEY,
                     balance INTEGER DEFAULT 0,
                     referrer_id BIGINT DEFAULT NULL,
-                    username TEXT DEFAULT ''
+                    username TEXT DEFAULT '',
+                    lang TEXT DEFAULT ''
                 );
             """)
             self._run("""
                 CREATE TABLE IF NOT EXISTS completed_purchases (
                     user_id BIGINT PRIMARY KEY
+                );
+            """)
+            self._run("""
+                CREATE TABLE IF NOT EXISTS bot_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT DEFAULT ''
                 );
             """)
 
@@ -106,6 +113,7 @@ class BotDB:
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS balance INTEGER DEFAULT 0;",
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS referrer_id BIGINT DEFAULT NULL;",
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT DEFAULT '';",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT '';",
             ]:
                 try:
                     self._run(stmt)
@@ -207,16 +215,25 @@ class BotDB:
                     user_id INTEGER PRIMARY KEY,
                     balance INTEGER DEFAULT 0,
                     referrer_id INTEGER DEFAULT NULL,
-                    username TEXT DEFAULT ''
+                    username TEXT DEFAULT '',
+                    lang TEXT DEFAULT ''
                 );
             """)
             try:
                 cols = [r[1] for r in (self._run("PRAGMA table_info(users);", fetch="all") or [])]
                 if "username" not in cols:
                     self._run("ALTER TABLE users ADD COLUMN username TEXT DEFAULT '';")
+                if "lang" not in cols:
+                    self._run("ALTER TABLE users ADD COLUMN lang TEXT DEFAULT '';")
             except Exception:
                 pass
 
+            self._run("""
+                CREATE TABLE IF NOT EXISTS bot_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT DEFAULT ''
+                );
+            """)
             self._run("""
                 CREATE TABLE IF NOT EXISTS completed_purchases (
                     user_id INTEGER PRIMARY KEY
@@ -329,6 +346,61 @@ class BotDB:
             else "UPDATE users SET username = ? WHERE user_id = ?"
         )
         self._run(q, (clean_u, user_id))
+
+    def get_user_lang(self, user_id: int) -> str:
+        try:
+            q = (
+                "SELECT lang FROM users WHERE user_id = %s"
+                if self.is_postgres
+                else "SELECT lang FROM users WHERE user_id = ?"
+            )
+            row = self._run(q, (int(user_id),), fetch="one")
+            raw = str(row[0] or "").strip().lower() if row and row[0] else ""
+            if raw.startswith("ua"):
+                return "uk"
+            return raw if raw in ("ru", "en", "es", "uk") else ""
+        except Exception:
+            return ""
+
+    def set_user_lang(self, user_id: int, lang: str) -> str:
+        clean = str(lang or "").strip().lower()
+        if clean.startswith("ua"):
+            clean = "uk"
+        if clean not in ("ru", "en", "es", "uk"):
+            clean = "ru"
+        if not self.get_user(user_id):
+            self.add_user(user_id)
+        q = (
+            "UPDATE users SET lang = %s WHERE user_id = %s"
+            if self.is_postgres
+            else "UPDATE users SET lang = ? WHERE user_id = ?"
+        )
+        self._run(q, (clean, int(user_id)))
+        return clean
+
+    def get_setting(self, key: str, default: str = "") -> str:
+        try:
+            q = (
+                "SELECT value FROM bot_settings WHERE key = %s"
+                if self.is_postgres
+                else "SELECT value FROM bot_settings WHERE key = ?"
+            )
+            row = self._run(q, (str(key),), fetch="one")
+            return str(row[0]) if row and row[0] is not None else default
+        except Exception:
+            return default
+
+    def set_setting(self, key: str, value: str):
+        val = str(value if value is not None else "")
+        if self.is_postgres:
+            q = """
+                INSERT INTO bot_settings (key, value)
+                VALUES (%s, %s)
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+            """
+        else:
+            q = "INSERT OR REPLACE INTO bot_settings (key, value) VALUES (?, ?)"
+        self._run(q, (str(key), val))
 
     def resolve_user_id(self, target: str) -> int | None:
         raw = str(target or "").strip()

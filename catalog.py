@@ -283,12 +283,505 @@ DELIVERY_TEMPLATES = {
 }
 
 
-def get_product_info(prod_key: str) -> dict | None:
+def _norm_lang(lang: str | None) -> str:
+    s = str(lang or "ru").strip().lower().split("-")[0].split("_")[0]
+    if s in ("ua", "uk"):
+        return "uk"
+    return s if s in ("ru", "en", "es", "uk") else "ru"
+
+
+ESIM_COUNTRIES_L10N = {
+    "en": {
+        "turkey": {
+            "name": "🇹🇷 Turkey", "short": "Turkey",
+            "tag": "Install before flight",
+            "card_desc": "Turkey only · 4G/5G. Due to local regulations, install your eSIM at home before departure.",
+        },
+        "china": {
+            "name": "🇨🇳 China", "short": "China",
+            "tag": "No VPN needed",
+            "card_desc": "China only · Works without VPN: Google, Instagram, WhatsApp, Telegram & YouTube work right away.",
+        },
+        "thailand": {
+            "name": "🇹🇭 Thailand", "short": "Thailand",
+            "tag": "4G/5G + Hotspot",
+            "card_desc": "Thailand only (Phuket, Bangkok, Pattaya, Samui, etc.) · 4G/5G, Wi-Fi hotspot supported.",
+        },
+        "georgia": {
+            "name": "🇬🇪 Georgia", "short": "Georgia",
+            "tag": "4G/5G + Hotspot",
+            "card_desc": "Georgia only (Tbilisi, Batumi, Kutaisi, Gudauri, etc.) · 4G/5G, Wi-Fi hotspot supported.",
+        },
+        "vietnam": {
+            "name": "🇻🇳 Vietnam", "short": "Vietnam",
+            "tag": "4G/5G + Hotspot",
+            "card_desc": "Vietnam only (Nha Trang, Da Nang, Phu Quoc, Hanoi, etc.) · 4G/5G, Wi-Fi hotspot supported.",
+        },
+        "europe": {
+            "name": "🇪🇺 Europe + UK (28 countries)", "short": "Europe + UK",
+            "tag": "28 EU + UK",
+            "card_desc": "28 European countries & UK (France, Germany, Italy, Spain, Poland, Netherlands, UK, etc.) — one eSIM for the whole trip.",
+        },
+        "global": {
+            "name": "🌐 Global (199 countries)", "short": "Global 199",
+            "tag": "199 countries · Crypto",
+            "card_desc": "One eSIM works automatically in 199 countries worldwide (ideal for layovers and multi-country tours). Crypto only.",
+        },
+    },
+    "es": {
+        "turkey": {
+            "name": "🇹🇷 Turquía", "short": "Turquía",
+            "tag": "Instalar antes del vuelo",
+            "card_desc": "Solo Turquía · 4G/5G. Por normativa local, instala la eSIM en casa antes de volar.",
+        },
+        "china": {
+            "name": "🇨🇳 China", "short": "China",
+            "tag": "Sin VPN (YouTube/TG)",
+            "card_desc": "Solo China · Funciona sin VPN: Google, Instagram, WhatsApp, Telegram y YouTube disponibles.",
+        },
+        "thailand": {
+            "name": "🇹🇭 Tailandia", "short": "Tailandia",
+            "tag": "4G/5G + Hotspot",
+            "card_desc": "Solo Tailandia (Phuket, Bangkok, Pattaya, Samui, etc.) · 4G/5G, compartir Wi-Fi compatible.",
+        },
+        "georgia": {
+            "name": "🇬🇪 Georgia", "short": "Georgia",
+            "tag": "4G/5G + Hotspot",
+            "card_desc": "Solo Georgia (Tiflis, Batumi, Kutaisi, etc.) · 4G/5G, compartir Wi-Fi compatible.",
+        },
+        "vietnam": {
+            "name": "🇻🇳 Vietnam", "short": "Vietnam",
+            "tag": "4G/5G + Hotspot",
+            "card_desc": "Solo Vietnam (Nha Trang, Da Nang, Phu Quoc, Hanói, etc.) · 4G/5G, compartir Wi-Fi compatible.",
+        },
+        "europe": {
+            "name": "🇪🇺 Europa + UK (28 países)", "short": "Europa + UK",
+            "tag": "28 UE + UK",
+            "card_desc": "28 países de Europa y Reino Unido (Francia, Alemania, Italia, España, Polonia, Países Bajos, UK, etc.) — una sola eSIM.",
+        },
+        "global": {
+            "name": "🌐 Global (199 países)", "short": "Global 199",
+            "tag": "199 países · Cripto",
+            "card_desc": "Una eSIM funciona automáticamente en 199 países (ideal para escalas y tours). Pago solo en cripto.",
+        },
+    },
+    "uk": {
+        "turkey": {
+            "name": "🇹🇷 Туреччина", "short": "Туреччина",
+            "tag": "Встановити до вильоту",
+            "card_desc": "Лише Туреччина · 4G/5G. Через місцеві правила встановіть eSIM вдома до вильоту.",
+        },
+        "china": {
+            "name": "🇨🇳 Китай", "short": "Китай",
+            "tag": "Без VPN (YouTube/TG)",
+            "card_desc": "Лише Китай · Працює без VPN: Google, Instagram, WhatsApp, Telegram та YouTube доступні одразу.",
+        },
+        "thailand": {
+            "name": "🇹🇭 Таїланд", "short": "Таїланд",
+            "tag": "4G/5G + Wi-Fi роздача",
+            "card_desc": "Лише Таїланд (Пхукет, Бангкок, Паттайя, Самуї тощо) · 4G/5G, роздача Wi-Fi працює.",
+        },
+        "georgia": {
+            "name": "🇬🇪 Грузія", "short": "Грузія",
+            "tag": "4G/5G + Wi-Fi роздача",
+            "card_desc": "Лише Грузія (Тбілісі, Батумі, Кутаїсі, Гудаурі тощо) · 4G/5G, роздача Wi-Fi працює.",
+        },
+        "vietnam": {
+            "name": "🇻🇳 В'єтнам", "short": "В'єтнам",
+            "tag": "4G/5G + Wi-Fi роздача",
+            "card_desc": "Лише В'єтнам (Нячанг, Дананг, Фукуок, Ханой тощо) · 4G/5G, роздача Wi-Fi працює.",
+        },
+        "europe": {
+            "name": "🇪🇺 Європа + UK (28 країн)", "short": "Європа + UK",
+            "tag": "28 країн ЄС + UK",
+            "card_desc": "28 країн Європи та Велика Британія (Франція, Німеччина, Італія, Іспанія, Польща, Нідерланди, UK тощо) — одна eSIM.",
+        },
+        "global": {
+            "name": "🌐 Global (199 країн)", "short": "Global 199",
+            "tag": "199 країн · Крипта",
+            "card_desc": "Одна eSIM автоматично працює у 199 країнах світу (ідеально для пересадок і турів). Лише крипта.",
+        },
+    },
+}
+
+ESIM_CARD_GUIDE_L10N = {
+    "en": [
+        "📶 Data only 4G/5G (no phone number, calls or SMS); your primary SIM keeps working, Wi-Fi hotspot supported.",
+        "📱 Check before purchase: dial *#06# (must show EID) or check «Add eSIM» in settings (carrier-unlocked phone).",
+        "⏱ Validity starts on first network connection abroad (install QR beforehand). Do not delete eSIM before trip ends.",
+        "🔌 How to connect: 1) Scan QR on Wi-Fi → 2) Enable eSIM for mobile data → 3) Turn on «Data Roaming» upon arrival.",
+    ],
+    "es": [
+        "📶 Solo datos 4G/5G (sin número, llamadas ni SMS); tu SIM principal sigue funcionando y soporta hotspot.",
+        "📱 Verifica antes de comprar: marca *#06# (debe aparecer EID) o revisa «Añadir eSIM» en ajustes (teléfono libre).",
+        "⏱ El plazo inicia al conectarse por primera vez en el país destino (instala antes). No borres la eSIM.",
+        "🔌 Conexión: 1) Escanea el QR por Wi-Fi → 2) Activa eSIM para datos → 3) Activa «Itinerancia de datos» al llegar.",
+    ],
+    "uk": [
+        "📶 Лише інтернет 4G/5G (без номера, дзвінків і SMS); основна SIM працює далі, роздача Wi-Fi підтримується.",
+        "📱 Перевірка до покупки: наберіть *#06# (має бути рядок EID) або перевірте «Додати eSIM» у налаштуваннях.",
+        "⏱ Термін починається з першого підключення до мережі в країні подорожі. Не видаляйте eSIM до кінця поїздки.",
+        "🔌 Як підключити: 1) Відскануйте QR по Wi-Fi → 2) Увімкніть eSIM для даних → 3) Увімкніть «Роумінг даних».",
+    ],
+}
+
+VPN_CARD_GUIDE_L10N = {
+    "en": [
+        "📲 Download app: iOS — V2Box or Streisand · Android — v2rayNG or Hiddify · Windows / Mac — Hiddify or Nekoray.",
+        "🔑 Right after payment the bot sends your access key (vless://) with instructions — copy it and tap «Import from clipboard».",
+        "🛡 Server: Netherlands (Amsterdam) · Unlimited traffic · Up to 2 devices simultaneously.",
+    ],
+    "es": [
+        "📲 Descarga la app: iOS — V2Box o Streisand · Android — v2rayNG o Hiddify · Windows / Mac — Hiddify o Nekoray.",
+        "🔑 Tras pagar, el bot envía tu clave (vless://) e instrucciones — cópiala y pulsa «Importar desde portapapeles».",
+        "🛡 Servidor: Países Bajos (Ámsterdam) · Tráfico ilimitado · Hasta 2 dispositivos a la vez.",
+    ],
+    "uk": [
+        "📲 Завантажте додаток: iOS — V2Box або Streisand · Android — v2rayNG або Hiddify · Windows / Mac — Hiddify або Nekoray.",
+        "🔑 Одразу після оплати бот надішле ключ доступу (vless://) з інструкцією — скопіюйте та натисніть «Додати з буфера».",
+        "🛡 Сервер: Нідерланди (Амстердам) · Безлімітний трафік · Ліміт: до 2 пристроїв одночасно.",
+    ],
+}
+
+DELIVERY_TEMPLATES_L10N = {
+    "en": {
+        "yt": (
+            "🎉 <b>YouTube Premium (1 month) — guide before accepting the invite:</b>\n\n"
+            "<blockquote>1. Your account must have no active YouTube Premium or other family group in the past 12 months.\n"
+            "2. If you previously used another region — close old payment profiles (<code>pay.google.com</code> ➔ Settings ➔ Close payments profile).\n"
+            "3. Connect VPN to the family country (usually <b>Bangladesh / Turkey / Kazakhstan</b>) and accept the invite via email.</blockquote>\n\n"
+            "<i>⚠️ Leaving the family group early voids the 30-day warranty. Support: @bull9bull.</i>"
+        ),
+        "sp": (
+            "🎧 <b>Spotify Premium (1 month) activated!</b>\n\n"
+            "<blockquote>Subscription is active for 30 days. Restart the Spotify app to refresh your account status.</blockquote>\n\n"
+            "<i>If it doesn't show right away, contact @bull9bull.</i>"
+        ),
+        "nf": (
+            "🍿 <b>Netflix Basic (1 month) is ready!</b>\n\n"
+            "<blockquote>Do not change the password/email or add extra devices (Basic plan — 1 screen, 720p).</blockquote>\n\n"
+            "<i>An admin will send your login details next.</i>"
+        ),
+        "vpn": (
+            "🛡 <b>Your VPN (Netherlands · Amsterdam) — setup guide:</b>\n\n"
+            "<blockquote>1. Download the app:\n"
+            "• iOS: <b>V2Box</b> or <b>Streisand</b>\n"
+            "• Android: <b>v2rayNG</b> or <b>Hiddify</b>\n"
+            "• Windows / Mac: <b>Hiddify</b> or <b>Nekoray</b>\n"
+            "2. Copy the access key (above or in the next message) and tap «Import from clipboard».\n"
+            "3. Limit: <b>up to 2 devices</b> simultaneously.</blockquote>"
+        ),
+        "esim": (
+            "🌍 <b>Your eSIM is ready to install!</b>\n\n"
+            "<blockquote>• Includes <b>mobile data only</b> (no phone number).\n"
+            "• <b>iPhone:</b> Settings ➔ Cellular ➔ Add eSIM ➔ Scan QR code.\n"
+            "• <b>Android:</b> Settings ➔ Connections ➔ SIM Manager ➔ Add eSIM.\n"
+            "• Turn on <b>Data Roaming</b> for this eSIM once you arrive.</blockquote>"
+        ),
+    },
+    "es": {
+        "yt": (
+            "🎉 <b>YouTube Premium (1 mes) — instrucciones antes de aceptar:</b>\n\n"
+            "<blockquote>1. La cuenta no debe tener suscripción activa ni grupo familiar en los últimos 12 meses.\n"
+            "2. Si usaste otro país, cierra perfiles antiguos en <code>pay.google.com</code> ➔ Ajustes.\n"
+            "3. Activa una VPN del país del grupo familiar y acepta la invitación en tu correo.</blockquote>\n\n"
+            "<i>⚠️ Salir del grupo antes de tiempo anula la garantía de 30 días. Soporte: @bull9bull.</i>"
+        ),
+        "sp": (
+            "🎧 <b>¡Spotify Premium (1 mes) activado!</b>\n\n"
+            "<blockquote>Suscripción activa por 30 días. Reinicia la app de Spotify para actualizar tu cuenta.</blockquote>\n\n"
+            "<i>¿Dudas? Escribe a @bull9bull.</i>"
+        ),
+        "nf": (
+            "🍿 <b>¡Netflix Basic (1 mes) listo!</b>\n\n"
+            "<blockquote>No cambies contraseña/correo ni añadas dispositivos extra (plan Basic — 1 pantalla, 720p).</blockquote>\n\n"
+            "<i>El administrador te enviará los datos de acceso a continuación.</i>"
+        ),
+        "vpn": (
+            "🛡 <b>Tu VPN (Países Bajos · Ámsterdam) — guía rápida:</b>\n\n"
+            "<blockquote>1. Descarga la app:\n"
+            "• iOS: <b>V2Box</b> o <b>Streisand</b>\n"
+            "• Android: <b>v2rayNG</b> o <b>Hiddify</b>\n"
+            "• Windows / Mac: <b>Hiddify</b> o <b>Nekoray</b>\n"
+            "2. Copia la clave de acceso y pulsa «Importar desde portapapeles».\n"
+            "3. Límite: <b>hasta 2 dispositivos</b> a la vez.</blockquote>"
+        ),
+        "esim": (
+            "🌍 <b>¡Tu eSIM está lista para instalar!</b>\n\n"
+            "<blockquote>• Incluye <b>solo datos móviles</b> (sin número telefónico).\n"
+            "• <b>iPhone:</b> Ajustes ➔ Datos móviles ➔ Añadir eSIM ➔ Escanear QR.\n"
+            "• <b>Android:</b> Ajustes ➔ Conexiones ➔ Gestor SIM ➔ Añadir eSIM.\n"
+            "• Activa <b>Itinerancia de datos</b> al llegar a destino.</blockquote>"
+        ),
+    },
+    "uk": {
+        "yt": (
+            "🎉 <b>YouTube Premium (1 місяць) — інструкція перед прийняттям запрошення:</b>\n\n"
+            "<blockquote>1. На акаунті не повинно бути активної підписки або іншої сімейної групи за останні 12 місяців.\n"
+            "2. Якщо раніше була інша країна — закрийте старі платіжні профілі (<code>pay.google.com</code> ➔ Налаштування).\n"
+            "3. Увімкніть VPN країни сімейної групи та прийміть запрошення з вашої пошти.</blockquote>\n\n"
+            "<i>⚠️ Самостійний вихід із сім'ї раніше терміну анулює гарантію (30 днів). Питання — @bull9bull.</i>"
+        ),
+        "sp": (
+            "🎧 <b>Spotify Premium (1 місяць) активовано!</b>\n\n"
+            "<blockquote>Підписку підключено на 30 днів. Перезапустіть додаток Spotify, щоб оновився статус акаунту.</blockquote>\n\n"
+            "<i>Якщо не відобразилась одразу — напишіть @bull9bull.</i>"
+        ),
+        "nf": (
+            "🍿 <b>Netflix Basic (1 місяць) готовий до видачі!</b>\n\n"
+            "<blockquote>Не змінюйте пароль/пошту і не додавайте зайві пристрої (тариф Basic — 1 екран, 720p).</blockquote>\n\n"
+            "<i>Адміністратор надішле дані входу наступним повідомленням.</i>"
+        ),
+        "vpn": (
+            "🛡 <b>Ваш VPN (Нідерланди · Амстердам) — інструкція з підключення:</b>\n\n"
+            "<blockquote>1. Завантажте додаток:\n"
+            "• iOS: <b>V2Box</b> або <b>Streisand</b>\n"
+            "• Android: <b>v2rayNG</b> або <b>Hiddify</b>\n"
+            "• Windows / Mac: <b>Hiddify</b> або <b>Nekoray</b>\n"
+            "2. Скопіюйте ключ доступу (вище або в наступному повідомленні) та натисніть «Додати з буфера».\n"
+            "3. Ліміт: <b>до 2 пристроїв</b> одночасно.</blockquote>"
+        ),
+        "esim": (
+            "🌍 <b>Ваша eSIM готова до встановлення!</b>\n\n"
+            "<blockquote>• Включено <b>лише інтернет-трафік</b> (без номера телефону).\n"
+            "• <b>iPhone:</b> Параметри ➔ Стільникові дані ➔ Додати eSIM ➔ Сканувати QR-код.\n"
+            "• <b>Android:</b> Налаштування ➔ Підключення ➔ Диспетчер SIM ➔ Додати eSIM.\n"
+            "• Після прильоту увімкніть <b>Роумінг даних</b> для цієї eSIM.</blockquote>"
+        ),
+    },
+}
+
+PRODUCT_L10N = {
+    "en": {
+        "prod_prem_3": {"title": "Telegram Premium (3 months)"},
+        "prod_prem_6": {"title": "Telegram Premium (6 months)"},
+        "prod_prem_12": {"title": "Telegram Premium (12 months)"},
+        "prod_vpn_1": {"title": "VPN Netherlands (Amsterdam) · 1 month", "note": "Up to 2 devices · unlimited traffic · Auto (1–5 min)"},
+        "prod_vpn_3": {"title": "VPN Netherlands (Amsterdam) · 3 months", "note": "Up to 2 devices · unlimited traffic · Auto (1–5 min)"},
+        "prod_vpn_6": {"title": "VPN Netherlands (Amsterdam) · 6 months", "note": "Up to 2 devices · unlimited traffic · Auto (1–5 min)"},
+        "prod_sub_yt_1": {
+            "title": "YouTube Premium · 1 month (Family Invite)",
+            "eta_label": "15–60 min (09:00–19:00 MSK)",
+            "input_prompt": "Enter your Google email (@gmail.com) and specify: first time or renewal",
+            "note": "15–60 min during business hours (09:00–19:00 MSK, up to 12h max). Off-hours orders done next morning.",
+            "card_summary": "Ad-free + YouTube Music · On your @gmail.com",
+            "card_guide": [
+                "🎬 Ad-free YouTube, background play, offline downloads + YouTube Music.",
+                "⏰ Delivery: 15–60 min during hours (09:00–19:00 MSK, max 12h).",
+                "📧 Need @gmail.com. First-time: no other family group in past 12 months. Renewal: stay in current family until reply!",
+                "🔌 Accepting invite: close old payment profiles (pay.google.com), use family country VPN, and accept.",
+                "⚠️ Leaving the family group early voids the 30-day warranty.",
+            ],
+        },
+        "prod_sub_sp_1": {
+            "title": "Spotify Premium · 1 month (Individual)",
+            "eta_label": "1–15 min (up to 4h)",
+            "input_prompt": "Enter your Spotify email and password",
+            "note": "Usually 1–15 min (up to 4h). Activated directly on your account.",
+            "card_summary": "Ad-free music + offline · Personal account",
+            "card_guide": [
+                "🎧 Ad-free music, offline downloads, podcasts, 320 kbps audio for 30 days.",
+                "🔐 Activated directly on your personal Spotify account (email & password required).",
+                "⚡ Shows up immediately after activation; VPN may be needed in restricted regions.",
+            ],
+        },
+        "prod_sub_nf_1": {
+            "title": "Netflix Basic · 1 month (1 screen)",
+            "eta_label": "1–15 min (up to 4h)",
+            "input_prompt": "Enter Netflix email & password (or email & desired password for new)",
+            "note": "Usually 1–15 min (up to 4h). Personal or new account.",
+            "card_summary": "1 screen (720p) · Personal or new account",
+            "card_guide": [
+                "🍿 Full Netflix catalog for 30 days (Basic plan: 1 device, 720p).",
+                "🔐 Activate on your personal account or create a fresh one.",
+                "⚠️ Do not change email/password or add extra devices.",
+            ],
+        },
+        "prod_esim_turkey_7d_1gb": {"title": "eSIM Turkey · 7 days · 1 GB"},
+        "prod_esim_turkey_15d_3gb": {"title": "eSIM Turkey · 15 days · 3 GB"},
+        "prod_esim_turkey_30d_3gb": {"title": "eSIM Turkey · 30 days · 3 GB"},
+        "prod_esim_china_7d_1gb": {"title": "eSIM China · 7 days · 1 GB"},
+        "prod_esim_china_15d_3gb": {"title": "eSIM China · 15 days · 3 GB"},
+        "prod_esim_thailand_7d_1gb": {"title": "eSIM Thailand · 7 days · 1 GB"},
+        "prod_esim_thailand_30d_3gb": {"title": "eSIM Thailand · 30 days · 3 GB"},
+        "prod_esim_georgia_7d_1gb": {"title": "eSIM Georgia · 7 days · 1 GB"},
+        "prod_esim_georgia_15d_3gb": {"title": "eSIM Georgia · 15 days · 3 GB"},
+        "prod_esim_vietnam_7d_1gb": {"title": "eSIM Vietnam · 7 days · 1 GB"},
+        "prod_esim_vietnam_15d_3gb": {"title": "eSIM Vietnam · 15 days · 3 GB"},
+        "prod_esim_europe_7d_1gb": {"title": "eSIM Europe + UK (28 countries) · 7 days · 1 GB"},
+        "prod_esim_europe_15d_2gb": {"title": "eSIM Europe + UK (28 countries) · 15 days · 2 GB"},
+        "prod_esim_europe_30d_3gb": {"title": "eSIM Europe + UK (28 countries) · 30 days · 3 GB"},
+        "prod_esim_global_7d_1gb": {"title": "eSIM Global (199 countries) · 7 days · 1 GB"},
+        "prod_esim_global_30d_3gb": {"title": "eSIM Global (199 countries) · 30 days · 3 GB"},
+    },
+    "es": {
+        "prod_prem_3": {"title": "Telegram Premium (3 meses)"},
+        "prod_prem_6": {"title": "Telegram Premium (6 meses)"},
+        "prod_prem_12": {"title": "Telegram Premium (12 meses)"},
+        "prod_vpn_1": {"title": "VPN Países Bajos (Ámsterdam) · 1 mes", "note": "Hasta 2 dispositivos · tráfico ilimitado · Auto (1–5 min)"},
+        "prod_vpn_3": {"title": "VPN Países Bajos (Ámsterdam) · 3 meses", "note": "Hasta 2 dispositivos · tráfico ilimitado · Auto (1–5 min)"},
+        "prod_vpn_6": {"title": "VPN Países Bajos (Ámsterdam) · 6 meses", "note": "Hasta 2 dispositivos · tráfico ilimitado · Auto (1–5 min)"},
+        "prod_sub_yt_1": {
+            "title": "YouTube Premium · 1 mes (Invitación familiar)",
+            "eta_label": "15–60 min (09:00–19:00 MSK)",
+            "input_prompt": "Escribe tu correo (@gmail.com) e indica: primera vez o renovación",
+            "note": "15–60 min en horario laboral (09:00–19:00 MSK).",
+            "card_summary": "Sin anuncios + YouTube Music · En tu @gmail.com",
+            "card_guide": [
+                "🎬 YouTube sin anuncios, reproducción en segundo plano, descargas + YouTube Music.",
+                "⏰ Entrega: 15–60 min en horario laboral (09:00–19:00 MSK, máx. 12h).",
+                "📧 Requiere @gmail.com. Primera vez: sin otro grupo familiar en los últimos 12 meses.",
+                "🔌 Al aceptar: cierra perfiles antiguos en pay.google.com y usa VPN del país de la familia.",
+                "⚠️ Salir del grupo antes de tiempo anula la garantía de 30 días.",
+            ],
+        },
+        "prod_sub_sp_1": {
+            "title": "Spotify Premium · 1 mes (Individual)",
+            "eta_label": "1–15 min (hasta 4h)",
+            "input_prompt": "Escribe tu correo y contraseña de Spotify",
+            "note": "Normalmente 1–15 min (hasta 4h). En tu cuenta personal.",
+            "card_summary": "Música sin anuncios + offline · Cuenta personal",
+            "card_guide": [
+                "🎧 Música sin anuncios, modo offline, podcasts y audio 320 kbps durante 30 días.",
+                "🔐 Activación directa en tu cuenta personal de Spotify.",
+                "⚡ Visible inmediatamente tras la activación.",
+            ],
+        },
+        "prod_sub_nf_1": {
+            "title": "Netflix Basic · 1 mes (1 pantalla)",
+            "eta_label": "1–15 min (hasta 4h)",
+            "input_prompt": "Escribe correo y contraseña de Netflix (o deseada para cuenta nueva)",
+            "note": "Normalmente 1–15 min (hasta 4h). Cuenta personal o nueva.",
+            "card_summary": "1 pantalla (720p) · Cuenta personal o nueva",
+            "card_guide": [
+                "🍿 Catálogo completo de Netflix por 30 días (Plan Basic: 1 dispositivo, 720p).",
+                "🔐 Se activa en tu cuenta personal o creamos una nueva.",
+                "⚠️ No cambies correo/contraseña ni añadas dispositivos extra.",
+            ],
+        },
+        "prod_esim_turkey_7d_1gb": {"title": "eSIM Turquía · 7 días · 1 GB"},
+        "prod_esim_turkey_15d_3gb": {"title": "eSIM Turquía · 15 días · 3 GB"},
+        "prod_esim_turkey_30d_3gb": {"title": "eSIM Turquía · 30 días · 3 GB"},
+        "prod_esim_china_7d_1gb": {"title": "eSIM China · 7 días · 1 GB"},
+        "prod_esim_china_15d_3gb": {"title": "eSIM China · 15 días · 3 GB"},
+        "prod_esim_thailand_7d_1gb": {"title": "eSIM Tailandia · 7 días · 1 GB"},
+        "prod_esim_thailand_30d_3gb": {"title": "eSIM Tailandia · 30 días · 3 GB"},
+        "prod_esim_georgia_7d_1gb": {"title": "eSIM Georgia · 7 días · 1 GB"},
+        "prod_esim_georgia_15d_3gb": {"title": "eSIM Georgia · 15 días · 3 GB"},
+        "prod_esim_vietnam_7d_1gb": {"title": "eSIM Vietnam · 7 días · 1 GB"},
+        "prod_esim_vietnam_15d_3gb": {"title": "eSIM Vietnam · 15 días · 3 GB"},
+        "prod_esim_europe_7d_1gb": {"title": "eSIM Europa + UK (28 países) · 7 días · 1 GB"},
+        "prod_esim_europe_15d_2gb": {"title": "eSIM Europa + UK (28 países) · 15 días · 2 GB"},
+        "prod_esim_europe_30d_3gb": {"title": "eSIM Europa + UK (28 países) · 30 días · 3 GB"},
+        "prod_esim_global_7d_1gb": {"title": "eSIM Global (199 países) · 7 días · 1 GB"},
+        "prod_esim_global_30d_3gb": {"title": "eSIM Global (199 países) · 30 días · 3 GB"},
+    },
+    "uk": {
+        "prod_prem_3": {"title": "Telegram Premium (3 місяці)"},
+        "prod_prem_6": {"title": "Telegram Premium (6 місяців)"},
+        "prod_prem_12": {"title": "Telegram Premium (12 місяців)"},
+        "prod_vpn_1": {"title": "VPN Нідерланди (Амстердам) · 1 місяць", "note": "До 2 пристроїв · безліміт · Автомат (1–5 хв)"},
+        "prod_vpn_3": {"title": "VPN Нідерланди (Амстердам) · 3 місяці", "note": "До 2 пристроїв · безліміт · Автомат (1–5 хв)"},
+        "prod_vpn_6": {"title": "VPN Нідерланди (Амстердам) · 6 місяців", "note": "До 2 пристроїв · безліміт · Автомат (1–5 хв)"},
+        "prod_sub_yt_1": {
+            "title": "YouTube Premium · 1 місяць (Сімейний інвайт)",
+            "eta_label": "15–60 хв (09:00–19:00 МСК)",
+            "input_prompt": "Введіть пошту Google (@gmail.com) та уточніть: перша підписка чи продовження",
+            "note": "15–60 хв у робочий час (09:00–19:00 МСК, до 12 год макс.).",
+            "card_summary": "Без реклами + YouTube Music · На ваш @gmail.com",
+            "card_guide": [
+                "🎬 YouTube без реклами, фоновий режим, офлайн + YouTube Music.",
+                "⏰ Час видачі: 15–60 хв у робочий час (09:00–19:00 МСК, до 12 год).",
+                "📧 Потрібен @gmail.com. Для першої підписки — без іншої сім'ї за останні 12 міс.",
+                "🔌 Прийняття інвайту: закрийте старі платіжні профілі (pay.google.com) та увімкніть VPN країни сім'ї.",
+                "⚠️ Самостійний вихід із сімейної групи анулює гарантію (30 днів).",
+            ],
+        },
+        "prod_sub_sp_1": {
+            "title": "Spotify Premium · 1 місяць (Індивідуальна)",
+            "eta_label": "1–15 хв (до 4 год)",
+            "input_prompt": "Введіть пошту та пароль від Spotify",
+            "note": "Зазвичай 1–15 хв (до 4 годин). Підключення на ваш акаунт.",
+            "card_summary": "Музика без реклами + офлайн · Особистий акаунт",
+            "card_guide": [
+                "🎧 Музика без реклами, офлайн-завантаження, подкасти та звук 320 кбіт/с на 30 днів.",
+                "🔐 Підключення напряму на ваш особистий акаунт Spotify (пошта та пароль).",
+                "⚡ Підписка з'являється одразу після активації.",
+            ],
+        },
+        "prod_sub_nf_1": {
+            "title": "Netflix Basic · 1 місяць (1 екран)",
+            "eta_label": "1–15 хв (до 4 год)",
+            "input_prompt": "Введіть пошту та пароль Netflix (або бажаний пароль для нового)",
+            "note": "Зазвичай 1–15 хв (до 4 годин). На особистий або новий акаунт.",
+            "card_summary": "1 екран (720p) · Особистий або новий акаунт",
+            "card_guide": [
+                "🍿 Повний каталог Netflix на 30 днів (тариф Basic: 1 пристрій, якість 720p).",
+                "🔐 Активація на ваш акаунт або створення нового за вашими даними.",
+                "⚠️ Не змінюйте пошту/пароль і не додавайте зайві пристрої.",
+            ],
+        },
+        "prod_esim_turkey_7d_1gb": {"title": "eSIM Туреччина · 7 днів · 1 ГБ"},
+        "prod_esim_turkey_15d_3gb": {"title": "eSIM Туреччина · 15 днів · 3 ГБ"},
+        "prod_esim_turkey_30d_3gb": {"title": "eSIM Туреччина · 30 днів · 3 ГБ"},
+        "prod_esim_china_7d_1gb": {"title": "eSIM Китай · 7 днів · 1 ГБ"},
+        "prod_esim_china_15d_3gb": {"title": "eSIM Китай · 15 днів · 3 ГБ"},
+        "prod_esim_thailand_7d_1gb": {"title": "eSIM Таїланд · 7 днів · 1 ГБ"},
+        "prod_esim_thailand_30d_3gb": {"title": "eSIM Таїланд · 30 днів · 3 ГБ"},
+        "prod_esim_georgia_7d_1gb": {"title": "eSIM Грузія · 7 днів · 1 ГБ"},
+        "prod_esim_georgia_15d_3gb": {"title": "eSIM Грузія · 15 днів · 3 ГБ"},
+        "prod_esim_vietnam_7d_1gb": {"title": "eSIM В'єтнам · 7 днів · 1 ГБ"},
+        "prod_esim_vietnam_15d_3gb": {"title": "eSIM В'єтнам · 15 днів · 3 ГБ"},
+        "prod_esim_europe_7d_1gb": {"title": "eSIM Європа + UK (28 країн) · 7 днів · 1 ГБ"},
+        "prod_esim_europe_15d_2gb": {"title": "eSIM Європа + UK (28 країн) · 15 днів · 2 ГБ"},
+        "prod_esim_europe_30d_3gb": {"title": "eSIM Європа + UK (28 країн) · 30 днів · 3 ГБ"},
+        "prod_esim_global_7d_1gb": {"title": "eSIM Global (199 країн) · 7 днів · 1 ГБ"},
+        "prod_esim_global_30d_3gb": {"title": "eSIM Global (199 країн) · 30 днів · 3 ГБ"},
+    },
+}
+
+
+def get_esim_countries(lang: str = "ru") -> dict:
+    l = _norm_lang(lang)
+    ov_map = ESIM_COUNTRIES_L10N.get(l, {})
+    res = {}
+    for code, data in ESIM_COUNTRIES.items():
+        merged = dict(data)
+        if code in ov_map:
+            merged.update(ov_map[code])
+        res[code] = merged
+    return res
+
+
+def get_esim_card_guide(lang: str = "ru") -> list[str]:
+    l = _norm_lang(lang)
+    return list(ESIM_CARD_GUIDE_L10N.get(l) or ESIM_CARD_GUIDE)
+
+
+def get_vpn_card_guide(lang: str = "ru") -> list[str]:
+    l = _norm_lang(lang)
+    return list(VPN_CARD_GUIDE_L10N.get(l) or VPN_CARD_GUIDE)
+
+
+def get_delivery_template(tpl_key: str, lang: str = "ru") -> dict:
+    l = _norm_lang(lang)
+    base = DELIVERY_TEMPLATES.get(tpl_key, {"btn": tpl_key, "text": ""})
+    loc_text = DELIVERY_TEMPLATES_L10N.get(l, {}).get(tpl_key)
+    return {"btn": base.get("btn", tpl_key), "text": loc_text or base.get("text", "")}
+
+
+def get_product_info(prod_key: str, lang: str = "ru") -> dict | None:
     base = PRICES.get(prod_key)
     if not base:
         return None
     item = dict(base)
+    l = _norm_lang(lang)
+    if l != "ru":
+        ov = PRODUCT_L10N.get(l, {}).get(prod_key)
+        if ov:
+            item.update(ov)
     if is_test_prices_active():
+        test_lbl = "TEST" if l == "en" else ("PRUEBA" if l == "es" else "ТЕСТ")
         item["is_test_price"] = True
         item["usdt"] = 0.01
         if not item.get("crypto_only") and float(item.get("amount") or 0) > 0:
@@ -296,30 +789,32 @@ def get_product_info(prod_key: str) -> dict | None:
             item["crypto_rub"] = 1
         if item.get("type") == "stars":
             item["quantity"] = 1
-            item["title"] = f"{item['title']} [ТЕСТ · 1⭐]"
+            item["title"] = f"{item['title']} [{test_lbl} · 1⭐]"
         else:
-            item["title"] = f"{item['title']} [ТЕСТ]"
+            item["title"] = f"{item['title']} [{test_lbl}]"
     return item
 
 
-def get_esim_products_by_country(country_code: str) -> list[tuple[str, dict]]:
-    return [
-        (k, v)
-        for k, v in PRICES.items()
-        if v.get("type") == "esim" and v.get("country") == country_code
-    ]
+def get_esim_products_by_country(country_code: str, lang: str = "ru") -> list[tuple[str, dict]]:
+    out = []
+    for k, v in PRICES.items():
+        if v.get("type") == "esim" and v.get("country") == country_code:
+            out.append((k, get_product_info(k, lang=lang) or dict(v)))
+    return out
 
 
-def get_miniapp_catalog() -> dict:
+def get_miniapp_catalog(lang: str = "ru") -> dict:
+    l = _norm_lang(lang)
     items = []
     for key in PRICES.keys():
-        prod = get_product_info(key)
+        prod = get_product_info(key, lang=l)
         if prod:
             items.append({"key": key, **prod})
     return {
-        "countries": ESIM_COUNTRIES,
-        "esim_guide": ESIM_CARD_GUIDE,
-        "vpn_guide": VPN_CARD_GUIDE,
+        "lang": l,
+        "countries": get_esim_countries(l),
+        "esim_guide": get_esim_card_guide(l),
+        "vpn_guide": get_vpn_card_guide(l),
         "products": items,
         "test_mode": is_test_prices_active(),
     }

@@ -33,11 +33,13 @@ from handlers import (
     complete_draft_verification,
     create_unified_checkout_data,
     cryptopay,
+    get_effective_lang,
     handle_coinso_webhook,
     handle_xrocket_webhook,
     process_successful_gateway_payment,
     rt,
 )
+from i18n import normalize_lang, t
 from payments import (
     check_coinso_status,
     check_ton_direct_transfer,
@@ -100,6 +102,21 @@ def resolve_webapp_user(init_data: str, uid_raw="", un_raw: str = "", sig_raw: s
     if verified and verified.get("user", {}).get("id"):
         return verified
     return verify_webapp_fallback_auth(uid_raw, un_raw, sig_raw)
+
+
+def _resolve_req_lang(lang_raw: str = "", uid_raw="", user_obj: dict | None = None) -> str:
+    explicit = normalize_lang(lang_raw, "")
+    if explicit:
+        return explicit
+    uid_val = None
+    try:
+        cand = (user_obj or {}).get("id") or uid_raw
+        if cand is not None and str(cand).strip().isdigit():
+            uid_val = int(str(cand).strip())
+    except Exception:
+        uid_val = None
+    tg_code = str((user_obj or {}).get("language_code") or "")
+    return get_effective_lang(uid_val, tg_code)
 
 
 def _captcha_secret_key() -> bytes:
@@ -188,8 +205,12 @@ async def start_web_server(bot: Bot):
     async def api_miniapp_captcha(_request: web.Request):
         return web.json_response(issue_miniapp_captcha())
 
-    async def api_miniapp_catalog(_request: web.Request):
-        cat = get_miniapp_catalog()
+    async def api_miniapp_catalog(request: web.Request):
+        req_lang = _resolve_req_lang(
+            str(request.query.get("lang") or ""),
+            request.query.get("uid") or "",
+        )
+        cat = get_miniapp_catalog(lang=req_lang)
         ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 0.95
         cat["gateways"] = {
             "coinso": is_coinso_configured(),
@@ -219,6 +240,7 @@ async def start_web_server(bot: Bot):
         except Exception:
             return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
 
+        req_lang = _resolve_req_lang(str(body.get("lang") or ""), body.get("uid") or "")
         init_data = str(body.get("initData") or "")
         verified = resolve_webapp_user(
             init_data,
@@ -227,19 +249,21 @@ async def start_web_server(bot: Bot):
             str(body.get("sig") or ""),
         )
         if not verified or not verified.get("user", {}).get("id"):
-            return web.json_response({"ok": False, "error": "Откройте витрину через /start в Telegram-боте"}, status=401)
-
-        if not verify_miniapp_captcha(str(body.get("captcha_token") or "")):
-            return web.json_response({"ok": False, "error": "Пройдите автоматическую проверку безопасности"}, status=400)
+            return web.json_response({"ok": False, "error": t(req_lang, "api_open_from_bot")}, status=401)
 
         user_obj = verified["user"]
+        req_lang = _resolve_req_lang(str(body.get("lang") or ""), user_obj=user_obj)
+
+        if not verify_miniapp_captcha(str(body.get("captcha_token") or "")):
+            return web.json_response({"ok": False, "error": t(req_lang, "api_captcha_fail")}, status=400)
+
         buyer_id = int(user_obj["id"])
         buyer_username = str(user_obj.get("username") or "")
         bot_db.add_user(buyer_id, username=buyer_username)
 
         prod_key = str(body.get("prod_key") or "").strip()
-        if not get_product_info(prod_key):
-            return web.json_response({"ok": False, "error": "Товар не найден"}, status=404)
+        if not get_product_info(prod_key, lang=req_lang):
+            return web.json_response({"ok": False, "error": t(req_lang, "api_prod_not_found")}, status=404)
 
         target_user = str(body.get("target_user") or (f"@{buyer_username}" if buyer_username else str(buyer_id))).strip()
         details = str(body.get("details") or "").strip()
@@ -252,6 +276,7 @@ async def start_web_server(bot: Bot):
             target_user=target_user,
             details=details,
             preferred_method=method,
+            lang=req_lang,
         )
         if not checkout.get("ok"):
             return web.json_response(checkout, status=400)
@@ -344,6 +369,7 @@ async def start_web_server(bot: Bot):
         except Exception:
             return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
 
+        req_lang = _resolve_req_lang(str(body.get("lang") or ""), body.get("uid") or "")
         verified = resolve_webapp_user(
             str(body.get("initData") or ""),
             body.get("uid") or "",
@@ -351,9 +377,10 @@ async def start_web_server(bot: Bot):
             str(body.get("sig") or ""),
         )
         if not verified or not verified.get("user", {}).get("id"):
-            return web.json_response({"ok": False, "error": "Откройте витрину через /start в Telegram-боте"}, status=401)
+            return web.json_response({"ok": False, "error": t(req_lang, "api_open_from_bot")}, status=401)
 
         user_obj = verified["user"]
+        req_lang = _resolve_req_lang(str(body.get("lang") or ""), user_obj=user_obj)
         uid = int(user_obj["id"])
         uname = str(user_obj.get("username") or "")
         qty = int(body.get("stars_amount") or 0)
@@ -361,17 +388,17 @@ async def start_web_server(bot: Bot):
         phone = str(body.get("phone") or "").strip()
 
         if qty < SELL_STARS_MIN or qty > SELL_STARS_MAX:
-            return web.json_response({"ok": False, "error": f"От {SELL_STARS_MIN} до {SELL_STARS_MAX} звёзд"}, status=400)
+            return web.json_response({"ok": False, "error": t(req_lang, "api_sell_range", min_s=SELL_STARS_MIN, max_s=SELL_STARS_MAX)}, status=400)
         if not wallet or len(wallet) != 48 or not wallet.startswith(("EQ", "UQ", "kQ", "0Q")):
-            return web.json_response({"ok": False, "error": "Неверный TON-адрес (48 символов, EQ/UQ...)"}, status=400)
+            return web.json_response({"ok": False, "error": t(req_lang, "api_sell_bad_wallet")}, status=400)
 
         payout_usdt = round(qty * SELL_STARS_RATE_USDT, 2)
         req_id = f"SELL_{uuid.uuid4().hex[:8].upper()}"
         bot_db.create_sell_request(req_id, uid, uname, phone, qty, payout_usdt, wallet)
 
         invoice_link = await bot.create_invoice_link(
-            title=f"Продажа {qty} Telegram Stars",
-            description=f"Выплата {payout_usdt} USDT на {wallet[:12]}... (#{req_id})",
+            title=t(req_lang, "sell_invoice_title", qty=qty),
+            description=t(req_lang, "sell_invoice_desc", usdt=payout_usdt, wallet=wallet[:12], req_id=req_id),
             payload=f"sell_stars:{req_id}",
             currency="XTR",
             prices=[LabeledPrice(label=f"{qty} Stars", amount=qty)],
@@ -389,6 +416,7 @@ async def start_web_server(bot: Bot):
         except Exception:
             return web.json_response({"ok": False, "error": "Invalid JSON"}, status=400)
 
+        req_lang = _resolve_req_lang(str(body.get("lang") or ""), body.get("uid") or "")
         verified = resolve_webapp_user(
             str(body.get("initData") or ""),
             body.get("uid") or "",
@@ -396,17 +424,24 @@ async def start_web_server(bot: Bot):
             str(body.get("sig") or ""),
         )
         if not verified or not verified.get("user", {}).get("id"):
-            return web.json_response({"ok": False, "error": "Откройте проверку из Telegram-бота"}, status=401)
+            return web.json_response({"ok": False, "error": t(req_lang, "api_open_verify_from_bot")}, status=401)
 
+        req_lang = _resolve_req_lang(str(body.get("lang") or ""), user_obj=verified["user"])
         if not verify_miniapp_captcha(str(body.get("captcha_token") or "")):
-            return web.json_response({"ok": False, "error": "Проверка не завершена, попробуйте снова"}, status=400)
+            return web.json_response({"ok": False, "error": t(req_lang, "api_verify_fail")}, status=400)
 
         draft_id = str(body.get("draft_id") or "").strip()
         if not draft_id:
-            return web.json_response({"ok": False, "error": "Не указан ID черновика"}, status=400)
+            return web.json_response({"ok": False, "error": t(req_lang, "api_no_draft")}, status=400)
 
         method_override = str(body.get("method") or "").strip().lower()
-        res = await complete_draft_verification(bot, draft_id, int(verified["user"]["id"]), method_override=method_override)
+        res = await complete_draft_verification(
+            bot,
+            draft_id,
+            int(verified["user"]["id"]),
+            method_override=method_override,
+            lang=req_lang,
+        )
         return web.json_response(res, status=200 if res.get("ok") else 400)
 
     app.router.add_post("/coinso/webhook", coinso_webhook)

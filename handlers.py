@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import aiohttp
 from aiocryptopay import AioCryptoPay, Networks
-from aiogram import Bot, F, Router
+from aiogram import BaseMiddleware, Bot, F, Router
 from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -38,6 +38,9 @@ from catalog import (
     ESIM_CARD_GUIDE,
     ESIM_COUNTRIES,
     PRICES,
+    get_delivery_template,
+    get_esim_card_guide,
+    get_esim_countries,
     get_esim_products_by_country,
     get_product_info,
 )
@@ -52,6 +55,8 @@ from config import (
     FRAGMENT_API_KEY,
     GRAMIX_API_KEY,
     MIN_COINSO_SBP_RUB,
+    REQUIRED_CHANNEL_ID,
+    REQUIRED_CHANNEL_URL,
     REVIEW_CHANNEL_ID,
     SELL_STARS_MAX,
     SELL_STARS_MIN,
@@ -65,6 +70,14 @@ from config import (
     set_runtime_test_mode,
 )
 from db import BotDB
+from i18n import (
+    ALL_BTN_TEXTS,
+    LANG_LABELS,
+    SUPPORTED_LANGS,
+    btn_text,
+    normalize_lang,
+    t,
+)
 from payments import (
     build_ton_direct_payment,
     check_coinso_status,
@@ -131,6 +144,143 @@ def is_admin(user_id: int) -> bool:
     return user_id == ADMIN_ID or user_id in ADMIN_IDS
 
 
+def get_effective_lang(user_id: int | None = None, tg_lang_code: str = "") -> str:
+    if user_id:
+        saved = bot_db.get_user_lang(int(user_id))
+        if saved in SUPPORTED_LANGS:
+            return saved
+    return normalize_lang(tg_lang_code, "ru")
+
+
+def _event_lang(event) -> str:
+    user = getattr(event, "from_user", None)
+    if not user:
+        return "ru"
+    return get_effective_lang(getattr(user, "id", None), getattr(user, "language_code", "") or "")
+
+
+def get_required_channel() -> tuple[str, str]:
+    db_ch = bot_db.get_setting("required_channel_id", "").strip()
+    if db_ch.upper() == "OFF":
+        return ("", "")
+    ch_id = db_ch or REQUIRED_CHANNEL_ID
+    if not ch_id:
+        return ("", "")
+    db_url = bot_db.get_setting("required_channel_url", "").strip()
+    ch_url = db_url or REQUIRED_CHANNEL_URL
+    if not ch_url:
+        if ch_id.startswith("@"):
+            ch_url = f"https://t.me/{ch_id.lstrip('@')}"
+        elif not ch_id.startswith("-") and not ch_id.isdigit():
+            ch_url = f"https://t.me/{ch_id.lstrip('@')}"
+    return (ch_id, ch_url)
+
+
+def _parse_chat_target(raw_id: str):
+    s = str(raw_id or "").strip()
+    if s.startswith("https://t.me/") or s.startswith("http://t.me/"):
+        slug = s.split("t.me/", 1)[1].split("/", 1)[0].split("?", 1)[0].strip()
+        if slug and not slug.startswith("+"):
+            return f"@{slug.lstrip('@')}"
+    if (s.startswith("-") and s[1:].isdigit()) or s.isdigit():
+        return int(s)
+    return s if s.startswith("@") else f"@{s}"
+
+
+async def check_user_subscribed(bot_obj: Bot, user_id: int) -> tuple[bool, str, str]:
+    ch_id, ch_url = get_required_channel()
+    if not ch_id or is_admin(int(user_id)):
+        return (True, "", "")
+    try:
+        member = await bot_obj.get_chat_member(chat_id=_parse_chat_target(ch_id), user_id=int(user_id))
+        status = str(getattr(member, "status", "") or "").lower()
+        if "." in status:
+            status = status.split(".")[-1]
+        is_ok = status in ("member", "administrator", "creator") or (
+            status == "restricted" and bool(getattr(member, "is_member", False))
+        )
+        return (is_ok, ch_id, ch_url)
+    except Exception as e:
+        logger.warning("check_user_subscribed error (channel=%s, user=%s): %s", ch_id, user_id, e)
+        # Не блокируем весь магазин, если бот потерял админку в канале
+        return (True, ch_id, ch_url)
+
+
+async def send_subscribe_gate(event: Message | CallbackQuery, lang: str, ch_id: str = "", ch_url: str = ""):
+    if not ch_id:
+        ch_id, ch_url = get_required_channel()
+    rows = []
+    if ch_url:
+        rows.append([InlineKeyboardButton(text=t(lang, "btn_subscribe_channel"), url=ch_url)])
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_check_sub"), callback_data="check_sub")])
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_lang"), callback_data="open_lang_menu")])
+    kb = InlineKeyboardMarkup(inline_keyboard=rows)
+    text = t(lang, "sub_gate_text")
+    if isinstance(event, CallbackQuery):
+        await safe_edit(event, text, kb)
+        try:
+            await event.answer()
+        except Exception:
+            pass
+    else:
+        await event.answer(text, reply_markup=kb, parse_mode="HTML")
+
+
+async def send_language_picker(event: Message | CallbackQuery, lang: str = "ru"):
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text=LANG_LABELS["ru"], callback_data="set_lang_ru"),
+                InlineKeyboardButton(text=LANG_LABELS["en"], callback_data="set_lang_en"),
+            ],
+            [
+                InlineKeyboardButton(text=LANG_LABELS["es"], callback_data="set_lang_es"),
+                InlineKeyboardButton(text=LANG_LABELS["uk"], callback_data="set_lang_uk"),
+            ],
+        ]
+    )
+    text = t(lang, "lang_choose_title")
+    if isinstance(event, CallbackQuery):
+        await safe_edit(event, text, kb)
+        try:
+            await event.answer()
+        except Exception:
+            pass
+    else:
+        await event.answer(text, reply_markup=kb, parse_mode="HTML")
+
+
+class SubscriptionGateMiddleware(BaseMiddleware):
+    async def __call__(self, handler, event, data):
+        user = getattr(event, "from_user", None)
+        if not user or is_admin(user.id):
+            return await handler(event, data)
+
+        if isinstance(event, Message):
+            if getattr(event, "successful_payment", None):
+                return await handler(event, data)
+            txt = (event.text or "").strip()
+            if txt.startswith(("/start", "/lang", "/language")):
+                return await handler(event, data)
+        elif isinstance(event, CallbackQuery):
+            cb_data = event.data or ""
+            if cb_data in ("check_sub", "open_lang_menu") or cb_data.startswith("set_lang_"):
+                return await handler(event, data)
+
+        bot_obj = data.get("bot") or getattr(event, "bot", None)
+        if bot_obj:
+            is_sub, ch_id, ch_url = await check_user_subscribed(bot_obj, user.id)
+            if not is_sub:
+                lang = get_effective_lang(user.id, getattr(user, "language_code", "") or "")
+                await send_subscribe_gate(event, lang, ch_id, ch_url)
+                return None
+        return await handler(event, data)
+
+
+rt.message.middleware(SubscriptionGateMiddleware())
+rt.callback_query.middleware(SubscriptionGateMiddleware())
+
+
 class WithdrawState(StatesGroup):
     waiting_for_amount = State()
 
@@ -191,11 +341,10 @@ async def _grant_referral_bonus_if_eligible(bot_obj: Bot, buyer_id: int, rub_pri
         bot_db.update_balance(referrer_id, ref_current_balance + REFERRAL_BONUS)
         bot_db.mark_bonus_received(buyer_id)
         try:
+            ref_lang = get_effective_lang(referrer_id)
             await bot_obj.send_message(
                 referrer_id,
-                f"🎉 <b>Реферальный бонус!</b>\n\n"
-                f"<blockquote>Ваш приглашённый друг совершил покупку на сумму от {REFERRAL_MIN_AMOUNT} ₽!\n"
-                f"Вам начислено <b>+{REFERRAL_BONUS} ⭐</b> на баланс.</blockquote>",
+                t(ref_lang, "ref_bonus_notify", min_amt=REFERRAL_MIN_AMOUNT, bonus=REFERRAL_BONUS),
                 parse_mode="HTML",
             )
         except Exception as send_err:
@@ -324,17 +473,49 @@ def save_banner_file_id(name: str, file_id: str) -> None:
         pass
 
 
-def get_banner(name: str):
+def get_banner(name: str, lang: str = "ru"):
+    l = normalize_lang(lang, "ru")
+    banners = load_banners()
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+
+    if l != "ru":
+        lkey = f"{l}:{name}"
+        try:
+            db_file_id = bot_db.get_banner(lkey)
+            if db_file_id:
+                return db_file_id
+        except Exception:
+            pass
+        if lkey in banners and banners[lkey]:
+            return banners[lkey]
+        for folder in [
+            os.path.join(base_dir, "banners", l),
+            os.path.join("banners", l),
+        ]:
+            for ext in [".jpg", ".jpeg", ".png"]:
+                p = os.path.join(folder, f"{name}{ext}")
+                if os.path.exists(p):
+                    try:
+                        return FSInputFile(p)
+                    except Exception:
+                        pass
+
     try:
         db_file_id = bot_db.get_banner(name)
         if db_file_id:
             return db_file_id
     except Exception:
         pass
-    banners = load_banners()
     if name in banners and banners[name]:
         return banners[name]
-    for folder in ["images", "public/images", "."]:
+    for folder in [
+        os.path.join(base_dir, "banners"),
+        "banners",
+        os.path.join(base_dir, "images"),
+        "images",
+        "public/images",
+        ".",
+    ]:
         for ext in [".jpg", ".jpeg", ".png"]:
             p = os.path.join(folder, f"{name}{ext}")
             if os.path.exists(p):
@@ -352,14 +533,14 @@ async def set_banner_handler(message: Message):
     parts = text_content.split()
     user_id = message.from_user.id
     allowed = is_admin(user_id) or (
-        ADMIN_PASSWORD and len(parts) >= 3 and parts[2] == ADMIN_PASSWORD
+        ADMIN_PASSWORD and any(p == ADMIN_PASSWORD for p in parts[2:])
     )
     if not allowed:
         return
 
     if len(parts) < 2:
         sections_list = "\n".join(
-            [f"• <code>/banner {k}</code> — {v}" for k, v in SECTION_NAMES_RU.items()]
+            [f"• <code>/banner {k} [ru|en|es|uk]</code> — {v}" for k, v in SECTION_NAMES_RU.items()]
         )
         await message.answer(
             "🖼 <b>Установка баннеров разделов из Telegram</b>\n\n"
@@ -383,6 +564,10 @@ async def set_banner_handler(message: Message):
         )
         return
 
+    target_lang = "ru"
+    if len(parts) >= 3 and parts[2].strip().lower() in ("ru", "en", "es", "uk", "ua"):
+        target_lang = normalize_lang(parts[2], "ru")
+
     photo_obj = (
         message.photo[-1]
         if message.photo
@@ -395,9 +580,10 @@ async def set_banner_handler(message: Message):
         )
         return
 
-    save_banner_file_id(target_sec, photo_obj.file_id)
+    save_key = f"{target_lang}:{target_sec}" if target_lang != "ru" else target_sec
+    save_banner_file_id(save_key, photo_obj.file_id)
     await message.answer(
-        f"✅ <b>Баннер для «{SECTION_NAMES_RU[target_sec]}» сохранён в облачную БД!</b>",
+        f"✅ <b>Баннер для «{SECTION_NAMES_RU[target_sec]}» ({target_lang.upper()}) сохранён в БД!</b>",
         parse_mode="HTML",
     )
 
@@ -406,11 +592,107 @@ async def set_banner_handler(message: Message):
 async def cmd_banners_status(message: Message):
     if not is_admin(message.from_user.id):
         return
-    lines = ["<b>📊 Статус баннеров разделов</b>\n"]
+    lines = ["<b>📊 Статус баннеров разделов (RU / EN / ES / UK)</b>\n"]
     for key, title in SECTION_NAMES_RU.items():
-        status = "✅ Установлен" if get_banner(key) else "❌ Не установлен"
-        lines.append(f"• {title}: {status} (<code>/banner {key}</code>)")
+        statuses = []
+        for l in SUPPORTED_LANGS:
+            b = get_banner(key, l)
+            tag = "📁" if isinstance(b, FSInputFile) else ("☁️" if b else "❌")
+            statuses.append(f"{l.upper()}:{tag}")
+        lines.append(f"• {title}: {' '.join(statuses)} (<code>/banner {key}</code>)")
     await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+@rt.message(Command("setchannel"))
+async def cmd_set_channel(message: Message, command: CommandObject = None):
+    """Настройка обязательной подписки на публичный канал: /setchannel @channel [url] или /setchannel off"""
+    if not is_admin(message.from_user.id):
+        return
+    raw = (command.args or "").strip() if command else ""
+    parts = raw.split()
+    if not parts:
+        ch_id, ch_url = get_required_channel()
+        cur_status = f"<code>{html.escape(ch_id)}</code> ({html.escape(ch_url or 'нет ссылки')})" if ch_id else "⛔ Выключена"
+        await message.answer(
+            "📢 <b>Обязательная подписка на канал</b>\n\n"
+            f"<blockquote>Текущий статус: {cur_status}</blockquote>\n\n"
+            "Команды:\n"
+            "• <code>/setchannel @ваш_канал</code> — включить проверку\n"
+            "• <code>/setchannel -1001234567890 https://t.me/+invite</code> — для канала по ID\n"
+            "• <code>/setchannel off</code> — отключить проверку\n"
+            "• <code>/channel</code> — проверить права бота в канале",
+            parse_mode="HTML",
+        )
+        return
+
+    arg0 = parts[0].strip()
+    if arg0.lower() in ("off", "0", "none", "выкл", "нет", "disable"):
+        bot_db.set_setting("required_channel_id", "OFF")
+        bot_db.set_setting("required_channel_url", "")
+        await message.answer("✅ <b>Проверка подписки на канал ОТКЛЮЧЕНА.</b>", parse_mode="HTML")
+        return
+
+    ch_target = _parse_chat_target(arg0)
+    ch_id_save = str(ch_target)
+    explicit_url = parts[1].strip() if len(parts) >= 2 else ""
+    if not explicit_url and isinstance(ch_target, str) and ch_target.startswith("@"):
+        explicit_url = f"https://t.me/{ch_target.lstrip('@')}"
+
+    warn_line = ""
+    try:
+        chat_obj = await message.bot.get_chat(ch_target)
+        if getattr(chat_obj, "invite_link", None) and not explicit_url:
+            explicit_url = chat_obj.invite_link
+        if getattr(chat_obj, "username", None) and not explicit_url:
+            explicit_url = f"https://t.me/{chat_obj.username}"
+        me = await message.bot.get_me()
+        bot_member = await message.bot.get_chat_member(ch_target, me.id)
+        bst = str(getattr(bot_member, "status", "") or "").lower().split(".")[-1]
+        if bst not in ("administrator", "creator"):
+            warn_line = "\n\n⚠️ <b>Важно:</b> добавьте этого бота в <b>администраторы канала</b>, иначе Telegram не позволит проверять подписку пользователей!"
+    except Exception as e:
+        warn_line = (
+            f"\n\n⚠️ <b>Предупреждение:</b> не удалось проверить канал (<code>{html.escape(str(e))}</code>).\n"
+            "Убедитесь, что канал публичный/верный и бот добавлен в его администраторы."
+        )
+
+    bot_db.set_setting("required_channel_id", ch_id_save)
+    bot_db.set_setting("required_channel_url", explicit_url)
+    await message.answer(
+        f"✅ <b>Обязательный канал сохранён!</b>\n\n"
+        f"<blockquote>📢 Канал: <code>{html.escape(ch_id_save)}</code>\n"
+        f"🔗 Ссылка: {html.escape(explicit_url or 'не указана')}</blockquote>"
+        f"{warn_line}",
+        parse_mode="HTML",
+    )
+
+
+@rt.message(Command("channel"))
+async def cmd_channel_status(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    ch_id, ch_url = get_required_channel()
+    if not ch_id:
+        await message.answer(
+            "📢 Обязательная подписка сейчас <b>выключена</b>.\nВключить: <code>/setchannel @ваш_канал</code>",
+            parse_mode="HTML",
+        )
+        return
+    perm_txt = "⏳ Проверяем..."
+    try:
+        me = await message.bot.get_me()
+        bm = await message.bot.get_chat_member(_parse_chat_target(ch_id), me.id)
+        bst = str(getattr(bm, "status", "") or "").lower().split(".")[-1]
+        perm_txt = "✅ Бот администратор (проверка работает)" if bst in ("administrator", "creator") else f"⚠️ Статус бота: {bst} (дайте боту админку в канале!)"
+    except Exception as e:
+        perm_txt = f"❌ Ошибка доступа: {html.escape(str(e))}"
+    await message.answer(
+        "📢 <b>Статус проверки подписки</b>\n\n"
+        f"<blockquote>• Канал: <code>{html.escape(ch_id)}</code>\n"
+        f"• Ссылка: {html.escape(ch_url or '—')}\n"
+        f"• Права бота: {perm_txt}</blockquote>",
+        parse_mode="HTML",
+    )
 
 
 @rt.message(Command("debug_pay"))
@@ -451,8 +733,10 @@ async def send_section(
     banner_name: str,
     caption: str,
     reply_markup=None,
+    lang: str | None = None,
 ):
-    banner = get_banner(banner_name)
+    eff_lang = lang or _event_lang(event)
+    banner = get_banner(banner_name, lang=eff_lang)
     if isinstance(event, CallbackQuery):
         msg = event.message
         chat_id = msg.chat.id if msg else event.from_user.id
@@ -497,116 +781,112 @@ async def send_section(
         await event.answer(caption, reply_markup=reply_markup, parse_mode="HTML")
 
 
-def make_webapp_auth_params(user_id: int | None = None, username: str = "") -> str:
+def make_webapp_auth_params(user_id: int | None = None, username: str = "", lang: str | None = None) -> str:
+    l = normalize_lang(lang or (bot_db.get_user_lang(int(user_id)) if user_id else ""), "ru")
     if not user_id:
-        return ""
+        return f"&lang={l}"
     clean_un = (username or "").strip().lstrip("@")
     if not TOKEN:
-        return f"&uid={int(user_id)}&un={urllib.parse.quote(clean_un)}"
+        return f"&uid={int(user_id)}&un={urllib.parse.quote(clean_un)}&lang={l}"
     msg = f"gs:{int(user_id)}:{clean_un}".encode("utf-8")
     key = hashlib.sha256(f"GumStarsWebApp:{TOKEN}".encode("utf-8")).digest()
     sig = hmac.new(key, msg, hashlib.sha256).hexdigest()[:32]
-    return f"&uid={int(user_id)}&un={urllib.parse.quote(clean_un)}&sig={sig}"
+    return f"&uid={int(user_id)}&un={urllib.parse.quote(clean_un)}&sig={sig}&lang={l}"
 
 
-def _reply_webapp_btn(label: str, tab: str, user_id: int | None = None, username: str = "") -> KeyboardButton:
+def _reply_webapp_btn(label: str, tab: str, user_id: int | None = None, username: str = "", lang: str = "ru") -> KeyboardButton:
     if WEBAPP_URL:
-        auth_q = make_webapp_auth_params(user_id, username)
+        auth_q = make_webapp_auth_params(user_id, username, lang)
         return KeyboardButton(text=label, web_app=WebAppInfo(url=f"{WEBAPP_URL}/webapp?tab={tab}&single=1{auth_q}"))
     return KeyboardButton(text=label)
 
 
-def get_main_reply_keyboard(user_id: int | None = None, username: str = ""):
+def get_main_reply_keyboard(user_id: int | None = None, username: str = "", lang: str | None = None):
+    l = lang or (get_effective_lang(user_id) if user_id else "ru")
     return ReplyKeyboardMarkup(
         keyboard=[
             [
-                KeyboardButton(text="⭐ Звёзды и Premium"),
-                _reply_webapp_btn("🛡 VPN", "vpn", user_id, username),
+                KeyboardButton(text=btn_text(l, "stars")),
+                _reply_webapp_btn(btn_text(l, "vpn"), "vpn", user_id, username, l),
             ],
             [
-                _reply_webapp_btn("🌍 eSIM", "esim", user_id, username),
-                _reply_webapp_btn("🎬 Подписки", "subs", user_id, username),
+                _reply_webapp_btn(btn_text(l, "esim"), "esim", user_id, username, l),
+                _reply_webapp_btn(btn_text(l, "subs"), "subs", user_id, username, l),
             ],
             [
-                _reply_webapp_btn("💸 Продать звёзды", "sell", user_id, username),
-                KeyboardButton(text="📦 История заказов"),
+                _reply_webapp_btn(btn_text(l, "sell"), "sell", user_id, username, l),
+                KeyboardButton(text=btn_text(l, "orders")),
             ],
             [
-                KeyboardButton(text="👤 Профиль"),
-                KeyboardButton(text="👥 Рефералы"),
+                KeyboardButton(text=btn_text(l, "profile")),
+                KeyboardButton(text=btn_text(l, "referrals")),
             ],
             [
-                KeyboardButton(text="💬 Отзывы"),
-                KeyboardButton(text="🛟 Поддержка & Прочее"),
+                KeyboardButton(text=btn_text(l, "reviews")),
+                KeyboardButton(text=btn_text(l, "support")),
             ],
         ],
         resize_keyboard=True,
-        input_field_placeholder="Выберите раздел 👇",
+        input_field_placeholder=t(l, "placeholder_menu"),
     )
 
 
-def get_webapp_inline_button(section: str = "", user_id: int | None = None, username: str = "") -> list[InlineKeyboardButton]:
+def get_webapp_inline_button(section: str = "", user_id: int | None = None, username: str = "", lang: str | None = None) -> list[InlineKeyboardButton]:
     if not WEBAPP_URL or not section:
         return []
-    labels = {
-        "vpn": "🛡 Открыть Mini App · VPN",
-        "esim": "🌍 Открыть Mini App · eSIM",
-        "subs": "🎬 Открыть Mini App · Подписки",
-        "sell": "💸 Открыть Mini App · Выкуп ⭐",
+    l = lang or (get_effective_lang(user_id) if user_id else "ru")
+    key_map = {
+        "vpn": "btn_webapp_vpn",
+        "esim": "btn_webapp_esim",
+        "subs": "btn_webapp_subs",
+        "sell": "btn_webapp_sell",
     }
-    label = labels.get(section)
-    if not label:
+    if section not in key_map:
         return []
-    auth_q = make_webapp_auth_params(user_id, username)
+    label = t(l, key_map[section])
+    auth_q = make_webapp_auth_params(user_id, username, l)
     url = f"{WEBAPP_URL}/webapp?tab={section}&single=1{auth_q}"
     return [InlineKeyboardButton(text=label, web_app=WebAppInfo(url=url))]
 
 
-def back_keyboard():
+def back_keyboard(lang: str = "ru"):
     return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")]]
+        inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")]]
     )
 
 
-def get_other_inline_keyboard():
+def get_other_inline_keyboard(lang: str = "ru"):
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="📑 Публичная оферта", url=OFERTA_URL)],
-            [InlineKeyboardButton(text="📄 Документы сервиса", url=DOCS_URL)],
-            [InlineKeyboardButton(text="📬 Контакты поддержки", callback_data="show_contacts_only")],
-            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+            [InlineKeyboardButton(text=t(lang, "btn_oferta"), url=OFERTA_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_docs"), url=DOCS_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_contacts"), callback_data="show_contacts_only")],
+            [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )
 
 
-def _format_menu_caption(user_name: str, balance: int, ref_link: str | None = None) -> str:
-    header = (
-        f"✨ <b>Добро пожаловать в GumStars, {user_name}!</b>\n"
-        f"Магазин Telegram Stars, Premium, VPN, eSIM и цифровых подписок.\n\n"
-    )
+def _format_menu_caption(user_name: str, balance: int, ref_link: str | None = None, lang: str = "ru") -> str:
+    header = t(lang, "menu_header", user_name=user_name)
     methods_active = ["CryptoBot", "TON/USDT/GRAM"]
     if is_coinso_configured():
-        methods_active.insert(0, "СБП / Карты РФ")
+        methods_active.insert(0, t(lang, "payment_sbp"))
     if is_xrocket_configured():
         methods_active.append("xRocket")
     methods_str = ", ".join(methods_active)
 
     if ref_link:
-        info_block = (
-            f"<blockquote>"
-            f"⭐ <b>Ваш баланс:</b> <b>{balance}</b> звёзд\n"
-            f"🎁 <b>Бонус +{REFERRAL_BONUS} ⭐</b> за первую покупку друга от {REFERRAL_MIN_AMOUNT} ₽\n"
-            f"🔗 <b>Реф-ссылка:</b> <code>{ref_link}</code>"
-            f"</blockquote>\n\n"
+        info_block = t(
+            lang,
+            "menu_info_ref",
+            balance=balance,
+            bonus=REFERRAL_BONUS,
+            min_amt=REFERRAL_MIN_AMOUNT,
+            ref_link=ref_link,
         )
     else:
-        info_block = (
-            f"<blockquote>"
-            f"⭐ <b>Ваш баланс:</b> <b>{balance}</b> звёзд\n"
-            f"💳 <b>Способы оплаты:</b> {methods_str}"
-            f"</blockquote>\n\n"
-        )
-    footer = "Откройте удобный Mini App или выберите нужный раздел в меню ниже 👇"
+        info_block = t(lang, "menu_info_plain", balance=balance, methods=methods_str)
+    footer = t(lang, "menu_footer")
     return header + info_block + footer
 
 
@@ -712,9 +992,14 @@ async def publish_to_reviews_channel(order_id, product_title, buyer, target_user
 
 # === АДМИН КОМАНДЫ ===
 async def _send_admin_reply_payload(message: Message, target_uid: int, text_body: str = ""):
+    buyer_lang = get_effective_lang(target_uid)
     vpn_prefixes = ("vless://", "vmess://", "trojan://", "ss://", "hy2://", "hysteria2://")
     is_vpn_key = bool(text_body and any(p in text_body for p in vpn_prefixes))
-    caption_html = f"💬 <b>Сообщение от GumStars:</b>\n\n{html.escape(text_body)}" if text_body else "📦 <b>Выдача от GumStars</b>"
+    caption_html = (
+        t(buyer_lang, "buyer_msg_caption", body=html.escape(text_body))
+        if text_body
+        else t(buyer_lang, "buyer_delivery_caption")
+    )
     if message.photo:
         await message.bot.send_photo(
             chat_id=target_uid,
@@ -748,17 +1033,18 @@ async def _send_admin_reply_payload(message: Message, target_uid: int, text_body
     elif is_vpn_key:
         await message.bot.send_message(
             chat_id=target_uid,
-            text=(
-                f"🔑 <b>Ваш ключ доступа VPN (нажмите, чтобы скопировать):</b>\n"
-                f"<code>{html.escape(text_body)}</code>\n\n"
-                f"{DELIVERY_TEMPLATES['vpn']['text']}"
+            text=t(
+                buyer_lang,
+                "buyer_vpn_key_msg",
+                vpn_key=html.escape(text_body),
+                guide=get_delivery_template("vpn", buyer_lang)["text"],
             ),
             parse_mode="HTML",
         )
     else:
         await message.bot.send_message(
             chat_id=target_uid,
-            text=f"💬 <b>Сообщение от GumStars:</b>\n\n{html.escape(text_body)}",
+            text=t(buyer_lang, "buyer_msg_caption", body=html.escape(text_body)),
             parse_mode="HTML",
         )
 
@@ -1022,10 +1308,11 @@ async def admin_send_template_callback(callback: CallbackQuery):
         await callback.answer("❌ Ошибка параметров.", show_alert=True)
         return
     tpl_key, buyer_id_str, ord_id = parts[0], parts[1], parts[2]
-    tpl = DELIVERY_TEMPLATES.get(tpl_key)
-    if not tpl or not buyer_id_str.isdigit():
+    if tpl_key not in DELIVERY_TEMPLATES or not buyer_id_str.isdigit():
         await callback.answer("❌ Шаблон или получатель не найден.", show_alert=True)
         return
+    buyer_lang = get_effective_lang(int(buyer_id_str))
+    tpl = get_delivery_template(tpl_key, buyer_lang)
     try:
         await callback.bot.send_message(
             chat_id=int(buyer_id_str),
@@ -1076,17 +1363,26 @@ async def admin_reply_state_submit(message: Message, state: FSMContext):
         if message.photo or message.document:
             await message.copy_to(chat_id=int(buyer_id))
         else:
+            buyer_lang = get_effective_lang(int(buyer_id))
             vpn_prefixes = ("vless://", "vmess://", "trojan://", "ss://", "hy2://", "hysteria2://")
             is_vpn_key = bool(text_val and any(p in text_val for p in vpn_prefixes))
             await message.bot.send_message(
                 chat_id=int(buyer_id),
                 text=(
-                    f"📦 <b>Выдача по заказу <code>#{html.escape(str(ord_id))}</code>:</b>\n\n"
-                    f"🔑 <b>Ключ доступа VPN (нажмите, чтобы скопировать):</b>\n"
-                    f"<code>{html.escape(text_val)}</code>\n\n"
-                    f"{DELIVERY_TEMPLATES['vpn']['text']}"
+                    t(
+                        buyer_lang,
+                        "buyer_order_vpn_key_msg",
+                        order_id=html.escape(str(ord_id)),
+                        vpn_key=html.escape(text_val),
+                        guide=get_delivery_template("vpn", buyer_lang)["text"],
+                    )
                     if is_vpn_key
-                    else f"📦 <b>Сообщение по заказу <code>#{html.escape(str(ord_id))}</code>:</b>\n\n{html.escape(text_val)}"
+                    else t(
+                        buyer_lang,
+                        "buyer_order_msg",
+                        order_id=html.escape(str(ord_id)),
+                        body=html.escape(text_val),
+                    )
                 ),
                 parse_mode="HTML",
             )
@@ -1195,12 +1491,10 @@ async def cmd_complete_order(message: Message, command: CommandObject = None):
     await message.answer(f"✅ Заказ <code>{html.escape(target_ord_id)}</code> переведён в «Выполненные»!", parse_mode="HTML")
     if buyer_id:
         try:
+            buyer_lang = get_effective_lang(int(buyer_id))
             await message.bot.send_message(
                 chat_id=buyer_id,
-                text=(
-                    f"🎉 <b>Ваш заказ <code>#{html.escape(target_ord_id)}</code> выполнен!</b>\n\n"
-                    "<blockquote>Спасибо за покупку в <b>GumStars</b>! ✨</blockquote>"
-                ),
+                text=t(buyer_lang, "buyer_order_completed", order_id=html.escape(target_ord_id)),
                 parse_mode="HTML",
             )
         except Exception:
@@ -1225,9 +1519,10 @@ async def admin_complete_callback(callback: CallbackQuery):
         pass
     if buyer_id:
         try:
+            buyer_lang = get_effective_lang(int(buyer_id))
             await callback.bot.send_message(
                 chat_id=buyer_id,
-                text=f"🎉 <b>Ваш заказ <code>#{html.escape(ord_id)}</code> выполнен!</b> Спасибо за покупку в <b>GumStars</b>! ✨",
+                text=t(buyer_lang, "buyer_order_completed_short", order_id=html.escape(ord_id)),
                 parse_mode="HTML",
             )
         except Exception:
@@ -1255,15 +1550,16 @@ async def admin_sell_paid_callback(callback: CallbackQuery):
         pass
     if req and req.get("user_id"):
         try:
+            buyer_lang = get_effective_lang(int(req["user_id"]))
             await callback.bot.send_message(
                 chat_id=req["user_id"],
-                text=(
-                    f"💸 <b>Выплата USDT отправлена!</b>\n\n"
-                    f"<blockquote>🆔 Заявка: <code>#{html.escape(req_id)}</code>\n"
-                    f"⭐ Звёзд продано: <b>{req['stars_amount']} ⭐</b>\n"
-                    f"💰 Сумма выплаты: <b>{req['payout_usdt']} USDT</b>\n"
-                    f"👛 Кошелёк: <code>{html.escape(req['ton_wallet'])}</code></blockquote>\n\n"
-                    "Спасибо за продажу звёзд в <b>GumStars</b>!"
+                text=t(
+                    buyer_lang,
+                    "buyer_sell_paid",
+                    req_id=html.escape(req_id),
+                    stars=req["stars_amount"],
+                    usdt=req["payout_usdt"],
+                    wallet=html.escape(req["ton_wallet"]),
                 ),
                 parse_mode="HTML",
             )
@@ -1310,7 +1606,87 @@ async def cmd_refund_stars(message: Message, command: CommandObject = None):
         await status_msg.edit_text(f"❌ Ошибка возврата: <code>{html.escape(str(e))}</code>", parse_mode="HTML")
 
 
-# === СТАРТ И НАВИГАЦИЯ ===
+# === СТАРТ, ВЫБОР ЯЗЫКА, ПОДПИСКА И НАВИГАЦИЯ ===
+@rt.message(Command("lang"))
+@rt.message(Command("language"))
+async def cmd_lang(message: Message):
+    await send_language_picker(message, _event_lang(message))
+
+
+@rt.callback_query(F.data == "open_lang_menu")
+async def open_lang_menu_callback(callback: CallbackQuery):
+    await send_language_picker(callback, _event_lang(callback))
+
+
+@rt.callback_query(F.data.startswith("set_lang_"))
+async def set_lang_callback(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
+    user_id = callback.from_user.id
+    username = callback.from_user.username or ""
+    lang = normalize_lang(callback.data.replace("set_lang_", "", 1), "ru")
+    bot_db.add_user(user_id, username=username)
+    bot_db.set_user_lang(user_id, lang)
+    try:
+        await callback.answer(t(lang, "lang_updated_alert"))
+    except Exception:
+        pass
+
+    is_sub, ch_id, ch_url = await check_user_subscribed(callback.bot, user_id)
+    if not is_sub:
+        await send_subscribe_gate(callback, lang, ch_id, ch_url)
+        return
+
+    user_name = html.escape(callback.from_user.first_name or t(lang, "friend_default"))
+    balance = get_balance(user_id)
+    bot_username = (await callback.bot.get_me()).username
+    ref_link = f"https://t.me/{bot_username}?start=ref_{user_id}"
+    text = _format_menu_caption(user_name, balance, ref_link, lang=lang)
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    await send_section(
+        callback,
+        "menu",
+        text,
+        get_main_reply_keyboard(user_id, username, lang=lang),
+        lang=lang,
+    )
+
+
+@rt.callback_query(F.data == "check_sub")
+async def check_sub_callback(callback: CallbackQuery, state: FSMContext):
+    user_id = callback.from_user.id
+    username = callback.from_user.username or ""
+    lang = _event_lang(callback)
+    is_sub, _, _ = await check_user_subscribed(callback.bot, user_id)
+    if not is_sub:
+        await callback.answer(t(lang, "sub_not_found_alert"), show_alert=True)
+        return
+    await state.clear()
+    try:
+        await callback.answer(t(lang, "sub_confirmed_alert"))
+    except Exception:
+        pass
+
+    user_name = html.escape(callback.from_user.first_name or t(lang, "friend_default"))
+    balance = get_balance(user_id)
+    bot_username = (await callback.bot.get_me()).username
+    ref_link = f"https://t.me/{bot_username}?start=ref_{user_id}"
+    text = _format_menu_caption(user_name, balance, ref_link, lang=lang)
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    await send_section(
+        callback,
+        "menu",
+        text,
+        get_main_reply_keyboard(user_id, username, lang=lang),
+        lang=lang,
+    )
+
+
 @rt.message(Command("start"))
 async def start_handler(message: Message, state: FSMContext, command: CommandObject = None):
     await state.clear()
@@ -1321,7 +1697,6 @@ async def start_handler(message: Message, state: FSMContext, command: CommandObj
     except Exception:
         pass
 
-    user_name = html.escape(message.from_user.first_name or "друг")
     referrer_id = None
     args = command.args if command else None
     if args and args.startswith("ref_"):
@@ -1338,9 +1713,11 @@ async def start_handler(message: Message, state: FSMContext, command: CommandObj
             bot_db.add_user(referrer_id)
             bot_db.add_user(user_id, referrer_id, username=username)
             try:
+                ref_lang = get_effective_lang(referrer_id)
+                ref_friend_name = html.escape(message.from_user.first_name or t(ref_lang, "friend_default"))
                 await message.bot.send_message(
                     referrer_id,
-                    f"🎉 По вашей ссылке зарегистрировался новый пользователь: <b>{user_name}</b>!",
+                    t(ref_lang, "new_ref_notify", user_name=ref_friend_name),
                     parse_mode="HTML",
                 )
             except Exception:
@@ -1350,12 +1727,30 @@ async def start_handler(message: Message, state: FSMContext, command: CommandObj
     elif username:
         bot_db.update_username(user_id, username)
 
+    saved_lang = bot_db.get_user_lang(user_id)
+    if saved_lang not in SUPPORTED_LANGS:
+        detected = normalize_lang(getattr(message.from_user, "language_code", "") or "", "ru")
+        await send_language_picker(message, detected)
+        return
+
+    is_sub, ch_id, ch_url = await check_user_subscribed(message.bot, user_id)
+    if not is_sub:
+        await send_subscribe_gate(message, saved_lang, ch_id, ch_url)
+        return
+
+    user_name = html.escape(message.from_user.first_name or t(saved_lang, "friend_default"))
     balance = get_balance(user_id)
     bot_username = (await message.bot.get_me()).username
     ref_link = f"https://t.me/{bot_username}?start=ref_{user_id}"
-    text = _format_menu_caption(user_name, balance, ref_link)
+    text = _format_menu_caption(user_name, balance, ref_link, lang=saved_lang)
 
-    await send_section(message, "menu", text, get_main_reply_keyboard(user_id, username))
+    await send_section(
+        message,
+        "menu",
+        text,
+        get_main_reply_keyboard(user_id, username, lang=saved_lang),
+        lang=saved_lang,
+    )
 
 
 @rt.callback_query(F.data == "back_to_menu")
@@ -1363,6 +1758,7 @@ async def start_handler(message: Message, state: FSMContext, command: CommandObj
 @rt.callback_query(F.data.startswith("cancel_order_"))
 async def back_to_menu_callback(callback: CallbackQuery, state: FSMContext):
     user_id = callback.from_user.id
+    lang = _event_lang(callback)
     target_ord = (
         callback.data.replace("cancel_order_", "", 1)
         if callback.data.startswith("cancel_order_")
@@ -1378,30 +1774,37 @@ async def back_to_menu_callback(callback: CallbackQuery, state: FSMContext):
 
     if callback.data.startswith("cancel_order_") or callback.data == "cancel_current_order":
         try:
-            await callback.answer("❌ Заказ отменён!", show_alert=True)
+            await callback.answer(t(lang, "order_cancelled_alert"), show_alert=True)
         except Exception:
             pass
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="📦 Мои заказы", callback_data="my_orders")],
-                [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+                [InlineKeyboardButton(text=t(lang, "btn_my_orders"), callback_data="my_orders")],
+                [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
             ]
         )
-        await safe_edit(callback, "❌ <b>Заказ отменён</b>\n\n<blockquote>Выберите другой товар в меню.</blockquote>", kb)
+        await safe_edit(callback, t(lang, "order_cancelled_msg"), kb)
         return
 
-    user_name = html.escape(callback.from_user.first_name or "друг")
-    text = _format_menu_caption(user_name, get_balance(user_id))
+    user_name = html.escape(callback.from_user.first_name or t(lang, "friend_default"))
+    text = _format_menu_caption(user_name, get_balance(user_id), lang=lang)
     try:
         await callback.message.delete()
     except Exception:
         pass
-    await send_section(callback, "menu", text, get_main_reply_keyboard(user_id, callback.from_user.username or ""))
+    await send_section(
+        callback,
+        "menu",
+        text,
+        get_main_reply_keyboard(user_id, callback.from_user.username or "", lang=lang),
+        lang=lang,
+    )
 
 
-@rt.message(F.text.in_({"🏠 Главное меню", "Главное меню", "В главное меню", "Меню", "меню", "/menu"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["menu"]))
 async def text_main_menu(message: Message, state: FSMContext):
     user_id = message.from_user.id
+    lang = _event_lang(message)
     if message.from_user.username:
         bot_db.update_username(user_id, message.from_user.username)
     try:
@@ -1409,42 +1812,48 @@ async def text_main_menu(message: Message, state: FSMContext):
     except Exception:
         pass
     await state.clear()
-    user_name = html.escape(message.from_user.first_name or "друг")
-    text = _format_menu_caption(user_name, get_balance(user_id))
-    await send_section(message, "menu", text, get_main_reply_keyboard(user_id, message.from_user.username or ""))
+    user_name = html.escape(message.from_user.first_name or t(lang, "friend_default"))
+    text = _format_menu_caption(user_name, get_balance(user_id), lang=lang)
+    await send_section(
+        message,
+        "menu",
+        text,
+        get_main_reply_keyboard(user_id, message.from_user.username or "", lang=lang),
+        lang=lang,
+    )
 
 
 # === 1. ЗВЁЗДЫ И TELEGRAM PREMIUM ===
-@rt.message(F.text.in_({"⭐ Звёзды и Premium", "⭐ Купить звёзды", "Купить звёзды"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["stars"]))
 async def text_stars(message: Message, state: FSMContext):
     await state.clear()
+    lang = _event_lang(message)
     rows = [
-        [InlineKeyboardButton(text="⭐ Купить Telegram Stars", callback_data="cat_stars")],
-        [InlineKeyboardButton(text="💎 Купить Telegram Premium", callback_data="cat_premium")],
-        [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+        [InlineKeyboardButton(text=t(lang, "btn_buy_stars"), callback_data="cat_stars")],
+        [InlineKeyboardButton(text=t(lang, "btn_buy_premium"), callback_data="cat_premium")],
+        [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
     ]
     await send_section(
         message,
         "stars",
-        "<b>⭐ Telegram Stars & Premium</b>\n\n"
-        "<blockquote>⭐ Stars — <b>Автовыдача (1–3 мин)</b>\n"
-        "💎 Premium — <b>Полуавтомат (при оплате СБП — в течение 24 часов)</b></blockquote>\n\n"
-        "Выберите категорию 👇",
+        t(lang, "stars_section_text"),
         InlineKeyboardMarkup(inline_keyboard=rows),
+        lang=lang,
     )
 
 
 @rt.callback_query(F.data == "menu_stars")
 async def menu_stars_callback(callback: CallbackQuery, state: FSMContext):
     await state.clear()
+    lang = _event_lang(callback)
     rows = [
-        [InlineKeyboardButton(text="⭐ Купить Telegram Stars", callback_data="cat_stars")],
-        [InlineKeyboardButton(text="💎 Купить Telegram Premium", callback_data="cat_premium")],
-        [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+        [InlineKeyboardButton(text=t(lang, "btn_buy_stars"), callback_data="cat_stars")],
+        [InlineKeyboardButton(text=t(lang, "btn_buy_premium"), callback_data="cat_premium")],
+        [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
     ]
     await safe_edit(
         callback,
-        "<b>⭐ Магазин Telegram Stars & Premium</b>\n\nВыберите категорию 👇",
+        t(lang, "stars_menu_edit"),
         InlineKeyboardMarkup(inline_keyboard=rows),
     )
     await callback.answer()
@@ -1452,16 +1861,17 @@ async def menu_stars_callback(callback: CallbackQuery, state: FSMContext):
 
 @rt.callback_query(F.data.in_({"cat_stars", "cat_premium"}))
 async def process_category(callback: CallbackQuery, state: FSMContext):
+    lang = _event_lang(callback)
     category = "stars" if callback.data == "cat_stars" else "premium"
     await state.update_data(category=category)
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="👤 Себе", callback_data="recipient_self")],
-            [InlineKeyboardButton(text="🎁 Другу (по @username)", callback_data="recipient_friend")],
-            [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
+            [InlineKeyboardButton(text=t(lang, "btn_rec_self"), callback_data="recipient_self")],
+            [InlineKeyboardButton(text=t(lang, "btn_rec_friend"), callback_data="recipient_friend")],
+            [InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu_stars")],
         ]
     )
-    await safe_edit(callback, "<b>👤 Кому отправляем заказ?</b>", kb)
+    await safe_edit(callback, t(lang, "ask_recipient"), kb)
     await state.set_state(BuySteps.choosing_recipient)
     await callback.answer()
 
@@ -1477,52 +1887,52 @@ async def recipient_self(callback: CallbackQuery, state: FSMContext):
 
 @rt.callback_query(BuySteps.choosing_recipient, F.data == "recipient_friend")
 async def recipient_friend(callback: CallbackQuery, state: FSMContext):
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")]])
-    await safe_edit(callback, "<b>✏️ Отправьте @username получателя</b> (например: <code>@durov</code>):", kb)
+    lang = _event_lang(callback)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu_stars")]])
+    await safe_edit(callback, t(lang, "ask_friend_username"), kb)
     await state.set_state(BuySteps.entering_username)
     await callback.answer()
 
 
 @rt.message(BuySteps.entering_username)
 async def process_username_input(message: Message, state: FSMContext):
+    lang = _event_lang(message)
     clean_username = (message.text or "").strip().lstrip("@").lower()
     if len(clean_username) < 4 or not re.fullmatch(r"[a-z0-9_]{4,32}", clean_username):
-        await message.answer("⚠️ Введите корректный @username (латиница, от 4 символов):")
+        await message.answer(t(lang, "invalid_username"))
         return
     await state.update_data(target_user=f"@{clean_username}", details="")
     await show_stars_or_premium_products(message, state)
 
 
 async def show_stars_or_premium_products(event: Message | CallbackQuery, state: FSMContext):
+    lang = _event_lang(event)
     data = await state.get_data()
     category = data.get("category")
     if category == "stars":
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="⭐ 50 звёзд", callback_data="prod_stars_50")],
-                [InlineKeyboardButton(text="⭐ 100 звёзд", callback_data="prod_stars_100")],
-                [InlineKeyboardButton(text="⭐ 150 звёзд", callback_data="prod_stars_150")],
-                [InlineKeyboardButton(text="⭐ 250 звёзд", callback_data="prod_stars_250")],
-                [InlineKeyboardButton(text="⭐ 500 звёзд", callback_data="prod_stars_500")],
-                [InlineKeyboardButton(text="⭐ 1000 звёзд", callback_data="prod_stars_1000")],
-                [InlineKeyboardButton(text="⭐ 2500 звёзд", callback_data="prod_stars_2500")],
-                [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
+                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=50), callback_data="prod_stars_50")],
+                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=100), callback_data="prod_stars_100")],
+                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=150), callback_data="prod_stars_150")],
+                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=250), callback_data="prod_stars_250")],
+                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=500), callback_data="prod_stars_500")],
+                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=1000), callback_data="prod_stars_1000")],
+                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=2500), callback_data="prod_stars_2500")],
+                [InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu_stars")],
             ]
         )
-        text = "<b>⭐ Выберите пакет Telegram Stars</b>"
+        text = t(lang, "stars_pack_title")
     else:
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="💎 3 месяца", callback_data="prod_prem_3")],
-                [InlineKeyboardButton(text="💎 6 месяцев", callback_data="prod_prem_6")],
-                [InlineKeyboardButton(text="💎 12 месяцев", callback_data="prod_prem_12")],
-                [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_stars")],
+                [InlineKeyboardButton(text=t(lang, "prem_pack_btn", months=3), callback_data="prod_prem_3")],
+                [InlineKeyboardButton(text=t(lang, "prem_pack_btn", months=6), callback_data="prod_prem_6")],
+                [InlineKeyboardButton(text=t(lang, "prem_pack_btn", months=12), callback_data="prod_prem_12")],
+                [InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu_stars")],
             ]
         )
-        text = (
-            "<b>💎 Выберите срок Telegram Premium</b>\n\n"
-            "<blockquote>⏳ <b>Полуавтомат:</b> при оплате СБП выдача в течение <b>24 часов</b>, криптой — 5–20 мин.</blockquote>"
-        )
+        text = t(lang, "prem_pack_title")
     await state.set_state(BuySteps.choosing_product)
     if isinstance(event, CallbackQuery):
         await safe_edit(event, text, kb)
@@ -1531,30 +1941,30 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
 
 
 # === 2. VPN (VLESS Reality · Нидерланды, Амстердам) ===
-@rt.message(F.text.in_({"🛡 VPN", "VPN", "впн"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["vpn"]))
 async def text_vpn(message: Message, state: FSMContext):
     await state.clear()
+    lang = _event_lang(message)
     rows = [
-        [InlineKeyboardButton(text="🛡 1 месяц", callback_data="prod_vpn_1")],
-        [InlineKeyboardButton(text="🛡 3 месяца", callback_data="prod_vpn_3")],
-        [InlineKeyboardButton(text="🛡 6 месяцев", callback_data="prod_vpn_6")],
+        [InlineKeyboardButton(text=t(lang, "vpn_1m"), callback_data="prod_vpn_1")],
+        [InlineKeyboardButton(text=t(lang, "vpn_3m"), callback_data="prod_vpn_3")],
+        [InlineKeyboardButton(text=t(lang, "vpn_6m"), callback_data="prod_vpn_6")],
     ]
-    wbtn = get_webapp_inline_button("vpn", message.from_user.id, message.from_user.username or "")
+    wbtn = get_webapp_inline_button("vpn", message.from_user.id, message.from_user.username or "", lang=lang)
     if wbtn:
         rows.append(wbtn)
-    rows.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")])
     await send_section(
         message,
         "vpn",
-        "<b>🛡 VPN · Нидерланды (Амстердам)</b>\n\n"
-        "<blockquote>⚡ <b>Автомат (1–5 мин)</b> · До 2 устройств · iOS, Android, PC</blockquote>\n\n"
-        "Выберите срок 👇",
+        t(lang, "vpn_section_text"),
         InlineKeyboardMarkup(inline_keyboard=rows),
+        lang=lang,
     )
 
 
 # === 3. eSIM ===
-@rt.message(F.text.in_({"🌍 eSIM", "eSIM", "есим"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["esim"]))
 async def text_esim(message: Message, state: FSMContext):
     await state.clear()
     await send_esim_countries(message)
@@ -1567,99 +1977,104 @@ async def menu_esim_callback(callback: CallbackQuery, state: FSMContext):
 
 
 async def send_esim_countries(event: Message | CallbackQuery):
+    lang = _event_lang(event)
+    countries = get_esim_countries(lang)
     rows = []
-    for code, info in ESIM_COUNTRIES.items():
-        suffix = " (только крипта)" if info.get("crypto_only") else ""
+    for code, info in countries.items():
+        suffix = t(lang, "esim_crypto_suffix") if info.get("crypto_only") else ""
         rows.append([InlineKeyboardButton(text=f"{info['name']}{suffix}", callback_data=f"esim_country_{code}")])
-    wbtn = get_webapp_inline_button("esim", event.from_user.id, event.from_user.username or "")
+    wbtn = get_webapp_inline_button("esim", event.from_user.id, event.from_user.username or "", lang=lang)
     if wbtn:
         rows.append(wbtn)
-    rows.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
-    text = (
-        "<b>🌍 eSIM</b>\n\n"
-        "<blockquote>⏳ <b>Полуавтомат (5–20 мин)</b> · Только интернет · Global (199 стран) — только крипта\n"
-        "📱 Проверьте поддержку eSIM на телефоне перед заказом (<code>*#06#</code> → должен быть <b>EID</b>)</blockquote>\n\n"
-        "Выберите направление 👇"
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")])
+    await send_section(
+        event,
+        "esim",
+        t(lang, "esim_section_text"),
+        InlineKeyboardMarkup(inline_keyboard=rows),
+        lang=lang,
     )
-    await send_section(event, "esim", text, InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 @rt.callback_query(F.data.startswith("esim_country_"))
 async def esim_country_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     code = callback.data.replace("esim_country_", "", 1)
-    cinfo = ESIM_COUNTRIES.get(code)
-    items = get_esim_products_by_country(code)
+    countries = get_esim_countries(lang)
+    cinfo = countries.get(code)
+    items = get_esim_products_by_country(code, lang=lang)
     if not cinfo or not items:
-        await callback.answer("❌ Страна не найдена", show_alert=True)
+        await callback.answer(t(lang, "esim_country_not_found"), show_alert=True)
         return
     rows = []
     for prod_key, pdata in items:
         short_label = pdata["title"].split("·", 1)[-1].strip()
         rows.append([InlineKeyboardButton(text=f"📶 {short_label}", callback_data=prod_key)])
-    rows.append([InlineKeyboardButton(text="🔙 Все страны eSIM", callback_data="menu_esim")])
+    rows.append([InlineKeyboardButton(text=t(lang, "esim_all_countries"), callback_data="menu_esim")])
 
     note = (
-        "⚠️ <b>Только крипта</b> (CryptoBot / xRocket / USDT / GRAM)."
+        t(lang, "esim_note_crypto")
         if cinfo.get("crypto_only")
-        else "💳 Доступна оплата СБП и криптовалютой."
+        else t(lang, "esim_note_all")
     )
-    guide_lines = "\n".join(html.escape(line) for line in ESIM_CARD_GUIDE)
+    guide_lines = "\n".join(html.escape(line) for line in get_esim_card_guide(lang))
     country_desc = html.escape(cinfo.get("card_desc", ""))
+    plans_hdr = html.escape(t(lang, "esim_country_plans", name=cinfo["name"]))
     text = (
-        f"<b>{cinfo['name']} — тарифы eSIM</b>\n\n"
+        f"<b>{plans_hdr}</b>\n\n"
         f"<blockquote>"
         f"{f'{country_desc}' + chr(10) + chr(10) if country_desc else ''}"
         f"{guide_lines}\n\n"
         f"{note}"
         f"</blockquote>\n\n"
-        "Выберите пакет 👇"
+        f"{t(lang, 'esim_choose_plan')}"
     )
     await safe_edit(callback, text, InlineKeyboardMarkup(inline_keyboard=rows))
     await callback.answer()
 
 
 # === 4. ПОДПИСКИ (1 месяц) ===
-@rt.message(F.text.in_({"🎬 Подписки", "Подписки", "подписки"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["subs"]))
 async def text_subscriptions(message: Message, state: FSMContext):
     await state.clear()
+    lang = _event_lang(message)
     rows = [
-        [InlineKeyboardButton(text="▶️ YouTube Premium (1 мес)", callback_data="sub_pick_prod_sub_yt_1")],
-        [InlineKeyboardButton(text="🎧 Spotify Premium (1 мес)", callback_data="sub_pick_prod_sub_sp_1")],
-        [InlineKeyboardButton(text="🍿 Netflix Basic (1 мес)", callback_data="sub_pick_prod_sub_nf_1")],
+        [InlineKeyboardButton(text=t(lang, "sub_yt_btn"), callback_data="sub_pick_prod_sub_yt_1")],
+        [InlineKeyboardButton(text=t(lang, "sub_sp_btn"), callback_data="sub_pick_prod_sub_sp_1")],
+        [InlineKeyboardButton(text=t(lang, "sub_nf_btn"), callback_data="sub_pick_prod_sub_nf_1")],
     ]
-    wbtn = get_webapp_inline_button("subs", message.from_user.id, message.from_user.username or "")
+    wbtn = get_webapp_inline_button("subs", message.from_user.id, message.from_user.username or "", lang=lang)
     if wbtn:
         rows.append(wbtn)
-    rows.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")])
     await send_section(
         message,
         "subs",
-        "<b>🎬 Подписки (1 месяц)</b>\n\n"
-        "<blockquote>⏳ Полуавтомат · Оплата СБП и криптой\n"
-        "📖 Подробные условия, график и гайд подключения — в карточке каждого сервиса.</blockquote>\n\n"
-        "Выберите сервис 👇",
+        t(lang, "subs_section_text"),
         InlineKeyboardMarkup(inline_keyboard=rows),
+        lang=lang,
     )
 
 
 @rt.callback_query(F.data.startswith("sub_pick_"))
 async def subscription_pick_callback(callback: CallbackQuery, state: FSMContext):
+    lang = _event_lang(callback)
     prod_key = callback.data.replace("sub_pick_", "", 1)
-    pinfo = get_product_info(prod_key)
+    pinfo = get_product_info(prod_key, lang=lang)
     if not pinfo:
-        await callback.answer("❌ Товар не найден", show_alert=True)
+        await callback.answer(t(lang, "prod_not_found"), show_alert=True)
         return
     await state.update_data(pending_prod_key=prod_key)
     await state.set_state(BuySteps.entering_details)
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_menu")]])
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")]])
     guide_list = pinfo.get("card_guide") or []
     guide_html = "\n".join(html.escape(x) for x in guide_list) if guide_list else html.escape(pinfo.get("note", ""))
-    eta_lbl = html.escape(pinfo.get("eta_label") or "1–15 мин (до 4 часов)")
+    eta_lbl = html.escape(pinfo.get("eta_label") or "1–15 min")
     await safe_edit(
         callback,
         f"<b>{html.escape(pinfo['title'])}</b>\n\n"
-        f"<blockquote>{guide_html}\n\n⏳ Оформление: {eta_lbl}</blockquote>\n\n"
-        f"✍️ <b>{html.escape(pinfo.get('input_prompt', 'Введите данные для активации:'))}</b>",
+        f"<blockquote>{guide_html}\n\n{t(lang, 'sub_eta_label', eta=eta_lbl)}</blockquote>\n\n"
+        f"✍️ <b>{html.escape(pinfo.get('input_prompt', ''))}</b>",
         kb,
     )
     await callback.answer()
@@ -1667,18 +2082,19 @@ async def subscription_pick_callback(callback: CallbackQuery, state: FSMContext)
 
 @rt.message(BuySteps.entering_details)
 async def subscription_details_input(message: Message, state: FSMContext):
+    lang = _event_lang(message)
     details = (message.text or "").strip()
     if len(details) < 3:
-        await message.answer("⚠️ Слишком короткое значение. Попробуйте ещё раз:")
+        await message.answer(t(lang, "sub_short_input"))
         return
     data = await state.get_data()
     prod_key = data.get("pending_prod_key")
     await state.clear()
-    if not prod_key or not get_product_info(prod_key):
-        await message.answer("❌ Заказ устарел, выберите товар заново.")
+    if not prod_key or not get_product_info(prod_key, lang=lang):
+        await message.answer(t(lang, "sub_expired"))
         return
     target_user = f"@{message.from_user.username}" if message.from_user.username else str(message.from_user.id)
-    await present_payment_method_picker(message, message.from_user, prod_key, target_user, details=details)
+    await present_payment_method_picker(message, message.from_user, prod_key, target_user, details=details, lang=lang)
 
 
 # === ЕДИНОЕ ОФОРМЛЕНИЕ ОПЛАТЫ (СБП COINSO + CRYPTOBOT + XROCKET + DIRECT TON) ===
@@ -1689,11 +2105,13 @@ async def create_unified_checkout_data(
     target_user: str,
     details: str = "",
     preferred_method: str | None = None,
+    lang: str | None = None,
 ) -> dict:
     """Создаёт ссылки/реквизиты оплаты с учётом комиссий и сохраняет pending_order_meta."""
-    pinfo = get_product_info(prod_key)
+    eff_lang = normalize_lang(lang or get_effective_lang(buyer_id), "ru")
+    pinfo = get_product_info(prod_key, lang=eff_lang)
     if not pinfo:
-        return {"ok": False, "error": "Товар не найден"}
+        return {"ok": False, "error": t(eff_lang, "api_prod_not_found")}
 
     order_id = f"GS_{uuid.uuid4().hex[:10].upper()}"
     rub_price = float(pinfo.get("amount") or 0)
@@ -1703,9 +2121,9 @@ async def create_unified_checkout_data(
 
     if pref == "coinso":
         if crypto_only or rub_price < MIN_COINSO_SBP_RUB:
-            return {"ok": False, "error": f"СБП доступен только для заказов от {MIN_COINSO_SBP_RUB} ₽"}
+            return {"ok": False, "error": t(eff_lang, "err_sbp_min", min_sbp=MIN_COINSO_SBP_RUB)}
         if not is_coinso_configured():
-            return {"ok": False, "error": "Шлюз СБП временно недоступен"}
+            return {"ok": False, "error": t(eff_lang, "err_sbp_off")}
 
     coinso_rub = calc_gateway_rub(rub_price, "coinso")
     cbot_usdt = calc_gateway_usdt(usdt_base, "cryptobot")
@@ -1809,7 +2227,7 @@ async def create_unified_checkout_data(
             options[k] = v
 
     if pref and not options and not ton_options:
-        return {"ok": False, "error": errors.get(pref) or "Не удалось создать счёт для выбранного способа оплаты"}
+        return {"ok": False, "error": errors.get(pref) or t(eff_lang, "err_invoice_fail")}
 
     primary_provider = (
         "Coinso СБП" if "coinso" in options
@@ -1926,11 +2344,13 @@ async def present_payment_method_picker(
     target_user: str,
     details: str = "",
     draft_id_override: str | None = None,
+    lang: str | None = None,
 ):
-    pinfo = get_product_info(prod_key)
+    eff_lang = normalize_lang(lang or get_effective_lang(buyer.id, getattr(buyer, "language_code", "") or ""), "ru")
+    pinfo = get_product_info(prod_key, lang=eff_lang)
     if not pinfo:
         if isinstance(event, CallbackQuery):
-            await event.answer("❌ Товар не найден", show_alert=True)
+            await event.answer(t(eff_lang, "prod_not_found"), show_alert=True)
         return
 
     _cleanup_expired_drafts()
@@ -1955,7 +2375,7 @@ async def present_payment_method_picker(
     ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 1.0
     gram_est = round((usdt_base * 1.07) / max(ton_rate, 0.01), 2)
 
-    auth_q = make_webapp_auth_params(buyer.id, getattr(buyer, "username", "") or "")
+    auth_q = make_webapp_auth_params(buyer.id, getattr(buyer, "username", "") or "", eff_lang)
 
     def _pay_btn(label: str, method_key: str) -> InlineKeyboardButton:
         if WEBAPP_URL:
@@ -1966,32 +2386,32 @@ async def present_payment_method_picker(
     buttons = []
 
     if not crypto_only and is_coinso_configured() and rub_price >= MIN_COINSO_SBP_RUB:
-        buttons.append([_pay_btn(f"🇷🇺 СБП — {coinso_rub} ₽ (+{FEE_COINSO_PCT:g}%)", "coinso")])
+        buttons.append([_pay_btn(t(eff_lang, "pay_btn_sbp", amt=coinso_rub, pct=f"{FEE_COINSO_PCT:g}"), "coinso")])
 
     if cryptopay is not None and cbot_usdt > 0:
-        buttons.append([_pay_btn(f"💎 CryptoBot — {cbot_usdt:.2f} USDT (+{FEE_CRYPTOBOT_PCT:g}%)", "cryptobot")])
+        buttons.append([_pay_btn(t(eff_lang, "pay_btn_cbot", amt=cbot_usdt, pct=f"{FEE_CRYPTOBOT_PCT:g}"), "cryptobot")])
 
     if is_xrocket_configured() and xr_usdt > 0:
-        buttons.append([_pay_btn(f"🚀 xRocket Pay — {xr_usdt:.2f} USDT (+{FEE_XROCKET_PCT:g}%)", "xrocket")])
+        buttons.append([_pay_btn(t(eff_lang, "pay_btn_xrocket", amt=xr_usdt, pct=f"{FEE_XROCKET_PCT:g}"), "xrocket")])
 
     if is_ton_direct_configured() and usdt_base > 0:
-        buttons.append([_pay_btn(f"🟢 USDT (TON) — {usdt_base:.2f} USDT (0%)", "usdt")])
-        buttons.append([_pay_btn(f"🔵 GRAM (TON) — ~{gram_est:.2f} GRAM (+7%)", "gram")])
+        buttons.append([_pay_btn(t(eff_lang, "pay_btn_usdt", amt=usdt_base), "usdt")])
+        buttons.append([_pay_btn(t(eff_lang, "pay_btn_gram", amt=gram_est), "gram")])
 
     has_gateways = bool(buttons)
-    buttons.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
+    buttons.append([InlineKeyboardButton(text=t(eff_lang, "btn_back_menu"), callback_data="back_to_menu")])
 
-    details_line = f"\n📝 <b>Данные:</b> <code>{html.escape(details)}</code>" if details else ""
+    details_line = f"\n{t(eff_lang, 'lbl_details')} <code>{html.escape(details)}</code>" if details else ""
     msg_text = (
-        f"<b>💳 Выберите способ оплаты</b>\n\n"
+        f"{t(eff_lang, 'pick_pay_title')}\n\n"
         f"<blockquote>"
-        f"📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-        f"👤 <b>Получатель:</b> <code>{html.escape(target_user)}</code>"
+        f"{t(eff_lang, 'lbl_product')} {html.escape(pinfo['title'])}\n"
+        f"{t(eff_lang, 'lbl_recipient')} <code>{html.escape(target_user)}</code>"
         f"{details_line}"
         f"</blockquote>"
     )
     if not has_gateways:
-        msg_text += "\n\n<i>Платёжные шлюзы временно недоступны.</i>"
+        msg_text += f"\n\n{t(eff_lang, 'gateways_unavailable')}"
 
     sent_msg = await _send_or_edit_checkout_ui(event, buyer, msg_text, InlineKeyboardMarkup(inline_keyboard=buttons))
     if sent_msg and draft_id in PENDING_DRAFTS:
@@ -1999,49 +2419,50 @@ async def present_payment_method_picker(
         PENDING_DRAFTS[draft_id]["prompt_msg_id"] = sent_msg.message_id
 
 
-def _method_display_name(method: str) -> str:
+def _method_display_name(method: str, lang: str = "ru") -> str:
     return {
-        "coinso": "🇷🇺 СБП",
-        "cryptobot": f"💎 CryptoBot (+{FEE_CRYPTOBOT_PCT:g}%)",
-        "xrocket": f"🚀 xRocket Pay (+{FEE_XROCKET_PCT:g}%)",
-        "usdt": "🟢 USDT (TON) · QR",
-        "gram": "🔵 GRAM (TON) · QR",
-    }.get(method, "Оплата")
+        "coinso": t(lang, "method_sbp"),
+        "cryptobot": t(lang, "method_cbot", pct=f"{FEE_CRYPTOBOT_PCT:g}"),
+        "xrocket": t(lang, "method_xr", pct=f"{FEE_XROCKET_PCT:g}"),
+        "usdt": t(lang, "method_usdt"),
+        "gram": t(lang, "method_gram"),
+    }.get(method, t(lang, "method_default"))
 
 
 @rt.callback_query(F.data.startswith("pick_pay_"))
 async def pick_payment_method_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     rest = callback.data.replace("pick_pay_", "", 1)
     if "_" not in rest:
-        await callback.answer("❌ Некорректный выбор", show_alert=True)
+        await callback.answer(t(lang, "err_bad_choice"), show_alert=True)
         return
     method, draft_id = rest.split("_", 1)
     draft = PENDING_DRAFTS.get(draft_id)
     if not draft or draft.get("buyer_id") != callback.from_user.id:
-        await callback.answer("❌ Выбор устарел, выберите товар заново.", show_alert=True)
+        await callback.answer(t(lang, "err_choice_expired"), show_alert=True)
         return
     draft["selected_method"] = method
     draft["prompt_chat_id"] = callback.message.chat.id if callback.message else callback.from_user.id
     draft["prompt_msg_id"] = callback.message.message_id if callback.message else None
 
-    pinfo = get_product_info(draft["prod_key"]) or {"title": draft["prod_key"]}
-    m_label = _method_display_name(method)
+    pinfo = get_product_info(draft["prod_key"], lang=lang) or {"title": draft["prod_key"]}
+    m_label = _method_display_name(method, lang=lang)
 
     if WEBAPP_URL:
-        auth_q = make_webapp_auth_params(callback.from_user.id, callback.from_user.username or "")
+        auth_q = make_webapp_auth_params(callback.from_user.id, callback.from_user.username or "", lang)
         verify_url = f"{WEBAPP_URL}/webapp?mode=verify&draft={draft_id}{auth_q}"
         text = (
-            f"🛡 <b>Проверка на человека</b>\n\n"
+            f"{t(lang, 'verify_human_title')}\n\n"
             f"<blockquote>"
-            f"📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-            f"💳 <b>Способ:</b> {m_label}"
+            f"{t(lang, 'lbl_product')} {html.escape(pinfo['title'])}\n"
+            f"💳 <b>{m_label}</b>"
             f"</blockquote>\n\n"
-            f"Нажмите кнопку ниже — откроется мини-окно, которое проверит вас автоматически за 2 секунды и сразу выдаст счёт."
+            f"{t(lang, 'verify_human_desc')}"
         )
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="🛡 Пройти проверку (авто · 2 сек)", web_app=WebAppInfo(url=verify_url))],
-                [InlineKeyboardButton(text="⬅️ Назад к способам оплаты", callback_data=f"reopen_draft_{draft_id}")],
+                [InlineKeyboardButton(text=t(lang, "verify_human_btn"), web_app=WebAppInfo(url=verify_url))],
+                [InlineKeyboardButton(text=t(lang, "verify_back_methods"), callback_data=f"reopen_draft_{draft_id}")],
             ]
         )
         await _send_or_edit_checkout_ui(callback, callback.from_user, text, kb)
@@ -2049,13 +2470,13 @@ async def pick_payment_method_callback(callback: CallbackQuery):
 
     # Если WEBAPP_URL не задан — выполняем автоматическую задержку-проверку прямо в чате
     try:
-        await callback.answer("🛡 Выполняется авто-проверка...")
+        await callback.answer(t(lang, "verify_auto_toast"))
     except Exception:
         pass
     await _send_or_edit_checkout_ui(
         callback,
         callback.from_user,
-        f"🛡 <b>Автоматическая проверка безопасности...</b>\n\n<blockquote>📦 {html.escape(pinfo['title'])} · {m_label}</blockquote>\n<i>Подождите 2 секунды...</i>",
+        t(lang, "verify_auto_wait", title=html.escape(pinfo["title"]), method=m_label),
         InlineKeyboardMarkup(inline_keyboard=[]),
     )
     await asyncio.sleep(1.5)
@@ -2067,6 +2488,7 @@ async def pick_payment_method_callback(callback: CallbackQuery):
         draft["target_user"],
         details=draft.get("details", ""),
         preferred_method=method,
+        lang=lang,
     )
 
 
@@ -2075,13 +2497,15 @@ async def complete_draft_verification(
     draft_id: str,
     user_id: int,
     method_override: str = "",
+    lang: str | None = None,
 ) -> dict:
     """Вызывается Mini App после автоматической 2-секундной проверки — удаляет экран выбора оплаты и присылает счёт в чат."""
+    eff_lang = normalize_lang(lang or get_effective_lang(int(user_id)), "ru")
     draft = PENDING_DRAFTS.get(draft_id)
     if not draft or int(draft.get("buyer_id") or 0) != int(user_id):
-        return {"ok": False, "error": "Заявка на проверку устарела. Выберите товар в боте заново."}
+        return {"ok": False, "error": t(eff_lang, "err_draft_expired")}
     if int(user_id) in USER_CHECKOUT_INFLIGHT:
-        return {"ok": False, "error": "Счёт уже формируется..."}
+        return {"ok": False, "error": t(eff_lang, "err_checkout_inflight")}
 
     allowed_methods = ("coinso", "cryptobot", "xrocket", "usdt", "gram")
     m_clean = str(method_override or "").strip().lower()
@@ -2101,7 +2525,7 @@ async def complete_draft_verification(
         buyer_ns = SimpleNamespace(
             id=int(user_id),
             username=draft.get("buyer_username") or None,
-            first_name="Клиент",
+            first_name=t(eff_lang, "client_default"),
         )
         await present_payment_checkout(
             None,
@@ -2112,6 +2536,7 @@ async def complete_draft_verification(
             preferred_method=chosen_method,
             bot_override=bot_obj,
             chat_id_override=chat_id,
+            lang=eff_lang,
         )
         return {"ok": True}
     except Exception as e:
@@ -2123,10 +2548,11 @@ async def complete_draft_verification(
 
 @rt.callback_query(F.data.startswith("reopen_draft_"))
 async def reopen_draft_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     draft_id = callback.data.replace("reopen_draft_", "", 1)
     draft = PENDING_DRAFTS.get(draft_id)
     if not draft or draft.get("buyer_id") != callback.from_user.id:
-        await callback.answer("❌ Выбор устарел, откройте товар из меню.", show_alert=True)
+        await callback.answer(t(lang, "err_choice_expired_menu"), show_alert=True)
         return
     await present_payment_method_picker(
         callback,
@@ -2135,11 +2561,13 @@ async def reopen_draft_callback(callback: CallbackQuery):
         draft["target_user"],
         details=draft.get("details", ""),
         draft_id_override=draft_id,
+        lang=lang,
     )
 
 
 @rt.callback_query(F.data.startswith("switch_pay_"))
 async def switch_payment_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     order_id = callback.data.replace("switch_pay_", "", 1)
     pending = PENDING_ORDERS.get(order_id) or {}
     meta = bot_db.get_order_meta(order_id) or {}
@@ -2149,9 +2577,9 @@ async def switch_payment_callback(callback: CallbackQuery):
     )
     details = pending.get("details") or meta.get("details") or ""
     if not prod_key or prod_key not in PRICES:
-        await callback.answer("❌ Заказ не найден, выберите товар заново.", show_alert=True)
+        await callback.answer(t(lang, "err_order_not_found"), show_alert=True)
         return
-    await present_payment_method_picker(callback, callback.from_user, prod_key, target_user, details=details)
+    await present_payment_method_picker(callback, callback.from_user, prod_key, target_user, details=details, lang=lang)
 
 
 async def present_payment_checkout(
@@ -2163,7 +2591,9 @@ async def present_payment_checkout(
     preferred_method: str | None = None,
     bot_override: Bot | None = None,
     chat_id_override: int | None = None,
+    lang: str | None = None,
 ):
+    eff_lang = normalize_lang(lang or get_effective_lang(buyer.id, getattr(buyer, "language_code", "") or ""), "ru")
     checkout = await create_unified_checkout_data(
         buyer_id=buyer.id,
         buyer_username=getattr(buyer, "username", "") or "",
@@ -2171,15 +2601,16 @@ async def present_payment_checkout(
         target_user=target_user,
         details=details,
         preferred_method=preferred_method,
+        lang=eff_lang,
     )
     if not checkout.get("ok"):
-        err_msg = checkout.get("error") or "Не удалось создать счёт"
+        err_msg = checkout.get("error") or t(eff_lang, "err_invoice_generic")
         await _send_or_edit_checkout_ui(
             event,
             buyer,
             f"⚠️ <b>{html.escape(str(err_msg))}</b>",
             InlineKeyboardMarkup(
-                inline_keyboard=[[InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")]]
+                inline_keyboard=[[InlineKeyboardButton(text=t(eff_lang, "btn_back_menu"), callback_data="back_to_menu")]]
             ),
             bot_override=bot_override,
             chat_id_override=chat_id_override,
@@ -2205,23 +2636,23 @@ async def present_payment_checkout(
                 details=details,
                 bot_override=bot_override,
                 chat_id_override=chat_id_override,
+                lang=eff_lang,
             )
             return
 
     buttons = []
-    price_lines = []
 
     if "coinso" in options:
         rub_amt = options["coinso"].get("amount") or int(pinfo.get("amount") or 0)
         buttons.append([
             InlineKeyboardButton(
-                text=f"🇷🇺 Оплатить СБП ({rub_amt} ₽)",
+                text=t(eff_lang, "checkout_pay_sbp", amt=rub_amt),
                 url=options["coinso"]["url"],
             )
         ])
         buttons.append([
             InlineKeyboardButton(
-                text="🔄 Проверить оплату СБП",
+                text=t(eff_lang, "checkout_chk_sbp"),
                 callback_data=f"chk_coinso_{order_id}",
             )
         ])
@@ -2230,13 +2661,13 @@ async def present_payment_checkout(
         cbot_amt = options["cryptobot"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=f"💎 Оплатить через CryptoBot ({cbot_amt} USDT)",
+                text=t(eff_lang, "checkout_pay_cbot", amt=cbot_amt),
                 url=options["cryptobot"]["url"],
             )
         ])
         buttons.append([
             InlineKeyboardButton(
-                text="🔄 Проверить CryptoBot",
+                text=t(eff_lang, "checkout_chk_cbot"),
                 callback_data=f"chk_cbot_{order_id}",
             )
         ])
@@ -2245,13 +2676,13 @@ async def present_payment_checkout(
         xr_amt = options["xrocket"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=f"🚀 Оплатить через xRocket ({xr_amt} USDT)",
+                text=t(eff_lang, "checkout_pay_xr", amt=xr_amt),
                 url=options["xrocket"]["url"],
             )
         ])
         buttons.append([
             InlineKeyboardButton(
-                text="🔄 Проверить xRocket",
+                text=t(eff_lang, "checkout_chk_xr"),
                 callback_data=f"chk_xrocket_{order_id}",
             )
         ])
@@ -2260,7 +2691,7 @@ async def present_payment_checkout(
         u_amt = ton_options["USDT"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=f"🟢 USDT (TON) — {u_amt} USDT (QR)",
+                text=t(eff_lang, "checkout_ton_usdt", amt=u_amt),
                 callback_data=f"pay_ton_coin_USDT_{order_id}",
             )
         ])
@@ -2269,7 +2700,7 @@ async def present_payment_checkout(
         g_amt = ton_options["GRAM"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=f"🔵 GRAM (TON) — {g_amt} GRAM (QR)",
+                text=t(eff_lang, "checkout_ton_gram", amt=g_amt),
                 callback_data=f"pay_ton_coin_GRAM_{order_id}",
             )
         ])
@@ -2277,19 +2708,19 @@ async def present_payment_checkout(
     if is_admin(buyer.id) and (is_test_prices_active() or pinfo.get("is_test_price")):
         buttons.append([InlineKeyboardButton(text="🧪 Симулировать оплату (админ)", callback_data=f"test_sim_pay_{order_id}")])
 
-    buttons.append([InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")])
-    buttons.append([InlineKeyboardButton(text="❌ Отменить заказ", callback_data=f"cancel_order_{order_id}")])
-    buttons.append([InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")])
+    buttons.append([InlineKeyboardButton(text=t(eff_lang, "btn_switch_pay"), callback_data=f"switch_pay_{order_id}")])
+    buttons.append([InlineKeyboardButton(text=t(eff_lang, "btn_cancel_order"), callback_data=f"cancel_order_{order_id}")])
+    buttons.append([InlineKeyboardButton(text=t(eff_lang, "btn_back_menu"), callback_data="back_to_menu")])
 
-    details_line = f"\n📝 <b>Данные:</b> <code>{html.escape(details)}</code>" if details else ""
+    details_line = f"\n{t(eff_lang, 'lbl_details')} <code>{html.escape(details)}</code>" if details else ""
     msg_text = (
-        f"<b>✅ Заказ <code>#{order_id}</code> сформирован!</b>\n\n"
+        f"{t(eff_lang, 'checkout_created', order_id=order_id)}\n\n"
         f"<blockquote>"
-        f"📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-        f"👤 <b>Получатель:</b> <code>{html.escape(target_user)}</code>"
+        f"{t(eff_lang, 'lbl_product')} {html.escape(pinfo['title'])}\n"
+        f"{t(eff_lang, 'lbl_recipient')} <code>{html.escape(target_user)}</code>"
         f"{details_line}"
         f"</blockquote>\n\n"
-        f"<i>После оплаты сработает авто-подтверждение (или нажмите «Проверить»).</i>"
+        f"{t(eff_lang, 'checkout_autocheck_hint')}"
     )
     await _send_or_edit_checkout_ui(
         event,
@@ -2303,13 +2734,14 @@ async def present_payment_checkout(
 
 @rt.callback_query(F.data.startswith("prod_"))
 async def direct_product_callback(callback: CallbackQuery, state: FSMContext):
+    lang = _event_lang(callback)
     prod_key = callback.data
-    if not get_product_info(prod_key):
-        await callback.answer("❌ Товар не найден!", show_alert=True)
+    if not get_product_info(prod_key, lang=lang):
+        await callback.answer(t(lang, "prod_not_found"), show_alert=True)
         return
     uid = callback.from_user.id
     if uid in USER_CHECKOUT_INFLIGHT:
-        await callback.answer("⏳ Подождите...", show_alert=False)
+        await callback.answer(t(lang, "wait_short"), show_alert=False)
         return
     USER_CHECKOUT_INFLIGHT.add(uid)
     try:
@@ -2323,7 +2755,7 @@ async def direct_product_callback(callback: CallbackQuery, state: FSMContext):
         )
         details = data.get("details", "")
         await state.clear()
-        await present_payment_method_picker(callback, callback.from_user, prod_key, target_user, details=details)
+        await present_payment_method_picker(callback, callback.from_user, prod_key, target_user, details=details, lang=lang)
     finally:
         USER_CHECKOUT_INFLIGHT.discard(uid)
 
@@ -2331,11 +2763,12 @@ async def direct_product_callback(callback: CallbackQuery, state: FSMContext):
 # === ПРЯМАЯ ОПЛАТА TON / USDT / GRAM ===
 @rt.callback_query(F.data.startswith("pay_ton_menu_"))
 async def pay_ton_menu_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     order_id = callback.data.replace("pay_ton_menu_", "", 1)
     pending = PENDING_ORDERS.get(order_id) or {}
     ton_options = pending.get("ton_options") or {}
     if not ton_options:
-        await callback.answer("❌ Реквизиты устарели, создайте заказ заново.", show_alert=True)
+        await callback.answer(t(lang, "ton_stale"), show_alert=True)
         return
     rows = []
     for coin in ("USDT", "TON", "GRAM"):
@@ -2343,15 +2776,15 @@ async def pay_ton_menu_callback(callback: CallbackQuery):
             info = ton_options[coin]
             rows.append([
                 InlineKeyboardButton(
-                    text=f"🪙 {coin} (сеть TON) — {info['amount']} {coin}",
+                    text=t(lang, "ton_coin_btn", coin=coin, amt=info["amount"]),
                     callback_data=f"pay_ton_coin_{coin}_{order_id}",
                 )
             ])
-    rows.append([InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")])
-    rows.append([InlineKeyboardButton(text="❌ Отменить заказ", callback_data=f"cancel_order_{order_id}")])
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_switch_pay"), callback_data=f"switch_pay_{order_id}")])
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_cancel_order"), callback_data=f"cancel_order_{order_id}")])
     await safe_edit(
         callback,
-        f"<b>👛 Прямая оплата в сети TON (Заказ <code>#{order_id}</code>)</b>\n\nВыберите монету для перевода 👇",
+        t(lang, "ton_menu_title", order_id=order_id),
         InlineKeyboardMarkup(inline_keyboard=rows),
     )
     await callback.answer()
@@ -2366,9 +2799,11 @@ async def _send_ton_qr_checkout(
     details: str = "",
     bot_override: Bot | None = None,
     chat_id_override: int | None = None,
+    lang: str | None = None,
 ):
+    eff_lang = normalize_lang(lang or get_effective_lang(buyer.id, getattr(buyer, "language_code", "") or ""), "ru")
     pending = PENDING_ORDERS.get(order_id) or {}
-    pinfo_cur = get_product_info(pending.get("prod_key", "")) or {}
+    pinfo_cur = get_product_info(pending.get("prod_key", ""), lang=eff_lang) or {}
     bot_db.save_order_meta(
         order_id=order_id,
         user_id=buyer.id,
@@ -2384,21 +2819,22 @@ async def _send_ton_qr_checkout(
     )
     pay_url = info.get("tonkeeper_url") or info.get("ton_link")
     ton_rows = [
-        [InlineKeyboardButton(text=f"⚡ Оплатить счёт ({coin})", url=pay_url)],
-        [InlineKeyboardButton(text="🔄 Проверить перевод", callback_data=f"chk_ton_{coin}_{order_id}")],
+        [InlineKeyboardButton(text=t(eff_lang, "ton_pay_btn", coin=coin), url=pay_url)],
+        [InlineKeyboardButton(text=t(eff_lang, "ton_chk_btn"), callback_data=f"chk_ton_{coin}_{order_id}")],
     ]
     if is_admin(buyer.id) and (is_test_prices_active() or pinfo_cur.get("is_test_price")):
         ton_rows.append([InlineKeyboardButton(text="🧪 Симулировать оплату (админ)", callback_data=f"test_sim_pay_{order_id}")])
-    ton_rows.append([InlineKeyboardButton(text="💳 Другой способ оплаты", callback_data=f"switch_pay_{order_id}")])
-    ton_rows.append([InlineKeyboardButton(text="🏠 В меню", callback_data="back_to_menu")])
+    ton_rows.append([InlineKeyboardButton(text=t(eff_lang, "btn_switch_pay"), callback_data=f"switch_pay_{order_id}")])
+    ton_rows.append([InlineKeyboardButton(text=t(eff_lang, "btn_back_menu_short"), callback_data="back_to_menu")])
     kb = InlineKeyboardMarkup(inline_keyboard=ton_rows)
-    caption_text = (
-        f"⚡ <b>Оплата заказа <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
-        f"📸 <b>Отсканируйте индивидуальный QR-код кошельком:</b> сумма и комментарий подставятся сами.\n\n"
-        f"💵 <b>ТОЧНАЯ СУММА:</b> <code>{info['amount']}</code> <b>{coin}</b>\n\n"
-        f"👛 <b>На кошелёк:</b>\n<code>{html.escape(info['wallet'])}</code>\n\n"
-        f"💬 <b>ОБЯЗАТЕЛЬНО укажите комментарий (MEMO):</b>\n<code>{info['memo']}</code>\n\n"
-        f"⚠️ <i>Держите на кошельке небольшой запас ~0.1 TON/GRAM на комиссию сети (иначе Tonkeeper может уменьшить сумму перевода). После транзакции сработает авто-подтверждение.</i>"
+    caption_text = t(
+        eff_lang,
+        "ton_qr_caption",
+        order_id=order_id,
+        coin=coin,
+        amt=info["amount"],
+        wallet=html.escape(info["wallet"]),
+        memo=info["memo"],
     )
     qr_bytes = generate_ton_qr_png(info.get("ton_link", ""))
     if event is None:
@@ -2446,18 +2882,20 @@ async def _send_ton_qr_checkout(
 
 @rt.callback_query(F.data.startswith("pay_ton_coin_"))
 async def pay_ton_coin_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     rest = callback.data.replace("pay_ton_coin_", "", 1)
     coin, order_id = rest.split("_", 1)
     pending = PENDING_ORDERS.get(order_id) or {}
     info = (pending.get("ton_options") or {}).get(coin)
     if not info:
-        await callback.answer("❌ Реквизиты не найдены.", show_alert=True)
+        await callback.answer(t(lang, "ton_details_missing"), show_alert=True)
         return
-    await _send_ton_qr_checkout(callback, callback.from_user, order_id, coin, info)
+    await _send_ton_qr_checkout(callback, callback.from_user, order_id, coin, info, lang=lang)
 
 
 @rt.callback_query(F.data.startswith("chk_ton_"))
 async def check_ton_direct_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     rest = callback.data.replace("chk_ton_", "", 1)
     coin, order_id = rest.split("_", 1)
     pending = PENDING_ORDERS.get(order_id) or {}
@@ -2466,18 +2904,19 @@ async def check_ton_direct_callback(callback: CallbackQuery):
     memo = (info or {}).get("memo") or meta.get("memo_code", "")
     exp_amt = (info or {}).get("amount") or meta.get("coin_amount", 0)
     if not memo or not exp_amt:
-        await callback.answer("❌ Данные перевода не найдены.", show_alert=True)
+        await callback.answer(t(lang, "ton_data_missing"), show_alert=True)
         return
     res = await check_ton_direct_transfer(memo=memo, expected_coin=coin, expected_amount=float(exp_amt))
     if res.get("is_paid"):
         await process_successful_gateway_payment(callback.bot, order_id, f"{coin} (TON)", callback.from_user)
-        await callback.answer("✅ Перевод подтверждён!", show_alert=True)
+        await callback.answer(t(lang, "ton_confirmed"), show_alert=True)
     else:
-        await callback.answer("⏳ Транзакция ещё не дошла до блокчейна. Подождите 10–20 сек и нажмите снова.", show_alert=True)
+        await callback.answer(t(lang, "ton_pending"), show_alert=True)
 
 
 @rt.callback_query(F.data.startswith("ton_manual_"))
 async def ton_manual_notify_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     rest = callback.data.replace("ton_manual_", "", 1)
     coin, order_id = rest.split("_", 1)
     meta = bot_db.get_order_meta(order_id) or {}
@@ -2488,12 +2927,11 @@ async def ton_manual_notify_callback(callback: CallbackQuery):
     prod_key = pending.get("prod_key") or meta.get("prod_key") or ""
     pinfo = PRICES.get(prod_key, {"title": prod_key})
 
-    await callback.answer("✅ Уведомление отправлено администратору!", show_alert=True)
+    await callback.answer(t(lang, "ton_manual_sent_alert"), show_alert=True)
     await safe_edit(
         callback,
-        f"⏳ <b>Заявка на проверку перевода <code>#{order_id}</code> отправлена!</b>\n\n"
-        f"<blockquote>Администратор проверит поступление <b>{amt} {coin}</b> (MEMO: <code>{memo}</code>) и выдаст заказ.</blockquote>",
-        back_keyboard(),
+        t(lang, "ton_manual_sent_text", order_id=order_id, amt=amt, coin=coin, memo=memo),
+        back_keyboard(lang),
     )
     await notify_admin_order(
         bot_obj=callback.bot,
@@ -2511,9 +2949,10 @@ async def ton_manual_notify_callback(callback: CallbackQuery):
 # === ПРОВЕРКА ОПЛАТЫ COINSO / CRYPTOBOT / XROCKET ===
 @rt.callback_query(F.data.startswith("chk_coinso_"))
 async def check_coinso_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     order_id = callback.data.replace("chk_coinso_", "", 1)
     if bot_db.get_transaction_status(order_id) == "completed":
-        await callback.answer("✅ Заказ уже оплачен!", show_alert=True)
+        await callback.answer(t(lang, "pay_already"), show_alert=True)
         return
     meta = bot_db.get_order_meta(order_id) or {}
     pending = PENDING_ORDERS.get(order_id) or {}
@@ -2521,40 +2960,42 @@ async def check_coinso_callback(callback: CallbackQuery):
     res = await check_coinso_status(inv_uuid)
     if res.get("is_paid"):
         await process_successful_gateway_payment(callback.bot, order_id, "СБП", callback.from_user)
-        await callback.answer("✅ Оплата СБП подтверждена!", show_alert=True)
+        await callback.answer(t(lang, "pay_sbp_ok"), show_alert=True)
     else:
-        await callback.answer("⏳ Оплата ещё не поступила. Завершите платёж и нажмите снова.", show_alert=True)
+        await callback.answer(t(lang, "pay_sbp_wait"), show_alert=True)
 
 
 @rt.callback_query(F.data.startswith("chk_cbot_"))
 async def check_cbot_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     if cryptopay is None:
-        await callback.answer("⚠️ CryptoBot не настроен.", show_alert=True)
+        await callback.answer(t(lang, "pay_cbot_off"), show_alert=True)
         return
     order_id = callback.data.replace("chk_cbot_", "", 1)
     if bot_db.get_transaction_status(order_id) == "completed":
-        await callback.answer("✅ Заказ уже оплачен!", show_alert=True)
+        await callback.answer(t(lang, "pay_already"), show_alert=True)
         return
     pending = PENDING_ORDERS.get(order_id) or {}
     meta = bot_db.get_order_meta(order_id) or {}
     cbot_id = (pending.get("options", {}).get("cryptobot", {}).get("invoice_id")) or meta.get("payment_id")
     if not cbot_id or not str(cbot_id).isdigit():
-        await callback.answer("❌ Счёт CryptoBot не найден.", show_alert=True)
+        await callback.answer(t(lang, "pay_cbot_missing"), show_alert=True)
         return
     res = await cryptopay.get_invoices(invoice_ids=int(cbot_id))
     inv = res[0] if isinstance(res, list) else res
     if inv and inv.status == "paid":
         await process_successful_gateway_payment(callback.bot, order_id, "CryptoBot (USDT)", callback.from_user)
-        await callback.answer("✅ Оплата CryptoBot подтверждена!", show_alert=True)
+        await callback.answer(t(lang, "pay_cbot_ok"), show_alert=True)
     else:
-        await callback.answer("⏳ Счёт ещё не оплачен.", show_alert=True)
+        await callback.answer(t(lang, "pay_cbot_wait"), show_alert=True)
 
 
 @rt.callback_query(F.data.startswith("chk_xrocket_"))
 async def check_xrocket_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     order_id = callback.data.replace("chk_xrocket_", "", 1)
     if bot_db.get_transaction_status(order_id) == "completed":
-        await callback.answer("✅ Заказ уже оплачен!", show_alert=True)
+        await callback.answer(t(lang, "pay_already"), show_alert=True)
         return
     pending = PENDING_ORDERS.get(order_id) or {}
     meta = bot_db.get_order_meta(order_id) or {}
@@ -2562,9 +3003,9 @@ async def check_xrocket_callback(callback: CallbackQuery):
     res = await check_xrocket_invoice(str(xr_id or ""))
     if res.get("is_paid"):
         await process_successful_gateway_payment(callback.bot, order_id, "xRocket (USDT)", callback.from_user)
-        await callback.answer("✅ Оплата xRocket подтверждена!", show_alert=True)
+        await callback.answer(t(lang, "pay_xr_ok"), show_alert=True)
     else:
-        await callback.answer("⏳ Счёт xRocket ещё не оплачен.", show_alert=True)
+        await callback.answer(t(lang, "pay_xr_wait"), show_alert=True)
 
 
 # === АВТОВЫДАЧА ЗВЁЗД / PREMIUM И ЕДИНОЕ ЗАЧИСЛЕНИЕ ===
@@ -2652,13 +3093,19 @@ async def process_successful_gateway_payment(
         details = pending.get("details") or meta.get("details") or ""
         buyer_id = getattr(buyer, "id", None) or pending.get("user_id") or meta.get("user_id") or 0
         buyer_username = getattr(buyer, "username", None) or pending.get("username") or meta.get("username") or ""
+        buyer_lang = get_effective_lang(int(buyer_id)) if buyer_id else "ru"
         if not buyer:
             buyer = SimpleNamespace(id=buyer_id, username=buyer_username or None, first_name="Клиент")
 
         pinfo = (
             pending.get("product_override")
-            or get_product_info(prod_key)
+            or get_product_info(prod_key, lang=buyer_lang)
             or {"title": prod_key, "amount": 0, "usdt": 0, "type": "other"}
+        )
+        admin_pinfo = (
+            pending.get("product_override")
+            or get_product_info(prod_key, lang="ru")
+            or pinfo
         )
         is_test_order = bool(
             simulate_test
@@ -2680,25 +3127,22 @@ async def process_successful_gateway_payment(
                 frag_res = await deliver_stars_via_fragment(target_user, int(pinfo.get("quantity", 50)))
                 is_fulfilled = bool(frag_res.get("ok"))
             user_msg = (
-                f"<b>🎉 Оплата получена! Звёзды доставлены! ⭐</b>\n\n"
-                f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code></blockquote>"
+                t(buyer_lang, "paid_stars_ok", title=html.escape(pinfo["title"]), target=html.escape(target_user))
                 if is_fulfilled
-                else f"<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n⏳ Звёзды будут доставлены администратором в ближайшее время.</blockquote>"
+                else t(buyer_lang, "paid_stars_manual", title=html.escape(pinfo["title"]))
             )
         # 2. Telegram Premium (Полуавтомат — админ оформляет вручную, до 24 ч при СБП)
         elif ptype == "premium":
             is_fulfilled = False
             is_sbp = ("сбп" in str(provider_display or "").lower()) or ("coinso" in str(provider_display or "").lower())
-            prem_eta = (
-                "⏳ В течение 24 часов вам отправят и активируют Telegram Premium."
-                if is_sbp
-                else "⏳ Администратор активирует Telegram Premium (криптой 5–20 мин, при оплате СБП — в течение 24 часов)."
-            )
-            user_msg = (
-                f"<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n"
-                f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-                f"🎯 <b>Получатель:</b> <code>{html.escape(target_user)}</code>\n"
-                f"{prem_eta}</blockquote>"
+            prem_eta = t(buyer_lang, "paid_prem_sbp_eta" if is_sbp else "paid_prem_crypto_eta")
+            user_msg = t(
+                buyer_lang,
+                "paid_order_accepted",
+                order_id=order_id,
+                title=html.escape(pinfo["title"]),
+                target=html.escape(target_user),
+                eta=prem_eta,
             )
         # 3. VPN (Автовыдача ключа + гайд сразу, или гайд сразу + ручной ключ при пустом складе)
         elif ptype == "vpn":
@@ -2708,52 +3152,45 @@ async def process_successful_gateway_payment(
             else:
                 vpn_key = bot_db.pop_vpn_key(months, str(order_id), int(buyer_id or 0))
             stock_after = bot_db.get_vpn_stock_counts()
+            vpn_guide_txt = get_delivery_template("vpn", buyer_lang)["text"]
             if vpn_key:
                 is_fulfilled = True
                 tpl_hint = ""
-                user_msg = (
-                    f"<b>🎉 Оплата получена! Ваш VPN готов!</b>\n\n"
-                    f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-                    f"🔑 <b>Ключ доступа (нажмите, чтобы скопировать):</b>\n"
-                    f"<code>{html.escape(vpn_key)}</code></blockquote>\n\n"
-                    f"{DELIVERY_TEMPLATES['vpn']['text']}"
+                user_msg = t(
+                    buyer_lang,
+                    "paid_vpn_auto",
+                    title=html.escape(pinfo["title"]),
+                    vpn_key=html.escape(vpn_key),
+                    guide=vpn_guide_txt,
                 )
             else:
                 is_fulfilled = False
                 tpl_hint = "vpn"
-                user_msg = (
-                    f"<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n"
-                    f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-                    f"⏳ Ключ доступа VPN будет отправлен в течение 1–5 минут — пока установите приложение по инструкции ниже.</blockquote>\n\n"
-                    f"{DELIVERY_TEMPLATES['vpn']['text']}"
+                user_msg = t(
+                    buyer_lang,
+                    "paid_vpn_manual",
+                    order_id=order_id,
+                    title=html.escape(pinfo["title"]),
+                    guide=vpn_guide_txt,
                 )
         # 4. eSIM / Подписки
         else:
             is_fulfilled = False
             if ptype == "esim":
                 tpl_hint = "esim"
-                eta_line = (
-                    "⏳ Администратор отправит вам QR-код eSIM в течение 5–20 минут.\n"
-                    "💡 Сканируйте QR по Wi-Fi; по прилёте включите «Роуминг данных»."
-                )
+                eta_line = t(buyer_lang, "paid_esim_eta")
             elif ptype == "subscription":
                 svc = pinfo.get("service", "")
                 tpl_hint = "yt" if svc == "youtube" else ("sp" if svc == "spotify" else "nf")
-                if svc == "youtube":
-                    eta_line = (
-                        "⏳ Приглашение отправим за 15–60 мин в рабочее время (09:00–19:00 МСК, до 12 ч макс.).\n"
-                        "🌅 Заказы, оплаченные в нерабочее время, оформляются утром."
-                    )
-                else:
-                    eta_line = (
-                        "⏳ Администратор активирует подписку (обычно 1–15 мин, до 4 часов) и напишет вам."
-                    )
+                eta_line = t(buyer_lang, "paid_yt_eta" if svc == "youtube" else "paid_sub_eta")
             else:
-                eta_line = "⏳ Администратор обработает ваш заказ в течение 5–20 минут."
-            user_msg = (
-                f"<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n"
-                f"<blockquote>📦 <b>Товар:</b> {html.escape(pinfo['title'])}\n"
-                f"{eta_line}</blockquote>"
+                eta_line = t(buyer_lang, "paid_other_eta")
+            user_msg = t(
+                buyer_lang,
+                "paid_generic_accepted",
+                order_id=order_id,
+                title=html.escape(pinfo["title"]),
+                eta=eta_line,
             )
 
         if buyer_id:
@@ -2761,7 +3198,7 @@ async def process_successful_gateway_payment(
                 await bot_obj.send_message(
                     chat_id=int(buyer_id),
                     text=user_msg,
-                    reply_markup=back_keyboard(),
+                    reply_markup=back_keyboard(buyer_lang),
                     parse_mode="HTML",
                 )
             except Exception as e:
@@ -2789,7 +3226,7 @@ async def process_successful_gateway_payment(
         await notify_admin_order(
             bot_obj=bot_obj,
             order_type=f"{'[ТЕСТ] ' if is_test_order else ''}ОПЛАЧЕНО ({provider_display})",
-            product_title=pinfo.get("title", prod_key),
+            product_title=admin_pinfo.get("title", prod_key),
             buyer=buyer,
             amount_str=amount_display,
             method=provider_display,
@@ -2811,7 +3248,7 @@ async def process_successful_gateway_payment(
                 status="completed" if is_fulfilled else "in_progress",
             )
         if not is_test_order:
-            await publish_to_reviews_channel(order_id, pinfo.get("title", prod_key), buyer, target_user, amount_display)
+            await publish_to_reviews_channel(order_id, admin_pinfo.get("title", prod_key), buyer, target_user, amount_display)
 
 
 # === ВЕБХУКИ COINSO И XROCKET ===
@@ -2908,10 +3345,11 @@ def _is_valid_ton_address(addr: str) -> bool:
     return bool(re.fullmatch(r"(EQ|UQ|kQ|0Q)[A-Za-z0-9_-]{46}", clean))
 
 
-@rt.message(F.text.in_({"💸 Продать звёзды", "Продать звёзды"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["sell"]))
 @rt.message(Command("sell"))
 async def text_sell_stars(message: Message, state: FSMContext):
     await state.clear()
+    lang = _event_lang(message)
     await state.set_state(SellStarsSteps.entering_amount)
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -2921,21 +3359,23 @@ async def text_sell_stars(message: Message, state: FSMContext):
                 InlineKeyboardButton(text="⭐ 500", callback_data="sell_qty_500"),
                 InlineKeyboardButton(text="⭐ 1000", callback_data="sell_qty_1000"),
             ],
-            *([get_webapp_inline_button("sell", message.from_user.id, message.from_user.username or "")] if WEBAPP_URL else []),
-            [InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_menu")],
+            *([get_webapp_inline_button("sell", message.from_user.id, message.from_user.username or "", lang=lang)] if WEBAPP_URL else []),
+            [InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")],
         ]
     )
     await send_section(
         message,
         "sell_stars",
-        f"<b>💸 Продажа Telegram Stars</b>\n\n"
-        f"<blockquote>"
-        f"• ⏳ <b>Полуавтомат (5–20 мин)</b>\n"
-        f"• Курс: <b>1 ⭐ = ${SELL_STARS_RATE_USDT:.4f} USDT</b> (~{SELL_STARS_RATE_RUB:.2f} ₽)\n"
-        f"• Заявка: <b>{SELL_STARS_MIN}–{SELL_STARS_MAX} ⭐</b> · выплата в <b>USDT (TON)</b>"
-        f"</blockquote>\n\n"
-        f"👇 Выберите количество звёзд или напишите число:",
+        t(
+            lang,
+            "sell_intro",
+            rate_usdt=SELL_STARS_RATE_USDT,
+            rate_rub=SELL_STARS_RATE_RUB,
+            min_s=SELL_STARS_MIN,
+            max_s=SELL_STARS_MAX,
+        ),
         kb,
+        lang=lang,
     )
 
 
@@ -2948,16 +3388,18 @@ async def sell_stars_preset_callback(callback: CallbackQuery, state: FSMContext)
 
 @rt.message(SellStarsSteps.entering_amount)
 async def sell_stars_text_amount(message: Message, state: FSMContext):
+    lang = _event_lang(message)
     raw = (message.text or "").strip()
     if not re.fullmatch(r"\d+", raw):
-        await message.answer("❌ Введите целое число звёзд (например: <code>250</code>):", parse_mode="HTML")
+        await message.answer(t(lang, "sell_bad_int"), parse_mode="HTML")
         return
     await _proceed_sell_amount(message, state, int(raw))
 
 
 async def _proceed_sell_amount(event: Message | CallbackQuery, state: FSMContext, qty: int):
+    lang = _event_lang(event)
     if qty < SELL_STARS_MIN or qty > SELL_STARS_MAX:
-        err = f"❌ Допустимый диапазон: от <b>{SELL_STARS_MIN}</b> до <b>{SELL_STARS_MAX} ⭐</b>."
+        err = t(lang, "sell_range_err", min_s=SELL_STARS_MIN, max_s=SELL_STARS_MAX)
         if isinstance(event, CallbackQuery):
             await event.answer(re.sub(r"<[^>]+>", "", err), show_alert=True)
         else:
@@ -2967,13 +3409,8 @@ async def _proceed_sell_amount(event: Message | CallbackQuery, state: FSMContext
     payout_usdt = round(qty * SELL_STARS_RATE_USDT, 2)
     await state.update_data(sell_stars_qty=qty, sell_payout_usdt=payout_usdt)
     await state.set_state(SellStarsSteps.entering_wallet)
-    text = (
-        f"<b>👛 Укажите ваш TON-кошелёк для получения USDT</b>\n\n"
-        f"<blockquote>⭐ Отдаёте: <b>{qty} ⭐</b>\n"
-        f"💰 Получите: <b>{payout_usdt} USDT (сеть TON)</b></blockquote>\n\n"
-        "Отправьте адрес кошелька (начинается на <code>UQ...</code> или <code>EQ...</code>, 48 символов):"
-    )
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_menu")]])
+    text = t(lang, "sell_ask_wallet", qty=qty, usdt=payout_usdt)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")]])
     if isinstance(event, CallbackQuery):
         await safe_edit(event, text, kb)
     else:
@@ -2982,36 +3419,30 @@ async def _proceed_sell_amount(event: Message | CallbackQuery, state: FSMContext
 
 @rt.message(SellStarsSteps.entering_wallet)
 async def sell_stars_wallet_input(message: Message, state: FSMContext):
+    lang = _event_lang(message)
     wallet = (message.text or "").strip()
     if not _is_valid_ton_address(wallet):
-        await message.answer(
-            "❌ Неверный формат адреса TON.\nАдрес должен начинаться с <code>UQ</code> или <code>EQ</code> (ровно 48 символов).",
-            parse_mode="HTML",
-        )
+        await message.answer(t(lang, "sell_bad_wallet"), parse_mode="HTML")
         return
     await state.update_data(sell_wallet=wallet)
     await state.set_state(SellStarsSteps.sharing_phone)
     kb = ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="📱 Поделиться контактом для проверки", request_contact=True)],
-            [KeyboardButton(text="🏠 Главное меню")],
+            [KeyboardButton(text=t(lang, "sell_share_contact_btn"), request_contact=True)],
+            [KeyboardButton(text=btn_text(lang, "menu"))],
         ],
         resize_keyboard=True,
         one_time_keyboard=True,
     )
-    await message.answer(
-        "<b>🛡 Проверка безопасности</b>\n\n"
-        "<blockquote>Нажмите кнопку «📱 Поделиться контактом» ниже — номер нужен для защиты от фрода перед отправкой инвойса звёзд.</blockquote>",
-        reply_markup=kb,
-        parse_mode="HTML",
-    )
+    await message.answer(t(lang, "sell_share_contact_text"), reply_markup=kb, parse_mode="HTML")
 
 
 @rt.message(SellStarsSteps.sharing_phone, F.contact)
 async def sell_stars_contact_received(message: Message, state: FSMContext):
+    lang = _event_lang(message)
     contact = message.contact
     if not contact or (contact.user_id and contact.user_id != message.from_user.id):
-        await message.answer("❌ Нужно поделиться именно своим контактом через кнопку!")
+        await message.answer(t(lang, "sell_bad_contact"))
         return
 
     data = await state.get_data()
@@ -3033,13 +3464,13 @@ async def sell_stars_contact_received(message: Message, state: FSMContext):
     )
 
     await message.answer(
-        "✅ Контакт подтверждён! Отправляю счёт для списания звёзд 👇",
-        reply_markup=get_main_reply_keyboard(message.from_user.id, message.from_user.username or ""),
+        t(lang, "sell_invoice_sent"),
+        reply_markup=get_main_reply_keyboard(message.from_user.id, message.from_user.username or "", lang=lang),
     )
     await message.bot.send_invoice(
         chat_id=message.chat.id,
-        title=f"Продажа {qty} Telegram Stars",
-        description=f"Выплата {payout_usdt} USDT на кошелёк {wallet[:12]}... (Заявка #{req_id})",
+        title=t(lang, "sell_invoice_title", qty=qty),
+        description=t(lang, "sell_invoice_desc", usdt=payout_usdt, wallet=wallet[:12], req_id=req_id),
         payload=f"sell_stars:{req_id}",
         currency="XTR",
         prices=[LabeledPrice(label=f"{qty} Telegram Stars", amount=qty)],
@@ -3057,6 +3488,7 @@ async def successful_payment_handler(message: Message):
     payment_info = message.successful_payment
     payload = payment_info.invoice_payload or ""
     buyer = message.from_user
+    lang = _event_lang(message)
 
     if payload.startswith("sell_stars:"):
         req_id = payload.split(":", 1)[1]
@@ -3076,14 +3508,15 @@ async def successful_payment_handler(message: Message):
             status="in_progress",
         )
         await message.answer(
-            f"<b>✅ Звёзды получены! Заявка <code>#{req_id}</code> принята в работу.</b>\n\n"
-            f"<blockquote>"
-            f"⭐ <b>Отправлено звёзд:</b> <b>{stars_amt} ⭐</b>\n"
-            f"💰 <b>К выплате:</b> <b>{payout_usdt} USDT</b>\n"
-            f"👛 <b>Кошелёк:</b> <code>{html.escape(wallet)}</code>\n"
-            f"⏳ Ожидайте перевод от администратора (обычно 5–20 минут)."
-            f"</blockquote>",
-            reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or ""),
+            t(
+                lang,
+                "sell_stars_received",
+                req_id=req_id,
+                stars=stars_amt,
+                usdt=payout_usdt,
+                wallet=html.escape(wallet),
+            ),
+            reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or "", lang=lang),
             parse_mode="HTML",
         )
 
@@ -3121,22 +3554,23 @@ async def successful_payment_handler(message: Message):
         status="completed",
     )
     await message.answer(
-        f"✅ Оплата <b>{payment_info.total_amount} ⭐</b> получена (Заказ #{ord_id}).",
-        reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or ""),
+        t(lang, "xtr_paid_generic", amt=payment_info.total_amount, order_id=ord_id),
+        reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or "", lang=lang),
         parse_mode="HTML",
     )
 
 
 # === ПРОФИЛЬ, ЗАКАЗЫ, ОТЗЫВЫ, РЕФЕРАЛЫ, ПОДДЕРЖКА, ПРОЧЕЕ ===
-@rt.message(F.text.in_({"📦 История заказов", "История заказов", "Мои заказы", "Заказы"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["orders"]))
 @rt.message(Command("orders"))
 async def text_orders(message: Message, state: FSMContext):
     await state.clear()
     user_id = message.from_user.id
+    lang = _event_lang(message)
     stats = bot_db.get_user_orders_stats(user_id)
     orders_list = bot_db.get_user_orders(user_id)
     if not orders_list:
-        orders_text = "<i>У вас пока нет оформленных заказов.</i>"
+        orders_text = t(lang, "orders_empty")
     else:
         items = []
         for o in orders_list[:8]:
@@ -3147,29 +3581,31 @@ async def text_orders(message: Message, state: FSMContext):
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text=f"🔵 В процессе ({stats['in_progress']})", callback_data="orders_in_progress"),
-                InlineKeyboardButton(text=f"🟢 Выполненные ({stats['completed']})", callback_data="orders_completed"),
+                InlineKeyboardButton(text=t(lang, "orders_btn_prog", n=stats["in_progress"]), callback_data="orders_in_progress"),
+                InlineKeyboardButton(text=t(lang, "orders_btn_comp", n=stats["completed"]), callback_data="orders_completed"),
             ],
-            [InlineKeyboardButton(text=f"🔴 Отменённые ({stats['cancelled']})", callback_data="orders_cancelled")],
-            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+            [InlineKeyboardButton(text=t(lang, "orders_btn_canc", n=stats["cancelled"]), callback_data="orders_cancelled")],
+            [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )
     await send_section(
         message,
         "orders",
-        f"<b>📦 ИСТОРИЯ ЗАКАЗОВ</b>\n\n<blockquote>{orders_text}</blockquote>",
+        f"{t(lang, 'orders_title')}\n\n<blockquote>{orders_text}</blockquote>",
         kb,
+        lang=lang,
     )
 
 
 @rt.callback_query(F.data.in_({"my_orders", "orders_in_progress", "orders_completed", "orders_cancelled"}))
 async def my_orders_callback(callback: CallbackQuery):
     user_id = callback.from_user.id
+    lang = _event_lang(callback)
     stats = bot_db.get_user_orders_stats(user_id)
     fmap = {"orders_in_progress": "in_progress", "orders_completed": "completed", "orders_cancelled": "cancelled"}
     orders_list = bot_db.get_user_orders(user_id, status=fmap.get(callback.data))
     if not orders_list:
-        orders_text = "<i>Заказов в этой категории нет.</i>"
+        orders_text = t(lang, "orders_cat_empty")
     else:
         items = []
         for o in orders_list[:10]:
@@ -3180,18 +3616,18 @@ async def my_orders_callback(callback: CallbackQuery):
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text=f"🔵 В процессе ({stats['in_progress']})", callback_data="orders_in_progress"),
-                InlineKeyboardButton(text=f"🟢 Выполненные ({stats['completed']})", callback_data="orders_completed"),
+                InlineKeyboardButton(text=t(lang, "orders_btn_prog", n=stats["in_progress"]), callback_data="orders_in_progress"),
+                InlineKeyboardButton(text=t(lang, "orders_btn_comp", n=stats["completed"]), callback_data="orders_completed"),
             ],
-            [InlineKeyboardButton(text=f"🔴 Отменённые ({stats['cancelled']})", callback_data="orders_cancelled")],
-            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+            [InlineKeyboardButton(text=t(lang, "orders_btn_canc", n=stats["cancelled"]), callback_data="orders_cancelled")],
+            [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )
-    await safe_edit(callback, f"<b>📦 МОИ ЗАКАЗЫ</b>\n\n<blockquote>{orders_text}</blockquote>", kb)
+    await safe_edit(callback, f"{t(lang, 'orders_my_title')}\n\n<blockquote>{orders_text}</blockquote>", kb)
     await callback.answer()
 
 
-@rt.message(F.text.in_({"👤 Профиль", "Профиль"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["profile"]))
 async def text_profile(message: Message, state: FSMContext):
     await state.clear()
     await _send_profile(message, message.from_user, via_section=True)
@@ -3206,94 +3642,104 @@ async def profile_callback(callback: CallbackQuery, state: FSMContext):
 
 async def _send_profile(event: Message | CallbackQuery, user, via_section: bool):
     uid = user.id
-    uname = html.escape(user.first_name or "друг")
+    lang = get_effective_lang(uid, getattr(user, "language_code", "") or "")
+    uname = html.escape(user.first_name or t(lang, "friend_default"))
     orders = bot_db.get_user_orders(uid)
     total_spent = sum(float(o[1] or 0) for o in orders if str(o[3]).lower() in ("completed", "paid", "success"))
     active = sum(1 for o in orders if str(o[3]).lower() in ("in_progress", "pending"))
-    text = (
-        "<b>👤 ЛИЧНЫЙ КАБИНЕТ</b>\n\n"
-        f"<blockquote>"
-        f"▸ <b>Имя:</b> {uname}\n"
-        f"▸ <b>ID:</b> <code>{uid}</code>\n"
-        f"▸ <b>Баланс звёзд:</b> <b>{get_balance(uid)}</b> ⭐\n"
-        f"▸ <b>Всего заказов:</b> <b>{len(orders)}</b> (активных: <b>{active}</b>)\n"
-        f"▸ <b>Сумма покупок:</b> <b>{total_spent:.2f}</b>"
-        f"</blockquote>"
+    text = t(
+        lang,
+        "profile_text",
+        name=uname,
+        uid=uid,
+        lang_label=LANG_LABELS.get(lang, LANG_LABELS["ru"]),
+        balance=get_balance(uid),
+        total=len(orders),
+        active=active,
+        spent=total_spent,
     )
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="📦 Мои заказы", callback_data="my_orders")],
-            [InlineKeyboardButton(text="👥 Реферальная система", callback_data="ref")],
-            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+            [InlineKeyboardButton(text=t(lang, "btn_my_orders"), callback_data="my_orders")],
+            [InlineKeyboardButton(text=t(lang, "btn_ref_sys"), callback_data="ref")],
+            [InlineKeyboardButton(text=t(lang, "btn_lang"), callback_data="open_lang_menu")],
+            [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )
     if via_section:
-        await send_section(event, "profile", text, kb)
+        await send_section(event, "profile", text, kb, lang=lang)
     else:
         await safe_edit(event, text, kb)
 
 
-@rt.message(F.text.in_({"💬 Отзывы", "Отзывы"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["reviews"]))
 async def text_reviews(message: Message, state: FSMContext):
     await state.clear()
+    lang = _event_lang(message)
     raw_ch = REVIEW_CHANNEL_ID.strip()
     channel_url = f"https://t.me/{raw_ch.lstrip('@')}" if raw_ch and not raw_ch.startswith("-") else "https://t.me/GumNyam1"
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="⭐ Перейти в канал с отзывами", url=channel_url)],
-            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+            [InlineKeyboardButton(text=t(lang, "btn_reviews_channel"), url=channel_url)],
+            [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )
     await send_section(
         message,
         "reviews",
-        "<b>💬 Отзывы и выполненные заказы</b>\n\n<blockquote>Все выполненные заказы и отзывы покупателей публикуются в нашем канале.</blockquote>",
+        t(lang, "reviews_text"),
         kb,
+        lang=lang,
     )
 
 
-@rt.message(F.text.in_({"👥 Рефералы", "Рефералы"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["referrals"]))
 async def text_ref(message: Message, state: FSMContext):
     await state.clear()
     uid = message.from_user.id
+    lang = _event_lang(message)
     bot_username = (await message.bot.get_me()).username
     ref_link = f"https://t.me/{bot_username}?start=ref_{uid}"
-    text = (
-        "<b>👥 РЕФЕРАЛЬНАЯ СИСТЕМА</b>\n\n"
-        f"Приглашай друзей и получай <b>+{REFERRAL_BONUS} ⭐</b> за каждого друга (покупка от {REFERRAL_MIN_AMOUNT} ₽).\n\n"
-        f"<blockquote>🔗 <b>Ссылка:</b> <code>{ref_link}</code>\n"
-        f"👥 <b>Приглашено:</b> <b>{get_referrals_count(uid)}</b>\n"
-        f"⭐ <b>Баланс:</b> <b>{get_balance(uid)}</b></blockquote>"
+    text = t(
+        lang,
+        "ref_section_text",
+        bonus=REFERRAL_BONUS,
+        min_amt=REFERRAL_MIN_AMOUNT,
+        ref_link=ref_link,
+        count=get_referrals_count(uid),
+        balance=get_balance(uid),
     )
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="🏆 Лидерборд", callback_data="ref_leaderboard")],
-            [InlineKeyboardButton(text="📋 Мои рефералы", callback_data="my_referrals_list")],
-            [InlineKeyboardButton(text="📤 Вывести звёзды", callback_data="withdraw_stars")],
-            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+            [InlineKeyboardButton(text=t(lang, "ref_btn_top"), callback_data="ref_leaderboard")],
+            [InlineKeyboardButton(text=t(lang, "ref_btn_list"), callback_data="my_referrals_list")],
+            [InlineKeyboardButton(text=t(lang, "ref_btn_withdraw"), callback_data="withdraw_stars")],
+            [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )
-    await send_section(message, "referrals", text, kb)
+    await send_section(message, "referrals", text, kb, lang=lang)
 
 
 @rt.callback_query(F.data == "ref")
 async def ref_callback(callback: CallbackQuery, state: FSMContext):
     await state.clear()
     uid = callback.from_user.id
+    lang = _event_lang(callback)
     bot_username = (await callback.bot.get_me()).username
     ref_link = f"https://t.me/{bot_username}?start=ref_{uid}"
-    text = (
-        "<b>👥 РЕФЕРАЛЬНАЯ СИСТЕМА</b>\n\n"
-        f"<blockquote>🔗 <b>Ссылка:</b> <code>{ref_link}</code>\n"
-        f"👥 <b>Приглашено:</b> <b>{get_referrals_count(uid)}</b>\n"
-        f"⭐ <b>Баланс:</b> <b>{get_balance(uid)}</b></blockquote>"
+    text = t(
+        lang,
+        "ref_cb_text",
+        ref_link=ref_link,
+        count=get_referrals_count(uid),
+        balance=get_balance(uid),
     )
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="🏆 Лидерборд", callback_data="ref_leaderboard")],
-            [InlineKeyboardButton(text="📋 Мои рефералы", callback_data="my_referrals_list")],
-            [InlineKeyboardButton(text="📤 Вывести звёзды", callback_data="withdraw_stars")],
-            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+            [InlineKeyboardButton(text=t(lang, "ref_btn_top"), callback_data="ref_leaderboard")],
+            [InlineKeyboardButton(text=t(lang, "ref_btn_list"), callback_data="my_referrals_list")],
+            [InlineKeyboardButton(text=t(lang, "ref_btn_withdraw"), callback_data="withdraw_stars")],
+            [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )
     await safe_edit(callback, text, kb)
@@ -3303,16 +3749,18 @@ async def ref_callback(callback: CallbackQuery, state: FSMContext):
 @rt.callback_query(F.data == "ref_leaderboard")
 async def ref_leaderboard_callback(callback: CallbackQuery):
     uid = callback.from_user.id
+    lang = _event_lang(callback)
     top_users = bot_db.get_top_referrers(10)
-    lines = ["<b>🏆 ЛИДЕРБОРД РЕФЕРАЛОВ</b>\n"]
+    lines = [t(lang, "ref_top_title")]
     if not top_users:
-        lines.append("<i>Пока никто не пригласил друзей.</i>")
+        lines.append(t(lang, "ref_top_empty"))
     else:
         for idx, (ref_id, cnt) in enumerate(top_users, 1):
             s = str(ref_id)
             masked = s[:4] + "***" if len(s) >= 6 else s
-            lines.append(f"{idx}. <code>ID {masked}</code>{' (Вы)' if ref_id == uid else ''} — <b>{cnt}</b> чел.")
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="« Назад", callback_data="ref")]])
+            you_tag = t(lang, "ref_top_you") if ref_id == uid else ""
+            lines.append(f"{idx}. <code>ID {masked}</code>{you_tag} — <b>{t(lang, 'ref_top_cnt', cnt=cnt)}</b>")
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_back_arrow"), callback_data="ref")]])
     await safe_edit(callback, "\n".join(lines), kb)
     await callback.answer()
 
@@ -3320,44 +3768,51 @@ async def ref_leaderboard_callback(callback: CallbackQuery):
 @rt.callback_query(F.data == "my_referrals_list")
 async def my_referrals_list_callback(callback: CallbackQuery):
     uid = callback.from_user.id
+    lang = _event_lang(callback)
     ref_ids = bot_db.get_referrals_list(uid)
-    lines = [f"<b>📋 ВАШИ РЕФЕРАЛЫ ({len(ref_ids)})</b>\n"]
+    lines = [t(lang, "ref_list_title", n=len(ref_ids))]
     for idx, r_id in enumerate(ref_ids[:20], 1):
-        st = f"✅ +{REFERRAL_BONUS} ⭐" if bot_db.has_received_bonus_for(r_id) else "⏳ Ждём покупку"
+        st = f"✅ +{REFERRAL_BONUS} ⭐" if bot_db.has_received_bonus_for(r_id) else t(lang, "ref_list_wait")
         lines.append(f"{idx}. <code>ID {str(r_id)[:4]}***</code> — {st}")
     if not ref_ids:
-        lines.append("<i>Список пуст.</i>")
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="« Назад", callback_data="ref")]])
+        lines.append(t(lang, "ref_list_empty"))
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_back_arrow"), callback_data="ref")]])
     await safe_edit(callback, "\n".join(lines), kb)
     await callback.answer()
 
 
 @rt.callback_query(F.data == "withdraw_stars")
 async def withdraw_stars_callback(callback: CallbackQuery, state: FSMContext):
+    lang = _event_lang(callback)
     bal = get_balance(callback.from_user.id)
     await state.set_state(WithdrawState.waiting_for_amount)
     await safe_edit(
         callback,
-        f"<b>📤 ВЫВОД БОНУСНЫХ ЗВЁЗД</b>\n\n<blockquote>Баланс: <b>{bal} ⭐</b> | Минимум: <b>{MIN_WITHDRAW} ⭐</b></blockquote>\n\nНапишите число:",
-        InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_menu")]]),
+        t(lang, "withdraw_text", bal=bal, min_w=MIN_WITHDRAW),
+        InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")]]),
     )
     await callback.answer()
 
 
 @rt.message(WithdrawState.waiting_for_amount)
 async def process_withdraw_amount(message: Message, state: FSMContext):
+    lang = _event_lang(message)
     raw = (message.text or "").strip()
     if not re.fullmatch(r"\d+", raw):
-        await message.answer("❌ Введите целое число.")
+        await message.answer(t(lang, "withdraw_bad_int"))
         return
     amt = int(raw)
     bal = get_balance(message.from_user.id)
     if amt < MIN_WITHDRAW or amt > bal:
-        await message.answer(f"❌ Доступно от {MIN_WITHDRAW} до {bal} ⭐.")
+        await message.answer(t(lang, "withdraw_range", min_w=MIN_WITHDRAW, bal=bal))
         return
     set_balance(message.from_user.id, bal - amt)
     await state.clear()
-    await message.answer(f"✅ Заявка на вывод <b>{amt} ⭐</b> отправлена администратору!", reply_markup=get_main_reply_keyboard(message.from_user.id, message.from_user.username or ""), parse_mode="HTML")
+    await message.answer(
+        t(lang, "withdraw_ok", amt=amt),
+        reply_markup=get_main_reply_keyboard(message.from_user.id, message.from_user.username or "", lang=lang),
+        parse_mode="HTML",
+    )
     for aid in list(set([ADMIN_ID] + ADMIN_IDS)):
         try:
             await message.bot.send_message(
@@ -3369,39 +3824,38 @@ async def process_withdraw_amount(message: Message, state: FSMContext):
             pass
 
 
-@rt.message(F.text.in_({"🛟 Поддержка & Прочее", "🛟 Поддержка", "Поддержка", "⚙️ Прочее", "Прочее"}))
+@rt.message(F.text.in_(ALL_BTN_TEXTS["support"]))
 @rt.message(Command("more"))
 @rt.message(Command("other"))
 @rt.message(Command("docs"))
 @rt.message(Command("contacts"))
 async def text_support_and_other(message: Message, state: FSMContext):
+    lang = _event_lang(message)
     await state.set_state(UserStates.waiting_for_support)
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="💬 Написать в ЛС (@bull9bull)", url="https://t.me/bull9bull")],
-            [InlineKeyboardButton(text="📑 Публичная оферта", url=OFERTA_URL)],
-            [InlineKeyboardButton(text="📄 Документы сервиса", url=DOCS_URL)],
-            [InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_menu")],
+            [InlineKeyboardButton(text=t(lang, "btn_support_dm"), url="https://t.me/bull9bull")],
+            [InlineKeyboardButton(text=t(lang, "btn_oferta"), url=OFERTA_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_docs"), url=DOCS_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )
     await send_section(
         message,
         "support",
-        "<b>🛟 Поддержка и документы GumStars</b>\n\n"
-        "<blockquote>Опишите вашу проблему или номер заказа прямо в этот чат — сообщение попадёт администратору.\n\n"
-        "👤 <b>Telegram:</b> @bull9bull\n"
-        "📧 <b>Почта:</b> <code>gumsupport@gmail.com</code></blockquote>",
+        t(lang, "support_text"),
         kb,
+        lang=lang,
     )
 
 
 @rt.callback_query(F.data.in_({"open_other_menu", "show_contacts_only"}))
 async def open_other_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
     await safe_edit(
         callback,
-        "<b>⚙️ Документы и контакты GumStars</b>\n\n"
-        "<blockquote>👤 Telegram: @bull9bull\n📧 Почта: <code>gumsupport@gmail.com</code></blockquote>",
-        get_other_inline_keyboard(),
+        t(lang, "contacts_text"),
+        get_other_inline_keyboard(lang),
     )
     await callback.answer()
 
@@ -3415,9 +3869,10 @@ async def cmd_docs_teleg(message: Message, command: CommandObject = None):
     if is_admin(message.from_user.id) and command and (command.args or "").strip():
         await cmd_refund_stars(message, command)
         return
+    lang = _event_lang(message)
     await message.answer(
-        "📑 <b>Оферта, документы и политика возврата GumStars</b>",
-        reply_markup=get_other_inline_keyboard(),
+        t(lang, "docs_title"),
+        reply_markup=get_other_inline_keyboard(lang),
         parse_mode="HTML",
     )
 
@@ -3425,6 +3880,7 @@ async def cmd_docs_teleg(message: Message, command: CommandObject = None):
 @rt.message(UserStates.waiting_for_support)
 async def process_support_message(message: Message, state: FSMContext):
     uid = message.from_user.id
+    lang = _event_lang(message)
     uname = f"@{message.from_user.username}" if message.from_user.username else "без юзернейма"
     body = html.escape(message.text or message.caption or "[вложение]")
     admin_text = (
@@ -3441,5 +3897,8 @@ async def process_support_message(message: Message, state: FSMContext):
                 await message.copy_to(aid)
         except Exception:
             pass
-    await message.answer("✅ Сообщение отправлено в поддержку!", reply_markup=get_main_reply_keyboard(uid, message.from_user.username or ""))
+    await message.answer(
+        t(lang, "support_sent"),
+        reply_markup=get_main_reply_keyboard(uid, message.from_user.username or "", lang=lang),
+    )
     await state.clear()
