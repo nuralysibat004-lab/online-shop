@@ -38,6 +38,7 @@ from catalog import (
     ESIM_CARD_GUIDE,
     ESIM_COUNTRIES,
     PRICES,
+    compute_live_stars_quote,
     get_delivery_template,
     get_esim_card_guide,
     get_esim_countries,
@@ -49,11 +50,13 @@ from config import (
     ALLOWED_ADMIN_IDS,
     CRYPTO_BOT_TOKEN,
     DATABASE,
+    FALLBACK_USD_RUB,
     FEE_COINSO_PCT,
     FEE_CRYPTOBOT_PCT,
     FEE_XROCKET_PCT,
     FRAGMENT_API_KEY,
     GRAMIX_API_KEY,
+    GRAM_VOLATILITY_BUFFER_PCT,
     MIN_COINSO_SBP_RUB,
     REQUIRED_CHANNEL_ID,
     REQUIRED_CHANNEL_URL,
@@ -66,7 +69,10 @@ from config import (
     WEBAPP_URL,
     calc_gateway_rub,
     calc_gateway_usdt,
+    get_live_pricing_config,
+    get_market_rates_cache,
     is_test_prices_active,
+    set_live_pricing_config,
     set_runtime_test_mode,
 )
 from db import BotDB
@@ -90,6 +96,7 @@ from payments import (
     is_coinso_configured,
     is_ton_direct_configured,
     is_xrocket_configured,
+    refresh_market_rates,
     verify_coinso_signature,
     verify_xrocket_signature,
 )
@@ -129,6 +136,36 @@ CAPTCHA_POOL = [
 ]
 ORDER_PROCESS_LOCKS: dict[str, asyncio.Lock] = {}
 USER_CHECKOUT_INFLIGHT: set[int] = set()
+
+
+def sync_live_pricing_from_db():
+    """Загружает сохранённые админ-настройки динамического курса из БД поверх env."""
+    try:
+        ov: dict = {}
+        en_raw = bot_db.get_setting("live_gram_pricing", "").strip().lower()
+        if en_raw in ("1", "true", "on", "yes"):
+            ov["enabled"] = True
+        elif en_raw in ("0", "false", "off", "no"):
+            ov["enabled"] = False
+        for db_key, cfg_key in (
+            ("live_profit_min_rub", "profit_min_rub"),
+            ("live_profit_pct", "profit_pct"),
+            ("live_buffer_pct", "buffer_pct"),
+            ("star_cost_usd", "star_cost_usd"),
+        ):
+            raw = bot_db.get_setting(db_key, "").strip()
+            if raw:
+                try:
+                    ov[cfg_key] = float(raw.replace(",", "."))
+                except ValueError:
+                    pass
+        if ov:
+            set_live_pricing_config(**ov)
+    except Exception as e:
+        logger.debug("sync_live_pricing_from_db skipped: %s", e)
+
+
+sync_live_pricing_from_db()
 
 OFERTA_URL = os.getenv(
     "OFERTA_URL",
@@ -702,7 +739,10 @@ async def cmd_debug_pay(message: Message):
         return
     status_msg = await message.answer("🔍 Проверяем платёжные шлюзы...")
     xr_res = await create_xrocket_invoice(1.0, "USDT", "GumStars test invoice", f"TEST_{uuid.uuid4().hex[:6]}") if is_xrocket_configured() else {"ok": False, "error": "XROCKET_API_KEY не задан"}
-    ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 0.0
+    rates = await refresh_market_rates(force=True)
+    ton_usd = float(rates.get("ton_usd") or 0.0)
+    ton_rub = float(rates.get("ton_rub") or 0.0)
+    usd_rub = float(rates.get("usd_rub") or FALLBACK_USD_RUB)
     cbot_status = "✅ Подключён" if cryptopay is not None else "❌ CRYPTO_BOT_TOKEN не задан"
     coinso_status = "✅ Настроен" if is_coinso_configured() else "⏸ Не задан (COINSO_PROJECT_ID / COINSO_SECRET_KEY)"
     xr_status = (
@@ -710,7 +750,11 @@ async def cmd_debug_pay(message: Message):
         if xr_res.get("ok")
         else f"❌ Ошибка: {xr_res.get('error', 'unknown')}"
     )
-    ton_status = f"✅ Кошелёк задан (1 GRAM ≈ ${ton_rate:.3f})" if is_ton_direct_configured() else "❌ TON_WALLET_ADDRESS не задан"
+    ton_status = (
+        f"✅ Кошелёк задан (1 GRAM/TON ≈ ${ton_usd:.2f} / {ton_rub:.0f} ₽ | USD ≈ {usd_rub:.2f} ₽)"
+        if is_ton_direct_configured()
+        else "❌ TON_WALLET_ADDRESS не задан"
+    )
     gramix_status = "✅ Задан" if (GRAMIX_API_KEY or FRAGMENT_API_KEY) else "❌ GRAMIX_API_KEY не задан"
     webapp_status = f"✅ {WEBAPP_URL}" if WEBAPP_URL else "❌ WEBAPP_URL не задан"
 
@@ -726,6 +770,127 @@ async def cmd_debug_pay(message: Message):
         f"</blockquote>",
         parse_mode="HTML",
     )
+
+
+def _fmt_gram(val: float) -> str:
+    v = float(val or 0)
+    if v >= 20:
+        return str(int(round(v)))
+    if v <= 0:
+        return "0"
+    return f"{v:.2f}".rstrip("0").rstrip(".")
+
+
+def _format_live_rates_report() -> str:
+    cfg = get_live_pricing_config()
+    rates = get_market_rates_cache()
+    ton_usd = float(rates.get("ton_usd") or 0.0)
+    ton_rub = float(rates.get("ton_rub") or 0.0)
+    usd_rub = float(rates.get("usd_rub") or FALLBACK_USD_RUB)
+    src = str(rates.get("source") or "fallback")
+    mode_lbl = "✅ Лайв-курс ВКЛ" if cfg.get("enabled") else "⏸ Фикс из каталога (Лайв ВЫКЛ)"
+
+    pack_lines = []
+    for qty in (50, 100, 150, 250, 500, 1000, 2500):
+        q = compute_live_stars_quote(qty)
+        sbp_tot = calc_gateway_rub(q["amount"], "coinso")
+        cbot_tot = calc_gateway_usdt(q["usdt"], "cryptobot")
+        pack_lines.append(
+            f"• <b>{qty} ⭐</b>: <b>{q['amount']} ₽</b> ({q['usdt']:.2f}$ / ~{_fmt_gram(q['ton_est'])} TON) | "
+            f"+<b>{q['profit_rub']:.1f} ₽</b> чистыми | СБП {sbp_tot} ₽ / CB {cbot_tot:.2f}$"
+        )
+
+    svc_lines = []
+    for sk in ("prod_prem_3", "prod_vpn_1", "prod_sub_yt_1", "prod_esim_turkey_7d_1gb"):
+        sp = get_product_info(sk, "ru")
+        if sp:
+            svc_lines.append(
+                f"• {html.escape(sp['title'])}: <b>{int(round(sp['amount']))} ₽</b> "
+                f"(${float(sp['usdt']):.2f} / ~{_fmt_gram(sp.get('ton_est') or 0)} TON)"
+            )
+
+    return (
+        "<b>📈 Лайв-курс GRAM (TON) и маржа</b>\n\n"
+        f"<blockquote>"
+        f"• Режим: <b>{mode_lbl}</b> (источник: <code>{html.escape(src)}</code>)\n"
+        f"• 1 GRAM (TON): <b>${ton_usd:.3f}</b> ≈ <b>{ton_rub:.2f} ₽</b>\n"
+        f"• Индексный курс USD/RUB: <b>{usd_rub:.2f} ₽</b>\n"
+        f"• Себестоимость 1 ⭐: <b>${cfg['star_cost_usd']:.4f}</b> | "
+        f"Зазор спреда/газа: <b>+{cfg['buffer_pct']:g}%</b>\n"
+        f"• Целевая чистая прибыль Stars: от <b>{cfg['profit_min_rub']:g} ₽</b> "
+        f"(или <b>{cfg['profit_pct']:g}%</b> на крупных пакетах)\n"
+        f"• Поверх витрины шлюзы добавляют свои % (СБП +{FEE_COINSO_PCT:g}%, CryptoBot +{FEE_CRYPTOBOT_PCT:g}%, GRAM/TON +{GRAM_VOLATILITY_BUFFER_PCT:g}%)"
+        f"</blockquote>\n\n"
+        "<b>⭐ Лайв-пакеты Stars:</b>\n"
+        f"<blockquote>" + "\n".join(pack_lines) + "</blockquote>\n\n"
+        "<b>🧩 Примеры услуг по лайв-курсу:</b>\n"
+        f"<blockquote>" + "\n".join(svc_lines) + "</blockquote>\n\n"
+        "<i>Управление: <code>/margin 10</code> (мин. прибыль ₽), <code>/margin 10 8</code> (₽ и %), "
+        "<code>/margin buffer 2.5</code>, <code>/margin cost 0.015</code>, <code>/margin on|off</code></i>"
+    )
+
+
+@rt.message(Command("rates"))
+async def cmd_live_rates(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    await refresh_market_rates(force=True)
+    await message.answer(_format_live_rates_report(), parse_mode="HTML")
+
+
+@rt.message(Command("margin"))
+async def cmd_margin_config(message: Message, command: CommandObject = None):
+    if not is_admin(message.from_user.id):
+        return
+    raw = (command.args or "").strip() if command else ""
+    parts = raw.split()
+    await refresh_market_rates()
+    if not parts:
+        await message.answer(_format_live_rates_report(), parse_mode="HTML")
+        return
+
+    cmd0 = parts[0].lower()
+    if cmd0 in ("on", "1", "true", "вкл"):
+        set_live_pricing_config(enabled=True)
+        bot_db.set_setting("live_gram_pricing", "1")
+    elif cmd0 in ("off", "0", "false", "выкл"):
+        set_live_pricing_config(enabled=False)
+        bot_db.set_setting("live_gram_pricing", "0")
+    elif cmd0 == "buffer" and len(parts) >= 2:
+        try:
+            val = max(0.0, float(parts[1].replace(",", ".")))
+            set_live_pricing_config(buffer_pct=val)
+            bot_db.set_setting("live_buffer_pct", str(val))
+        except ValueError:
+            await message.answer("❌ Укажите число процентов, например: <code>/margin buffer 2.5</code>", parse_mode="HTML")
+            return
+    elif cmd0 == "cost" and len(parts) >= 2:
+        try:
+            val = max(0.001, float(parts[1].replace(",", ".")))
+            set_live_pricing_config(star_cost_usd=val)
+            bot_db.set_setting("star_cost_usd", str(val))
+        except ValueError:
+            await message.answer("❌ Укажите стоимость 1 звезды в USD, например: <code>/margin cost 0.015</code>", parse_mode="HTML")
+            return
+    else:
+        try:
+            min_rub = max(0.0, float(parts[0].replace(",", ".")))
+            set_live_pricing_config(profit_min_rub=min_rub, enabled=True)
+            bot_db.set_setting("live_profit_min_rub", str(min_rub))
+            bot_db.set_setting("live_gram_pricing", "1")
+            if len(parts) >= 2:
+                pct = max(0.0, float(parts[1].replace(",", ".")))
+                set_live_pricing_config(profit_pct=pct)
+                bot_db.set_setting("live_profit_pct", str(pct))
+        except ValueError:
+            await message.answer(
+                "❌ Формат: <code>/margin 10</code>, <code>/margin 10 8</code>, "
+                "<code>/margin buffer 2.5</code>, <code>/margin cost 0.015</code> или <code>/margin on|off</code>",
+                parse_mode="HTML",
+            )
+            return
+
+    await message.answer("✅ <b>Настройки маржи обновлены!</b>\n\n" + _format_live_rates_report(), parse_mode="HTML")
 
 
 async def send_section(
@@ -1909,29 +2074,40 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
     lang = _event_lang(event)
     data = await state.get_data()
     category = data.get("category")
+    await refresh_market_rates()
     if category == "stars":
-        kb = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=50), callback_data="prod_stars_50")],
-                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=100), callback_data="prod_stars_100")],
-                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=150), callback_data="prod_stars_150")],
-                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=250), callback_data="prod_stars_250")],
-                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=500), callback_data="prod_stars_500")],
-                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=1000), callback_data="prod_stars_1000")],
-                [InlineKeyboardButton(text=t(lang, "stars_pack_btn", qty=2500), callback_data="prod_stars_2500")],
-                [InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu_stars")],
-            ]
-        )
+        star_rows = []
+        for qty in (50, 100, 150, 250, 500, 1000, 2500):
+            pk = f"prod_stars_{qty}"
+            pinfo = get_product_info(pk, lang=lang) or {}
+            rub_val = int(round(float(pinfo.get("amount") or 0)))
+            usdt_val = float(pinfo.get("usdt") or 0)
+            gram_val = _fmt_gram(float(pinfo.get("gram_est") or 0))
+            star_rows.append([
+                InlineKeyboardButton(
+                    text=t(lang, "stars_pack_btn", qty=qty, rub=rub_val, usdt=usdt_val, gram=gram_val),
+                    callback_data=pk,
+                )
+            ])
+        star_rows.append([InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu_stars")])
+        kb = InlineKeyboardMarkup(inline_keyboard=star_rows)
         text = t(lang, "stars_pack_title")
     else:
-        kb = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text=t(lang, "prem_pack_btn", months=3), callback_data="prod_prem_3")],
-                [InlineKeyboardButton(text=t(lang, "prem_pack_btn", months=6), callback_data="prod_prem_6")],
-                [InlineKeyboardButton(text=t(lang, "prem_pack_btn", months=12), callback_data="prod_prem_12")],
-                [InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu_stars")],
-            ]
-        )
+        prem_rows = []
+        for months in (3, 6, 12):
+            pk = f"prod_prem_{months}"
+            pinfo = get_product_info(pk, lang=lang) or {}
+            rub_val = int(round(float(pinfo.get("amount") or 0)))
+            usdt_val = float(pinfo.get("usdt") or 0)
+            gram_val = _fmt_gram(float(pinfo.get("gram_est") or 0))
+            prem_rows.append([
+                InlineKeyboardButton(
+                    text=t(lang, "prem_pack_btn", months=months, rub=rub_val, usdt=usdt_val, gram=gram_val),
+                    callback_data=pk,
+                )
+            ])
+        prem_rows.append([InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu_stars")])
+        kb = InlineKeyboardMarkup(inline_keyboard=prem_rows)
         text = t(lang, "prem_pack_title")
     await state.set_state(BuySteps.choosing_product)
     if isinstance(event, CallbackQuery):
@@ -1945,11 +2121,14 @@ async def show_stars_or_premium_products(event: Message | CallbackQuery, state: 
 async def text_vpn(message: Message, state: FSMContext):
     await state.clear()
     lang = _event_lang(message)
-    rows = [
-        [InlineKeyboardButton(text=t(lang, "vpn_1m"), callback_data="prod_vpn_1")],
-        [InlineKeyboardButton(text=t(lang, "vpn_3m"), callback_data="prod_vpn_3")],
-        [InlineKeyboardButton(text=t(lang, "vpn_6m"), callback_data="prod_vpn_6")],
-    ]
+    await refresh_market_rates()
+    rows = []
+    for btn_key, pk in (("vpn_1m", "prod_vpn_1"), ("vpn_3m", "prod_vpn_3"), ("vpn_6m", "prod_vpn_6")):
+        pinfo = get_product_info(pk, lang=lang) or {}
+        rub_val = int(round(float(pinfo.get("amount") or 0)))
+        usdt_val = float(pinfo.get("usdt") or 0)
+        gram_val = _fmt_gram(float(pinfo.get("gram_est") or 0))
+        rows.append([InlineKeyboardButton(text=t(lang, btn_key, rub=rub_val, usdt=usdt_val, gram=gram_val), callback_data=pk)])
     wbtn = get_webapp_inline_button("vpn", message.from_user.id, message.from_user.username or "", lang=lang)
     if wbtn:
         rows.append(wbtn)
@@ -2000,6 +2179,7 @@ async def send_esim_countries(event: Message | CallbackQuery):
 async def esim_country_callback(callback: CallbackQuery):
     lang = _event_lang(callback)
     code = callback.data.replace("esim_country_", "", 1)
+    await refresh_market_rates()
     countries = get_esim_countries(lang)
     cinfo = countries.get(code)
     items = get_esim_products_by_country(code, lang=lang)
@@ -2009,7 +2189,12 @@ async def esim_country_callback(callback: CallbackQuery):
     rows = []
     for prod_key, pdata in items:
         short_label = pdata["title"].split("·", 1)[-1].strip()
-        rows.append([InlineKeyboardButton(text=f"📶 {short_label}", callback_data=prod_key)])
+        ton_val = _fmt_gram(float(pdata.get("ton_est") or pdata.get("gram_est") or 0))
+        if lang in ("ru", "uk") and not pdata.get("crypto_only") and float(pdata.get("amount") or 0) > 0:
+            price_lbl = f"{int(round(pdata['amount']))} ₽ (~{ton_val} TON)"
+        else:
+            price_lbl = f"${float(pdata.get('usdt') or 0):.2f} (~{ton_val} TON)"
+        rows.append([InlineKeyboardButton(text=f"📶 {short_label} · {price_lbl}", callback_data=prod_key)])
     rows.append([InlineKeyboardButton(text=t(lang, "esim_all_countries"), callback_data="menu_esim")])
 
     note = (
@@ -2038,11 +2223,18 @@ async def esim_country_callback(callback: CallbackQuery):
 async def text_subscriptions(message: Message, state: FSMContext):
     await state.clear()
     lang = _event_lang(message)
-    rows = [
-        [InlineKeyboardButton(text=t(lang, "sub_yt_btn"), callback_data="sub_pick_prod_sub_yt_1")],
-        [InlineKeyboardButton(text=t(lang, "sub_sp_btn"), callback_data="sub_pick_prod_sub_sp_1")],
-        [InlineKeyboardButton(text=t(lang, "sub_nf_btn"), callback_data="sub_pick_prod_sub_nf_1")],
-    ]
+    await refresh_market_rates()
+    rows = []
+    for btn_key, pk in (
+        ("sub_yt_btn", "prod_sub_yt_1"),
+        ("sub_sp_btn", "prod_sub_sp_1"),
+        ("sub_nf_btn", "prod_sub_nf_1"),
+    ):
+        pinfo = get_product_info(pk, lang=lang) or {}
+        rub_val = int(round(float(pinfo.get("amount") or 0)))
+        usdt_val = float(pinfo.get("usdt") or 0)
+        gram_val = _fmt_gram(float(pinfo.get("gram_est") or 0))
+        rows.append([InlineKeyboardButton(text=t(lang, btn_key, rub=rub_val, usdt=usdt_val, gram=gram_val), callback_data=f"sub_pick_{pk}")])
     wbtn = get_webapp_inline_button("subs", message.from_user.id, message.from_user.username or "", lang=lang)
     if wbtn:
         rows.append(wbtn)
@@ -2109,6 +2301,7 @@ async def create_unified_checkout_data(
 ) -> dict:
     """Создаёт ссылки/реквизиты оплаты с учётом комиссий и сохраняет pending_order_meta."""
     eff_lang = normalize_lang(lang or get_effective_lang(buyer_id), "ru")
+    await refresh_market_rates()
     pinfo = get_product_info(prod_key, lang=eff_lang)
     if not pinfo:
         return {"ok": False, "error": t(eff_lang, "api_prod_not_found")}
@@ -2199,19 +2392,16 @@ async def create_unified_checkout_data(
         if pref and pref not in ("usdt", "gram", "ton"):
             return ("_ton", {})
         if is_ton_direct_configured() and usdt_base > 0:
-            ton_rate = await get_ton_usd_rate("GRAM")
-            ton_usdt, ton_ton, ton_gram = await asyncio.gather(
+            ton_rate = await get_ton_usd_rate("TON")
+            ton_usdt, ton_ton = await asyncio.gather(
                 build_ton_direct_payment(usdt_base, "USDT", rate_usd_override=1.0),
                 build_ton_direct_payment(usdt_base, "TON", rate_usd_override=ton_rate),
-                build_ton_direct_payment(usdt_base, "GRAM", rate_usd_override=ton_rate),
             )
             out = {}
             if ton_usdt.get("ok"):
                 out["USDT"] = ton_usdt
             if ton_ton.get("ok"):
                 out["TON"] = ton_ton
-            if ton_gram.get("ok"):
-                out["GRAM"] = ton_gram
             return ("_ton", out)
         return ("_ton", {})
 
@@ -2233,11 +2423,11 @@ async def create_unified_checkout_data(
         "Coinso СБП" if "coinso" in options
         else "xRocket" if "xrocket" in options
         else "CryptoBot" if "cryptobot" in options
-        else "GRAM (TON)" if (pref == "gram" and "GRAM" in ton_options)
+        else "GRAM (TON)" if (pref in ("gram", "ton") and "TON" in ton_options)
         else "USDT (TON)"
     )
     coinso_inv_id = options.get("coinso", {}).get("invoice_id", "")
-    ton_pref_coin = "GRAM" if pref == "gram" else "USDT"
+    ton_pref_coin = "TON" if pref in ("gram", "ton") else "USDT"
     ton_pref_info = ton_options.get(ton_pref_coin) or ton_options.get("USDT") or {}
     bot_db.save_order_meta(
         order_id=order_id,
@@ -2245,7 +2435,7 @@ async def create_unified_checkout_data(
         username=buyer_username or "",
         prod_key=prod_key,
         target_user=target_user,
-        rub_price=rub_price if not crypto_only else round(usdt_base * 92, 2),
+        rub_price=rub_price if not crypto_only else round(usdt_base * float(get_market_rates_cache().get("usd_rub") or FALLBACK_USD_RUB), 2),
         payment_id=coinso_inv_id or options.get("xrocket", {}).get("invoice_id", "") or options.get("cryptobot", {}).get("invoice_id", ""),
         payment_provider=primary_provider,
         memo_code=ton_pref_info.get("memo", ""),
@@ -2347,6 +2537,7 @@ async def present_payment_method_picker(
     lang: str | None = None,
 ):
     eff_lang = normalize_lang(lang or get_effective_lang(buyer.id, getattr(buyer, "language_code", "") or ""), "ru")
+    await refresh_market_rates()
     pinfo = get_product_info(prod_key, lang=eff_lang)
     if not pinfo:
         if isinstance(event, CallbackQuery):
@@ -2372,8 +2563,8 @@ async def present_payment_method_picker(
     coinso_rub = calc_gateway_rub(rub_price, "coinso")
     cbot_usdt = calc_gateway_usdt(usdt_base, "cryptobot")
     xr_usdt = calc_gateway_usdt(usdt_base, "xrocket")
-    ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 1.0
-    gram_est = round((usdt_base * 1.07) / max(ton_rate, 0.01), 2)
+    ton_est = float(pinfo.get("ton_est") or 0)
+    gram_est = float(pinfo.get("gram_est") or 0)
 
     auth_q = make_webapp_auth_params(buyer.id, getattr(buyer, "username", "") or "", eff_lang)
 
@@ -2396,7 +2587,7 @@ async def present_payment_method_picker(
 
     if is_ton_direct_configured() and usdt_base > 0:
         buttons.append([_pay_btn(t(eff_lang, "pay_btn_usdt", amt=usdt_base), "usdt")])
-        buttons.append([_pay_btn(t(eff_lang, "pay_btn_gram", amt=gram_est), "gram")])
+        buttons.append([_pay_btn(t(eff_lang, "pay_btn_gram", amt=_fmt_gram(ton_est or gram_est)), "gram")])
 
     has_gateways = bool(buttons)
     buttons.append([InlineKeyboardButton(text=t(eff_lang, "btn_back_menu"), callback_data="back_to_menu")])
@@ -2425,6 +2616,7 @@ def _method_display_name(method: str, lang: str = "ru") -> str:
         "cryptobot": t(lang, "method_cbot", pct=f"{FEE_CRYPTOBOT_PCT:g}"),
         "xrocket": t(lang, "method_xr", pct=f"{FEE_XROCKET_PCT:g}"),
         "usdt": t(lang, "method_usdt"),
+        "ton": t(lang, "method_ton"),
         "gram": t(lang, "method_gram"),
     }.get(method, t(lang, "method_default"))
 
@@ -2507,7 +2699,7 @@ async def complete_draft_verification(
     if int(user_id) in USER_CHECKOUT_INFLIGHT:
         return {"ok": False, "error": t(eff_lang, "err_checkout_inflight")}
 
-    allowed_methods = ("coinso", "cryptobot", "xrocket", "usdt", "gram")
+    allowed_methods = ("coinso", "cryptobot", "xrocket", "usdt", "gram", "ton")
     m_clean = str(method_override or "").strip().lower()
     chosen_method = m_clean if m_clean in allowed_methods else (draft.get("selected_method") or None)
 
@@ -2622,9 +2814,9 @@ async def present_payment_checkout(
     options = checkout["options"]
     ton_options = checkout["ton_options"]
 
-    # Если выбран USDT (TON) или GRAM (TON) — сразу выдаём индивидуальный QR-код (адрес прежний, сумма + MEMO новые)
-    if preferred_method in ("usdt", "gram"):
-        coin = "GRAM" if preferred_method == "gram" else "USDT"
+    # Если выбран USDT (TON) или GRAM (TON) — сразу выдаём индивидуальный QR-код
+    if preferred_method in ("usdt", "ton", "gram"):
+        coin = "TON" if preferred_method in ("ton", "gram") else "USDT"
         info = ton_options.get(coin)
         if info:
             await _send_ton_qr_checkout(
@@ -2696,12 +2888,12 @@ async def present_payment_checkout(
             )
         ])
 
-    if "GRAM" in ton_options:
-        g_amt = ton_options["GRAM"]["amount"]
+    if "TON" in ton_options:
+        t_amt = ton_options["TON"]["amount"]
         buttons.append([
             InlineKeyboardButton(
-                text=t(eff_lang, "checkout_ton_gram", amt=g_amt),
-                callback_data=f"pay_ton_coin_GRAM_{order_id}",
+                text=t(eff_lang, "checkout_ton_gram", amt=t_amt),
+                callback_data=f"pay_ton_coin_TON_{order_id}",
             )
         ])
 
@@ -2771,15 +2963,22 @@ async def pay_ton_menu_callback(callback: CallbackQuery):
         await callback.answer(t(lang, "ton_stale"), show_alert=True)
         return
     rows = []
-    for coin in ("USDT", "TON", "GRAM"):
-        if coin in ton_options:
-            info = ton_options[coin]
-            rows.append([
-                InlineKeyboardButton(
-                    text=t(lang, "ton_coin_btn", coin=coin, amt=info["amount"]),
-                    callback_data=f"pay_ton_coin_{coin}_{order_id}",
-                )
-            ])
+    if "USDT" in ton_options:
+        info = ton_options["USDT"]
+        rows.append([
+            InlineKeyboardButton(
+                text=t(lang, "checkout_ton_usdt", amt=info["amount"]),
+                callback_data=f"pay_ton_coin_USDT_{order_id}",
+            )
+        ])
+    if "TON" in ton_options:
+        info = ton_options["TON"]
+        rows.append([
+            InlineKeyboardButton(
+                text=t(lang, "checkout_ton_gram", amt=info["amount"]),
+                callback_data=f"pay_ton_coin_TON_{order_id}",
+            )
+        ])
     rows.append([InlineKeyboardButton(text=t(lang, "btn_switch_pay"), callback_data=f"switch_pay_{order_id}")])
     rows.append([InlineKeyboardButton(text=t(lang, "btn_cancel_order"), callback_data=f"cancel_order_{order_id}")])
     await safe_edit(

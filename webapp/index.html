@@ -792,6 +792,7 @@
         gwFee: "Комиссия шлюза +{pct}%",
         gwFeeAuto: "Комиссия шлюза +{pct}% · авто",
         usdtFee: "Комиссия 0% · QR-код",
+        tonFee: "Буфер курса +7% · QR-код",
         gramFee: "Буфер курса +7% · QR-код",
         step2Method: "Шаг 2 · Способ: <strong style=\"color:#fff;\">{method}</strong>",
         captchaTitle: "Проверка на человека",
@@ -890,12 +891,13 @@
         tonFeeWarn: "⚠️ Keep ~0.1 TON/GRAM in your wallet for network fees, otherwise Tonkeeper may reduce the transfer amount.",
         tonPayBtn: "⚡ Pay {coin} (Tonkeeper)",
         step1PickPay: "Step 1 · Choose payment method",
-        sbpTitle: "SBP · QR / RU bank",
+        sbpTitle: "SBP · RU Bank QR",
         sbpFee: "Gateway fee +{pct}% · from {min} ₽",
-        sbpMinNote: "ℹ️ SBP is available for orders from {min} ₽ (pick crypto below).",
+        sbpMinNote: "ℹ️ SBP (RU banks) requires orders from {min} ₽ (choose crypto below).",
         gwFee: "Gateway fee +{pct}%",
         gwFeeAuto: "Gateway fee +{pct}% · auto",
         usdtFee: "0% fee · QR code",
+        tonFee: "+7% rate buffer · QR code",
         gramFee: "+7% rate buffer · QR code",
         step2Method: "Step 2 · Method: <strong style=\"color:#fff;\">{method}</strong>",
         captchaTitle: "Human verification",
@@ -994,12 +996,13 @@
         tonFeeWarn: "⚠️ Mantén ~0.1 TON/GRAM en tu billetera para comisiones de red, o Tonkeeper podría descontarlo del envío.",
         tonPayBtn: "⚡ Pagar {coin} (Tonkeeper)",
         step1PickPay: "Paso 1 · Elige método de pago",
-        sbpTitle: "SBP · QR / banco RU",
+        sbpTitle: "SBP · QR banco RU",
         sbpFee: "Comisión +{pct}% · desde {min} ₽",
-        sbpMinNote: "ℹ️ SBP disponible desde {min} ₽ (elige cripto abajo).",
+        sbpMinNote: "ℹ️ SBP (bancos RU) disponible desde {min} ₽ (elige cripto abajo).",
         gwFee: "Comisión pasarela +{pct}%",
         gwFeeAuto: "Comisión +{pct}% · auto",
         usdtFee: "0% comisión · código QR",
+        tonFee: "Margen +7% · código QR",
         gramFee: "Margen +7% · código QR",
         step2Method: "Paso 2 · Método: <strong style=\"color:#fff;\">{method}</strong>",
         captchaTitle: "Verificación humana",
@@ -1104,6 +1107,7 @@
         gwFee: "Комісія шлюзу +{pct}%",
         gwFeeAuto: "Комісія шлюзу +{pct}% · авто",
         usdtFee: "Комісія 0% · QR-код",
+        tonFee: "Буфер курсу +7% · QR-код",
         gramFee: "Буфер курсу +7% · QR-код",
         step2Method: "Крок 2 · Спосіб: <strong style=\"color:#fff;\">{method}</strong>",
         captchaTitle: "Перевірка на людину",
@@ -1357,6 +1361,22 @@
       return String(name || "").replace(/^[\u{1F1E6}-\u{1F1FF}]{2}\s*|^🌐\s*/u, "").trim();
     }
 
+    function fmtGramAmt(val) {
+      const n = Number(val || 0);
+      if (n >= 20) return String(Math.round(n));
+      if (n <= 0) return "0";
+      return Number(n.toFixed(2)).toString();
+    }
+
+    function fmtCardPrice(p) {
+      const ton = fmtGramAmt(p && (p.ton_est != null ? p.ton_est : p.gram_est));
+      const usdt = Number((p && p.usdt) || 0).toFixed(2);
+      if ((appLang === "ru" || appLang === "uk") && !p.crypto_only && Number(p.amount || 0) > 0) {
+        return `${Math.round(Number(p.amount))} ₽ · ~${ton} TON`;
+      }
+      return `$${usdt} · ~${ton} TON`;
+    }
+
     function render() {
       document.getElementById("sectionTitle").textContent = getSectionTitle(currentTab);
       if (!catalog) return;
@@ -1422,7 +1442,7 @@
                       <div class="tile-main">${mainLbl}</div>
                       ${durationLbl ? `<div class="tile-sub">${durationLbl}</div>` : ""}
                     </div>
-                    <div class="tile-sub" style="color:var(--pink);font-weight:700;">${tr("btnSelect")}</div>
+                    <div class="tile-sub num" style="color:var(--pink);font-weight:700;">${fmtCardPrice(p)}</div>
                   </button>`;
               }).join("")}
             </div>`;
@@ -1457,7 +1477,7 @@
                     <div class="tile-main">${period}</div>
                     ${badge ? `<span class="tile-save">${badge}</span>` : ""}
                   </div>
-                  <div class="tile-sub" style="color:var(--pink);font-weight:700;">${tr("btnSelect")}</div>
+                  <div class="tile-sub num" style="color:var(--pink);font-weight:700;">${fmtCardPrice(p)}</div>
                 </button>`;
             }).join("")}
           </div>
@@ -1479,7 +1499,7 @@
               return `
                 <button class="sub-banner" style="${subBannerStyle(p.service)}" onclick="selectedSubKey='${p.key}';render();">
                   <div>
-                    <div class="sub-banner-title">${shortTitle}</div>
+                    <div class="sub-banner-title">${shortTitle} · <span class="num">${fmtCardPrice(p)}</span></div>
                     <div class="sub-banner-sub">${p.card_summary || tr("subsDefaultSummary")}</div>
                   </div>
                   ${subBannerLogoSvg(p.service)}
@@ -1613,21 +1633,22 @@
 
     function showTonDetails(coin) {
       const box = document.getElementById("tonDetailsBox");
-      const info = currentTonData[coin];
+      const info = currentTonData[coin] || (coin === "TON" ? currentTonData.GRAM : null);
       if (!box || !info) return;
+      const dispCoin = info.coin || coin;
       const qrSrc = info.qr_url || ("/api/qr?data=" + encodeURIComponent(info.ton_link || ""));
       box.innerHTML = `
         <div class="copy-box">
           ${qrSrc ? `
             <div class="qr-panel">
-              <img src="${qrSrc}" alt="QR ${coin}" onerror="this.parentElement.style.display='none'" />
+              <img src="${qrSrc}" alt="QR ${dispCoin}" onerror="this.parentElement.style.display='none'" />
               <div class="qr-hint">${tr("qrHint")}</div>
             </div>
           ` : ""}
           <div class="copy-row">
             <div>
-              <div class="copy-lbl">${tr("copyLblAmt", { coin })}</div>
-              <div class="copy-val">${info.amount} ${coin}</div>
+              <div class="copy-lbl">${tr("copyLblAmt", { coin: dispCoin })}</div>
+              <div class="copy-val">${info.amount} ${dispCoin}</div>
             </div>
             <button type="button" class="copy-btn" onclick="copyText(this, '${info.amount}')">${tr("btnCopy")}</button>
           </div>
@@ -1646,7 +1667,7 @@
             <button type="button" class="copy-btn" onclick="copyText(this, '${info.memo}')">${tr("btnCopy")}</button>
           </div>
           <div class="qr-hint" style="text-align:left;">${tr("tonFeeWarn")}</div>
-          <button type="button" class="btn" style="width:100%;" onclick="openTonPay('${coin}')">${tr("tonPayBtn", { coin })}</button>
+          <button type="button" class="btn" style="width:100%;" onclick="openTonPay('${coin}')">${tr("tonPayBtn", { coin: dispCoin })}</button>
         </div>`;
     }
 
@@ -1695,14 +1716,16 @@
         fee_cryptobot_pct: 3,
         fee_xrocket_pct: 1.5,
         gram_buffer_pct: 7,
-        ton_usd_rate: 0.95,
+        ton_usd_rate: 3.0,
       };
       const minSbp = Number(rules.min_sbp_rub || 100);
       const coinsoPct = Number(rules.fee_coinso_pct != null ? rules.fee_coinso_pct : 9);
       const cbotPct = Number(rules.fee_cryptobot_pct || 3);
       const xrPct = Number(rules.fee_xrocket_pct || 1.5);
-      const tonRate = Math.max(Number(rules.ton_usd_rate || 0.95), 0.01);
-      const gramEst = ((Number(p.usdt || 0) * (1 + Number(rules.gram_buffer_pct || 7) / 100)) / tonRate).toFixed(2);
+      const bufMult = 1 + Number(rules.gram_buffer_pct || 7) / 100;
+      const tonRate = Math.max(Number(rules.ton_usd_rate || 3.0), 0.05);
+      const tonEstRaw = p.ton_est != null ? Number(p.ton_est) : (p.gram_est != null ? Number(p.gram_est) : ((Number(p.usdt || 0) * bufMult) / tonRate));
+      const tonEst = fmtGramAmt(tonEstRaw);
       const coinsoAmt = calcCoinsoRub(p.amount, coinsoPct);
       const cbotAmt = calcFeeUsdt(p.usdt, cbotPct);
       const xrAmt = calcFeeUsdt(p.usdt, xrPct);
@@ -1769,13 +1792,13 @@
           </button>
           <button type="button" class="pay-row-btn" onclick="startCaptchaForMethod('gram')">
             <span class="pay-row-left">
-              <span>🔵</span>
+              <span>💎</span>
               <span class="pay-meta">
                 <span>GRAM (TON)</span>
                 <span class="pay-fee">${tr("gramFee")}</span>
               </span>
             </span>
-            <span class="num">~${gramEst} GRAM</span>
+            <span class="num">~${tonEst} TON</span>
           </button>`;
       }
 
@@ -1792,7 +1815,8 @@
         cryptobot: "💎 CryptoBot",
         xrocket: "🚀 xRocket Pay",
         usdt: "🟢 USDT (TON)",
-        gram: "🔵 GRAM (TON)",
+        ton: "💎 GRAM (TON)",
+        gram: "💎 GRAM (TON)",
       }[method] || method;
 
       body.innerHTML = `
@@ -1861,8 +1885,8 @@
 
       let html = `<div class="tile-sub num" style="margin-bottom:10px;">${tr("orderCreatedMeta", { orderId: data.order_id })}</div>`;
 
-      if (method === "usdt" || method === "gram") {
-        const coin = method === "gram" ? "GRAM" : "USDT";
+      if (method === "usdt" || method === "ton" || method === "gram") {
+        const coin = (method === "ton" || method === "gram") ? "TON" : "USDT";
         html += `<div id="tonDetailsBox"></div>`;
         html += `<div class="pay-list">
           <button type="button" class="btn sec" style="width:100%;" onclick="checkOrderStatus('${data.order_id}')">${tr("btnCheckTransfer")}</button>

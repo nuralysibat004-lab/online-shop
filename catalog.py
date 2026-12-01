@@ -2,7 +2,16 @@
 Единый каталог товаров GumStars v2 для Telegram-бота и Mini App.
 """
 
-from config import MIN_COINSO_SBP_RUB, is_test_prices_active
+import math
+
+from config import (
+    FALLBACK_USD_RUB,
+    GRAM_VOLATILITY_BUFFER_PCT,
+    MIN_COINSO_SBP_RUB,
+    get_live_pricing_config,
+    get_market_rates_cache,
+    is_test_prices_active,
+)
 
 ESIM_COUNTRIES = {
     "turkey": {
@@ -561,13 +570,13 @@ PRODUCT_L10N = {
         "prod_vpn_6": {"title": "VPN Netherlands (Amsterdam) · 6 months", "note": "Up to 2 devices · unlimited traffic · Auto (1–5 min)"},
         "prod_sub_yt_1": {
             "title": "YouTube Premium · 1 month (Family Invite)",
-            "eta_label": "15–60 min (09:00–19:00 MSK)",
+            "eta_label": "15–60 min (09:00–19:00 MSK / UTC+3)",
             "input_prompt": "Enter your Google email (@gmail.com) and specify: first time or renewal",
-            "note": "15–60 min during business hours (09:00–19:00 MSK, up to 12h max). Off-hours orders done next morning.",
+            "note": "15–60 min during business hours (09:00–19:00 MSK / UTC+3, up to 12h max). Off-hours orders done next morning.",
             "card_summary": "Ad-free + YouTube Music · On your @gmail.com",
             "card_guide": [
                 "🎬 Ad-free YouTube, background play, offline downloads + YouTube Music.",
-                "⏰ Delivery: 15–60 min during hours (09:00–19:00 MSK, max 12h).",
+                "⏰ Delivery: 15–60 min during business hours (09:00–19:00 MSK / UTC+3, max 12h).",
                 "📧 Need @gmail.com. First-time: no other family group in past 12 months. Renewal: stay in current family until reply!",
                 "🔌 Accepting invite: close old payment profiles (pay.google.com), use family country VPN, and accept.",
                 "⚠️ Leaving the family group early voids the 30-day warranty.",
@@ -623,13 +632,13 @@ PRODUCT_L10N = {
         "prod_vpn_6": {"title": "VPN Países Bajos (Ámsterdam) · 6 meses", "note": "Hasta 2 dispositivos · tráfico ilimitado · Auto (1–5 min)"},
         "prod_sub_yt_1": {
             "title": "YouTube Premium · 1 mes (Invitación familiar)",
-            "eta_label": "15–60 min (09:00–19:00 MSK)",
+            "eta_label": "15–60 min (09:00–19:00 MSK / UTC+3)",
             "input_prompt": "Escribe tu correo (@gmail.com) e indica: primera vez o renovación",
-            "note": "15–60 min en horario laboral (09:00–19:00 MSK).",
+            "note": "15–60 min en horario laboral (09:00–19:00 MSK / UTC+3).",
             "card_summary": "Sin anuncios + YouTube Music · En tu @gmail.com",
             "card_guide": [
                 "🎬 YouTube sin anuncios, reproducción en segundo plano, descargas + YouTube Music.",
-                "⏰ Entrega: 15–60 min en horario laboral (09:00–19:00 MSK, máx. 12h).",
+                "⏰ Entrega: 15–60 min en horario laboral (09:00–19:00 MSK / UTC+3, máx. 12h).",
                 "📧 Requiere @gmail.com. Primera vez: sin otro grupo familiar en los últimos 12 meses.",
                 "🔌 Al aceptar: cierra perfiles antiguos en pay.google.com y usa VPN del país de la familia.",
                 "⚠️ Salir del grupo antes de tiempo anula la garantía de 30 días.",
@@ -770,6 +779,54 @@ def get_delivery_template(tpl_key: str, lang: str = "ru") -> dict:
     return {"btn": base.get("btn", tpl_key), "text": loc_text or base.get("text", "")}
 
 
+def _calc_crypto_estimates(usdt_val: float, rates: dict | None = None) -> tuple[float, float]:
+    r = rates or get_market_rates_cache()
+    buf = 1.0 + max(0.0, float(GRAM_VOLATILITY_BUFFER_PCT)) / 100.0
+    ton_usd = max(float(r.get("ton_usd") or 3.0), 0.05)
+    ton_est = round((float(usdt_val) * buf) / ton_usd, 2)
+    return (ton_est, ton_est)
+
+
+def compute_live_stars_quote(quantity: int) -> dict:
+    """
+    Рассчитывает лайв-цену пакета Stars по актуальному курсу GRAM/TON и USD/RUB:
+    - Себестоимость в USD: quantity * star_cost_usd
+    - Зазор на биржевой спред / газ сети: +buffer_pct%
+    - Желаемая чистая прибыль: max(profit_min_rub, cost_rub * profit_pct / 100)
+    Комиссии платёжных шлюзов (СБП +9%, CryptoBot +3%, xRocket +1.5%, GRAM/TON +7%)
+    дополнительно компенсируются поверх итоговой суммы на этапе чекаута.
+    """
+    cfg = get_live_pricing_config()
+    rates = get_market_rates_cache()
+    usd_rub = max(float(rates.get("usd_rub") or FALLBACK_USD_RUB), 10.0)
+    qty = max(1, int(quantity or 50))
+    wholesale_usd = qty * float(cfg.get("star_cost_usd") or 0.015)
+    buffered_usd = wholesale_usd * (1.0 + float(cfg.get("buffer_pct") or 0.0) / 100.0)
+    cost_rub = buffered_usd * usd_rub
+    profit_rub = max(
+        float(cfg.get("profit_min_rub") or 0.0),
+        cost_rub * float(cfg.get("profit_pct") or 0.0) / 100.0,
+    )
+    final_rub = int(math.ceil(cost_rub + profit_rub))
+    final_usdt = round(final_rub / usd_rub, 2)
+    gram_est, ton_est = _calc_crypto_estimates(final_usdt, rates)
+    return {
+        "amount": final_rub,
+        "crypto_rub": final_rub,
+        "usdt": final_usdt,
+        "gram_est": gram_est,
+        "ton_est": ton_est,
+        "cost_rub": round(cost_rub, 2),
+        "profit_rub": round(final_rub - cost_rub, 2),
+        "usd_rub": round(usd_rub, 2),
+        "ton_usd": round(float(rates.get("ton_usd") or 0.0), 4),
+        "ton_rub": round(float(rates.get("ton_rub") or 0.0), 2),
+        "gram_jetton_usd": round(float(rates.get("gram_jetton_usd") or 0.0), 6),
+        "gram_jetton_rub": round(float(rates.get("gram_jetton_rub") or 0.0), 4),
+        "rate_source": rates.get("source", "fallback"),
+    }
+
+
 def get_product_info(prod_key: str, lang: str = "ru") -> dict | None:
     base = PRICES.get(prod_key)
     if not base:
@@ -780,6 +837,23 @@ def get_product_info(prod_key: str, lang: str = "ru") -> dict | None:
         ov = PRODUCT_L10N.get(l, {}).get(prod_key)
         if ov:
             item.update(ov)
+
+    cfg = get_live_pricing_config()
+    rates = get_market_rates_cache()
+    if cfg.get("enabled") and not is_test_prices_active():
+        if item.get("type") == "stars":
+            quote = compute_live_stars_quote(int(item.get("quantity") or 50))
+            item["amount"] = quote["amount"]
+            item["crypto_rub"] = quote["crypto_rub"]
+            item["usdt"] = quote["usdt"]
+            item["live_quote"] = quote
+        elif not item.get("crypto_only") and float(item.get("amount") or 0) > 0:
+            usd_rub = max(float(rates.get("usd_rub") or FALLBACK_USD_RUB), 10.0)
+            scale = usd_rub / max(float(FALLBACK_USD_RUB), 10.0)
+            dyn_rub = int(math.ceil(float(item["amount"]) * scale))
+            item["amount"] = dyn_rub
+            item["crypto_rub"] = dyn_rub
+
     if is_test_prices_active():
         test_lbl = "TEST" if l == "en" else ("PRUEBA" if l == "es" else "ТЕСТ")
         item["is_test_price"] = True
@@ -792,6 +866,10 @@ def get_product_info(prod_key: str, lang: str = "ru") -> dict | None:
             item["title"] = f"{item['title']} [{test_lbl} · 1⭐]"
         else:
             item["title"] = f"{item['title']} [{test_lbl}]"
+
+    gram_est, ton_est = _calc_crypto_estimates(float(item.get("usdt") or 0), rates)
+    item["gram_est"] = gram_est
+    item["ton_est"] = ton_est
     return item
 
 
@@ -817,4 +895,8 @@ def get_miniapp_catalog(lang: str = "ru") -> dict:
         "vpn_guide": get_vpn_card_guide(l),
         "products": items,
         "test_mode": is_test_prices_active(),
+        "live_pricing": {
+            **get_live_pricing_config(),
+            "rates": get_market_rates_cache(),
+        },
     }

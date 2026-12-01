@@ -19,6 +19,7 @@ from config import (
     FEE_COINSO_PCT,
     FEE_CRYPTOBOT_PCT,
     FEE_XROCKET_PCT,
+    GRAM_VOLATILITY_BUFFER_PCT,
     MIN_COINSO_SBP_RUB,
     PORT,
     SELL_STARS_MAX,
@@ -26,6 +27,7 @@ from config import (
     SELL_STARS_RATE_RUB,
     SELL_STARS_RATE_USDT,
     TOKEN,
+    get_market_rates_cache,
 )
 from handlers import (
     PENDING_ORDERS,
@@ -49,6 +51,7 @@ from payments import (
     is_coinso_configured,
     is_ton_direct_configured,
     is_xrocket_configured,
+    refresh_market_rates,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -210,8 +213,10 @@ async def start_web_server(bot: Bot):
             str(request.query.get("lang") or ""),
             request.query.get("uid") or "",
         )
+        await refresh_market_rates()
         cat = get_miniapp_catalog(lang=req_lang)
-        ton_rate = await get_ton_usd_rate("GRAM") if is_ton_direct_configured() else 0.95
+        rates_now = get_market_rates_cache()
+        ton_rate = float(rates_now.get("ton_usd") or 3.0)
         cat["gateways"] = {
             "coinso": is_coinso_configured(),
             "cryptobot": cryptopay is not None,
@@ -223,8 +228,9 @@ async def start_web_server(bot: Bot):
             "fee_coinso_pct": FEE_COINSO_PCT,
             "fee_cryptobot_pct": FEE_CRYPTOBOT_PCT,
             "fee_xrocket_pct": FEE_XROCKET_PCT,
-            "gram_buffer_pct": 7.0,
+            "gram_buffer_pct": GRAM_VOLATILITY_BUFFER_PCT,
             "ton_usd_rate": ton_rate,
+            "gram_usd_rate": ton_rate,
         }
         cat["sell_stars"] = {
             "rate_usdt": SELL_STARS_RATE_USDT,
@@ -464,10 +470,17 @@ async def start_web_server(bot: Bot):
 
 
 async def auto_poll_pending_orders(bot: Bot):
-    """Фоновое авто-подтверждение оплат (xRocket, CryptoBot, Coinso, TON) каждые 10 секунд."""
+    """Фоновое авто-подтверждение оплат и обновление лайв-курсов GRAM/TON."""
+    last_rate_sync = 0.0
     while True:
         await asyncio.sleep(10)
         now = time.time()
+        if (now - last_rate_sync) >= 60:
+            last_rate_sync = now
+            try:
+                await refresh_market_rates()
+            except Exception as e:
+                logger.debug("Background market rates refresh error: %s", e)
         for order_id, pending in list(PENDING_ORDERS.items()):
             try:
                 if pending.get("processed"):

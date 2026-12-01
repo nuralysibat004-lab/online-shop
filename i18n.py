@@ -192,21 +192,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "ask_friend_username": "<b>✏️ Отправьте @username получателя</b> (например: <code>@durov</code>):",
         "invalid_username": "⚠️ Введите корректный @username (латиница, от 4 символов):",
         "stars_pack_title": "<b>⭐ Выберите пакет Telegram Stars</b>",
-        "stars_pack_btn": "⭐ {qty} звёзд",
+        "stars_pack_btn": "⭐ {qty} звёзд · {rub} ₽ (~{gram} TON)",
         "prem_pack_title": (
             "<b>💎 Выберите срок Telegram Premium</b>\n\n"
             "<blockquote>⏳ <b>Полуавтомат:</b> при оплате СБП выдача в течение <b>24 часов</b>, криптой — 5–20 мин.</blockquote>"
         ),
-        "prem_pack_btn": "💎 {months} мес.",
+        "prem_pack_btn": "💎 {months} мес. · {rub} ₽ (~{gram} TON)",
 
         "vpn_section_text": (
             "<b>🛡 VPN · Нидерланды (Амстердам)</b>\n\n"
             "<blockquote>⚡ <b>Автомат (1–5 мин)</b> · До 2 устройств · iOS, Android, PC</blockquote>\n\n"
             "Выберите срок 👇"
         ),
-        "vpn_1m": "🛡 1 месяц",
-        "vpn_3m": "🛡 3 месяца",
-        "vpn_6m": "🛡 6 месяцев",
+        "vpn_1m": "🛡 1 мес · {rub} ₽ (~{gram} TON)",
+        "vpn_3m": "🛡 3 мес · {rub} ₽ (~{gram} TON)",
+        "vpn_6m": "🛡 6 мес · {rub} ₽ (~{gram} TON)",
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
@@ -228,9 +228,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "📖 Подробные условия, график и гайд подключения — в карточке каждого сервиса.</blockquote>\n\n"
             "Выберите сервис 👇"
         ),
-        "sub_yt_btn": "▶️ YouTube Premium (1 мес)",
-        "sub_sp_btn": "🎧 Spotify Premium (1 мес)",
-        "sub_nf_btn": "🍿 Netflix Basic (1 мес)",
+        "sub_yt_btn": "▶️ YouTube · {rub} ₽ (~{gram} TON)",
+        "sub_sp_btn": "🎧 Spotify · {rub} ₽ (~{gram} TON)",
+        "sub_nf_btn": "🍿 Netflix · {rub} ₽ (~{gram} TON)",
         "sub_eta_label": "⏳ Оформление: {eta}",
         "sub_short_input": "⚠️ Слишком короткое значение. Попробуйте ещё раз:",
         "sub_expired": "❌ Заказ устарел, выберите товар заново.",
@@ -257,12 +257,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_gram": "🔵 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} TON (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} TON (+7%)",
         "method_sbp": "🇷🇺 СБП",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
         "method_usdt": "🟢 USDT (TON) · QR",
-        "method_gram": "🔵 GRAM (TON) · QR",
+        "method_ton": "💎 GRAM (TON) · QR",
+        "method_gram": "💎 GRAM (TON) · QR",
         "method_default": "Оплата",
 
         "verify_human_title": "🛡 <b>Проверка на человека</b>",
@@ -281,7 +283,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_pay_xr": "🚀 Оплатить через xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Проверить xRocket",
         "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_gram": "🔵 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) — {amt} TON (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) — {amt} TON (QR)",
         "btn_switch_pay": "💳 Другой способ оплаты",
         "btn_cancel_order": "❌ Отменить заказ",
 
@@ -499,7 +502,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "menu_info_ref": (
             "<blockquote>"
             "⭐ <b>Your balance:</b> <b>{balance}</b> Stars\n"
-            "🎁 <b>Bonus +{bonus} ⭐</b> for friend's first order from {min_amt} ₽\n"
+            "🎁 <b>Bonus +{bonus} ⭐</b> on your friend's first order ({min_amt} ₽ / ~$3.5+)\n"
             "🔗 <b>Referral link:</b> <code>{ref_link}</code>"
             "</blockquote>\n\n"
         ),
@@ -510,13 +513,13 @@ STRINGS: dict[str, dict[str, str]] = {
             "</blockquote>\n\n"
         ),
         "menu_footer": "Open the Mini App or pick a section from the menu below 👇",
-        "payment_sbp": "SBP / RU Cards",
+        "payment_sbp": "SBP (RU Banks)",
 
         "new_ref_notify": "🎉 A new user joined via your link: <b>{user_name}</b>!",
         "ref_bonus_notify": (
             "🎉 <b>Referral bonus!</b>\n\n"
-            "<blockquote>Your invited friend made a purchase of {min_amt} ₽+!\n"
-            "You received <b>+{bonus} ⭐</b> to your balance.</blockquote>"
+            "<blockquote>Your invited friend completed a purchase of {min_amt} ₽ (~$3.5)+!\n"
+            "<b>+{bonus} ⭐</b> has been credited to your balance.</blockquote>"
         ),
 
         "order_cancelled_alert": "❌ Order cancelled!",
@@ -525,7 +528,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_section_text": (
             "<b>⭐ Telegram Stars & Premium</b>\n\n"
             "<blockquote>⭐ Stars — <b>Auto-delivery (1–3 min)</b>\n"
-            "💎 Premium — <b>Semi-auto (SBP within 24h, crypto 5–20 min)</b></blockquote>\n\n"
+            "💎 Premium — <b>Semi-auto (crypto 5–20 min, SBP up to 24h)</b></blockquote>\n\n"
             "Select a category 👇"
         ),
         "stars_menu_edit": "<b>⭐ Telegram Stars & Premium Shop</b>\n\nSelect a category 👇",
@@ -537,21 +540,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "ask_friend_username": "<b>✏️ Send recipient @username</b> (e.g. <code>@durov</code>):",
         "invalid_username": "⚠️ Enter a valid @username (Latin letters, 4+ chars):",
         "stars_pack_title": "<b>⭐ Choose a Telegram Stars pack</b>",
-        "stars_pack_btn": "⭐ {qty} Stars",
+        "stars_pack_btn": "⭐ {qty} Stars · ${usdt:.2f} (~{gram} TON)",
         "prem_pack_title": (
             "<b>💎 Choose Telegram Premium duration</b>\n\n"
-            "<blockquote>⏳ <b>Semi-auto:</b> up to <b>24 hours</b> via SBP, 5–20 min via crypto.</blockquote>"
+            "<blockquote>⏳ <b>Semi-auto:</b> 5–20 min via crypto, up to <b>24 hours</b> via SBP.</blockquote>"
         ),
-        "prem_pack_btn": "💎 {months} mo.",
+        "prem_pack_btn": "💎 {months} mo. · ${usdt:.2f} (~{gram} TON)",
 
         "vpn_section_text": (
             "<b>🛡 VPN · Netherlands (Amsterdam)</b>\n\n"
             "<blockquote>⚡ <b>Auto-delivery (1–5 min)</b> · Up to 2 devices · iOS, Android, PC</blockquote>\n\n"
             "Select duration 👇"
         ),
-        "vpn_1m": "🛡 1 month",
-        "vpn_3m": "🛡 3 months",
-        "vpn_6m": "🛡 6 months",
+        "vpn_1m": "🛡 1 mo · ${usdt:.2f} (~{gram} TON)",
+        "vpn_3m": "🛡 3 mo · ${usdt:.2f} (~{gram} TON)",
+        "vpn_6m": "🛡 6 mo · ${usdt:.2f} (~{gram} TON)",
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
@@ -563,26 +566,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "esim_country_not_found": "❌ Country not found",
         "esim_all_countries": "🔙 All eSIM countries",
         "esim_note_crypto": "⚠️ <b>Crypto only</b> (CryptoBot / xRocket / USDT / GRAM).",
-        "esim_note_all": "💳 SBP and cryptocurrency accepted.",
+        "esim_note_all": "💳 Russian SBP and crypto accepted.",
         "esim_country_plans": "{name} — eSIM plans",
         "esim_choose_plan": "Select a plan 👇",
 
         "subs_section_text": (
             "<b>🎬 Subscriptions (1 month)</b>\n\n"
             "<blockquote>⏳ Semi-auto · SBP & Crypto accepted\n"
-            "📖 Full terms, hours, and activation guide inside each service card.</blockquote>\n\n"
+            "📖 Full terms, schedule, and setup guide inside each service card.</blockquote>\n\n"
             "Select a service 👇"
         ),
-        "sub_yt_btn": "▶️ YouTube Premium (1 mo)",
-        "sub_sp_btn": "🎧 Spotify Premium (1 mo)",
-        "sub_nf_btn": "🍿 Netflix Basic (1 mo)",
+        "sub_yt_btn": "▶️ YouTube · ${usdt:.2f} (~{gram} TON)",
+        "sub_sp_btn": "🎧 Spotify · ${usdt:.2f} (~{gram} TON)",
+        "sub_nf_btn": "🍿 Netflix · ${usdt:.2f} (~{gram} TON)",
         "sub_eta_label": "⏳ Delivery: {eta}",
         "sub_short_input": "⚠️ Too short. Please try again:",
         "sub_expired": "❌ Session expired, please choose the item again.",
         "prod_not_found": "❌ Product not found",
         "wait_short": "⏳ Please wait...",
 
-        "err_sbp_min": "SBP is available for orders from {min_sbp} ₽",
+        "err_sbp_min": "SBP (RU banks) requires orders from {min_sbp} ₽",
         "err_sbp_off": "SBP gateway is temporarily unavailable",
         "err_invoice_fail": "Could not create an invoice for the selected payment method",
         "err_invoice_generic": "Failed to create invoice",
@@ -598,16 +601,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_recipient": "👤 <b>Recipient:</b>",
         "lbl_details": "📝 <b>Details:</b>",
         "gateways_unavailable": "<i>Payment gateways are temporarily unavailable.</i>",
-        "pay_btn_sbp": "🇷🇺 SBP — {amt} ₽ (+{pct}%)",
+        "pay_btn_sbp": "🇷🇺 SBP (RU) — {amt} ₽ (+{pct}%)",
         "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_gram": "🔵 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} TON (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} TON (+7%)",
         "method_sbp": "🇷🇺 SBP",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
         "method_usdt": "🟢 USDT (TON) · QR",
-        "method_gram": "🔵 GRAM (TON) · QR",
+        "method_ton": "💎 GRAM (TON) · QR",
+        "method_gram": "💎 GRAM (TON) · QR",
         "method_default": "Payment",
 
         "verify_human_title": "🛡 <b>Human verification</b>",
@@ -626,7 +631,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_pay_xr": "🚀 Pay via xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Check xRocket",
         "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_gram": "🔵 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) — {amt} TON (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) — {amt} TON (QR)",
         "btn_switch_pay": "💳 Other payment method",
         "btn_cancel_order": "❌ Cancel order",
 
@@ -639,7 +645,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "💵 <b>EXACT AMOUNT:</b> <code>{amt}</code> <b>{coin}</b>\n\n"
             "👛 <b>Wallet address:</b>\n<code>{wallet}</code>\n\n"
             "💬 <b>REQUIRED comment (MEMO):</b>\n<code>{memo}</code>\n\n"
-            "⚠️ <i>Keep ~0.1 TON/GRAM in your wallet for network fees so Tonkeeper won't deduct from the transfer amount. Auto-confirmation activates once sent.</i>"
+            "⚠️ <i>Keep ~0.1 TON/GRAM in your wallet for network fees so Tonkeeper won't deduct from the transfer amount. Auto-confirmation runs right after on-chain confirmation.</i>"
         ),
         "ton_pay_btn": "⚡ Pay Invoice ({coin})",
         "ton_chk_btn": "🔄 Check Transfer",
@@ -671,7 +677,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_vpn_auto": "<b>🎉 Payment received! Your VPN is ready!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🔑 <b>Access key (tap to copy):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ Your VPN key will arrive in 1–5 min — meanwhile install the app using the guide below.</blockquote>\n\n{guide}",
         "paid_esim_eta": "⏳ An admin will send your eSIM QR code within 5–20 minutes.\n💡 Scan the QR on Wi-Fi and enable «Data Roaming» upon arrival.",
-        "paid_yt_eta": "⏳ Invite will be sent in 15–60 min during business hours (09:00–19:00 MSK, up to 12h max).\n🌅 Off-hours orders are fulfilled in the morning.",
+        "paid_yt_eta": "⏳ Invite will be sent in 15–60 min during business hours (09:00–19:00 MSK / UTC+3, up to 12h max).\n🌅 Off-hours orders are fulfilled in the morning.",
         "paid_sub_eta": "⏳ Admin will activate your subscription (usually 1–15 min, up to 4 hours) and message you.",
         "paid_other_eta": "⏳ Admin will process your order within 5–20 minutes.",
         "paid_generic_accepted": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n{eta}</blockquote>",
@@ -745,7 +751,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "reviews_text": "<b>💬 Reviews & Completed Orders</b>\n\n<blockquote>All completed orders and customer reviews are posted in our channel.</blockquote>",
         "ref_section_text": (
             "<b>👥 REFERRAL SYSTEM</b>\n\n"
-            "Invite friends and earn <b>+{bonus} ⭐</b> per friend (first order from {min_amt} ₽).\n\n"
+            "Invite friends and earn <b>+{bonus} ⭐</b> per friend (first order from {min_amt} ₽ / ~$3.5).\n\n"
             "<blockquote>🔗 <b>Link:</b> <code>{ref_link}</code>\n"
             "👥 <b>Invited:</b> <b>{count}</b>\n"
             "⭐ <b>Balance:</b> <b>{balance}</b></blockquote>"
@@ -762,7 +768,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ref_top_title": "<b>🏆 REFERRAL LEADERBOARD</b>\n",
         "ref_top_empty": "<i>No referrals yet.</i>",
         "ref_top_you": " (You)",
-        "ref_top_cnt": "{cnt} users",
+        "ref_top_cnt": "{cnt} invited",
         "ref_list_title": "<b>📋 YOUR REFERRALS ({n})</b>\n",
         "ref_list_wait": "⏳ Waiting for purchase",
         "ref_list_empty": "<i>List is empty.</i>",
@@ -844,7 +850,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "menu_info_ref": (
             "<blockquote>"
             "⭐ <b>Tu saldo:</b> <b>{balance}</b> Stars\n"
-            "🎁 <b>Bono +{bonus} ⭐</b> por la primera compra de tu amigo desde {min_amt} ₽\n"
+            "🎁 <b>Bono +{bonus} ⭐</b> por la 1.ª compra de tu amigo ({min_amt} ₽ / ~$3.5+)\n"
             "🔗 <b>Enlace ref:</b> <code>{ref_link}</code>"
             "</blockquote>\n\n"
         ),
@@ -855,12 +861,12 @@ STRINGS: dict[str, dict[str, str]] = {
             "</blockquote>\n\n"
         ),
         "menu_footer": "Abre la Mini App o elige una sección en el menú 👇",
-        "payment_sbp": "SBP / Tarjetas RU",
+        "payment_sbp": "SBP (Bancos RU)",
 
         "new_ref_notify": "🎉 ¡Nuevo usuario registrado con tu enlace: <b>{user_name}</b>!",
         "ref_bonus_notify": (
             "🎉 <b>¡Bono de referido!</b>\n\n"
-            "<blockquote>¡Tu amigo realizó una compra de {min_amt} ₽ o más!\n"
+            "<blockquote>¡Tu amigo realizó una compra de {min_amt} ₽ (~$3.5) o más!\n"
             "Has recibido <b>+{bonus} ⭐</b> en tu saldo.</blockquote>"
         ),
 
@@ -870,7 +876,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_section_text": (
             "<b>⭐ Telegram Stars & Premium</b>\n\n"
             "<blockquote>⭐ Stars — <b>Entrega automática (1–3 min)</b>\n"
-            "💎 Premium — <b>Semiautomático (SBP hasta 24h, cripto 5–20 min)</b></blockquote>\n\n"
+            "💎 Premium — <b>Semiautomático (cripto 5–20 min, SBP hasta 24h)</b></blockquote>\n\n"
             "Elige una categoría 👇"
         ),
         "stars_menu_edit": "<b>⭐ Tienda Telegram Stars & Premium</b>\n\nElige una categoría 👇",
@@ -882,21 +888,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "ask_friend_username": "<b>✏️ Envía el @username del destinatario</b> (ej: <code>@durov</code>):",
         "invalid_username": "⚠️ Introduce un @username válido (letras latinas, mín. 4 caracteres):",
         "stars_pack_title": "<b>⭐ Elige un paquete de Telegram Stars</b>",
-        "stars_pack_btn": "⭐ {qty} Stars",
+        "stars_pack_btn": "⭐ {qty} Stars · ${usdt:.2f} (~{gram} TON)",
         "prem_pack_title": (
             "<b>💎 Elige duración de Telegram Premium</b>\n\n"
-            "<blockquote>⏳ <b>Semiautomático:</b> hasta <b>24 horas</b> por SBP, 5–20 min con cripto.</blockquote>"
+            "<blockquote>⏳ <b>Semiautomático:</b> 5–20 min con cripto, hasta <b>24 horas</b> por SBP.</blockquote>"
         ),
-        "prem_pack_btn": "💎 {months} meses",
+        "prem_pack_btn": "💎 {months} meses · ${usdt:.2f} (~{gram} TON)",
 
         "vpn_section_text": (
             "<b>🛡 VPN · Países Bajos (Ámsterdam)</b>\n\n"
             "<blockquote>⚡ <b>Automático (1–5 min)</b> · Hasta 2 dispositivos · iOS, Android, PC</blockquote>\n\n"
             "Elige el plazo 👇"
         ),
-        "vpn_1m": "🛡 1 mes",
-        "vpn_3m": "🛡 3 meses",
-        "vpn_6m": "🛡 6 meses",
+        "vpn_1m": "🛡 1 mes · ${usdt:.2f} (~{gram} TON)",
+        "vpn_3m": "🛡 3 meses · ${usdt:.2f} (~{gram} TON)",
+        "vpn_6m": "🛡 6 meses · ${usdt:.2f} (~{gram} TON)",
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
@@ -908,7 +914,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "esim_country_not_found": "❌ País no encontrado",
         "esim_all_countries": "🔙 Todos los países eSIM",
         "esim_note_crypto": "⚠️ <b>Solo cripto</b> (CryptoBot / xRocket / USDT / GRAM).",
-        "esim_note_all": "💳 Pago disponible con SBP y criptomonedas.",
+        "esim_note_all": "💳 Pago con SBP (bancos RU) y criptomonedas.",
         "esim_country_plans": "{name} — planes eSIM",
         "esim_choose_plan": "Elige un paquete 👇",
 
@@ -918,16 +924,16 @@ STRINGS: dict[str, dict[str, str]] = {
             "📖 Términos y guía de activación dentro de cada servicio.</blockquote>\n\n"
             "Elige servicio 👇"
         ),
-        "sub_yt_btn": "▶️ YouTube Premium (1 mes)",
-        "sub_sp_btn": "🎧 Spotify Premium (1 mes)",
-        "sub_nf_btn": "🍿 Netflix Basic (1 mes)",
+        "sub_yt_btn": "▶️ YouTube · ${usdt:.2f} (~{gram} TON)",
+        "sub_sp_btn": "🎧 Spotify · ${usdt:.2f} (~{gram} TON)",
+        "sub_nf_btn": "🍿 Netflix · ${usdt:.2f} (~{gram} TON)",
         "sub_eta_label": "⏳ Entrega: {eta}",
         "sub_short_input": "⚠️ Demasiado corto. Inténtalo de nuevo:",
         "sub_expired": "❌ El pedido expiró, elige el producto de nuevo.",
         "prod_not_found": "❌ Producto no encontrado",
         "wait_short": "⏳ Espera...",
 
-        "err_sbp_min": "SBP solo disponible para pedidos desde {min_sbp} ₽",
+        "err_sbp_min": "SBP (bancos RU) disponible para pedidos desde {min_sbp} ₽",
         "err_sbp_off": "Pasarela SBP temporalmente no disponible",
         "err_invoice_fail": "No se pudo crear la factura para este método",
         "err_invoice_generic": "No se pudo crear la factura",
@@ -943,16 +949,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_recipient": "👤 <b>Destinatario:</b>",
         "lbl_details": "📝 <b>Datos:</b>",
         "gateways_unavailable": "<i>Pasarelas de pago temporalmente no disponibles.</i>",
-        "pay_btn_sbp": "🇷🇺 SBP — {amt} ₽ (+{pct}%)",
+        "pay_btn_sbp": "🇷🇺 SBP (RU) — {amt} ₽ (+{pct}%)",
         "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_gram": "🔵 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} TON (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} TON (+7%)",
         "method_sbp": "🇷🇺 SBP",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
         "method_usdt": "🟢 USDT (TON) · QR",
-        "method_gram": "🔵 GRAM (TON) · QR",
+        "method_ton": "💎 GRAM (TON) · QR",
+        "method_gram": "💎 GRAM (TON) · QR",
         "method_default": "Pago",
 
         "verify_human_title": "🛡 <b>Verificación humana</b>",
@@ -971,7 +979,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_pay_xr": "🚀 Pagar con xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Verificar xRocket",
         "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_gram": "🔵 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) — {amt} TON (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) — {amt} TON (QR)",
         "btn_switch_pay": "💳 Otro método de pago",
         "btn_cancel_order": "❌ Cancelar pedido",
 
@@ -984,7 +993,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "💵 <b>IMPORTE EXACTO:</b> <code>{amt}</code> <b>{coin}</b>\n\n"
             "👛 <b>Dirección:</b>\n<code>{wallet}</code>\n\n"
             "💬 <b>MEMO obligatorio:</b>\n<code>{memo}</code>\n\n"
-            "⚠️ <i>Deja ~0.1 TON/GRAM extra para comisiones de red para que Tonkeeper no reduzca el envío. Se confirmará automáticamente.</i>"
+            "⚠️ <i>Deja ~0.1 TON/GRAM extra para comisiones de red para que Tonkeeper no reduzca el envío. Se confirmará automáticamente tras confirmarse en la red.</i>"
         ),
         "ton_pay_btn": "⚡ Pagar factura ({coin})",
         "ton_chk_btn": "🔄 Verificar transferencia",
@@ -1016,7 +1025,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_vpn_auto": "<b>🎉 ¡Pago recibido! ¡Tu VPN está listo!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🔑 <b>Clave de acceso (toca para copiar):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Tu clave VPN llegará en 1–5 min — instala la app con esta guía.</blockquote>\n\n{guide}",
         "paid_esim_eta": "⏳ Un admin enviará tu código QR eSIM en 5–20 minutos.\n💡 Escanea el QR con Wi-Fi y activa «Itinerancia de datos» al llegar.",
-        "paid_yt_eta": "⏳ La invitación se envía en 15–60 min (09:00–19:00 MSK, máx. 12h).\n🌅 Los pedidos fuera de horario se atienden por la mañana.",
+        "paid_yt_eta": "⏳ La invitación se envía en 15–60 min (09:00–19:00 MSK / UTC+3, máx. 12h).\n🌅 Los pedidos fuera de horario se atienden por la mañana.",
         "paid_sub_eta": "⏳ El admin activará tu suscripción (1–15 min, máx. 4h) y te escribirá.",
         "paid_other_eta": "⏳ Un admin procesará tu pedido en 5–20 minutos.",
         "paid_generic_accepted": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n{eta}</blockquote>",
@@ -1090,7 +1099,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "reviews_text": "<b>💬 Opiniones y pedidos completados</b>\n\n<blockquote>Todos los pedidos completados y opiniones se publican en nuestro canal.</blockquote>",
         "ref_section_text": (
             "<b>👥 SISTEMA DE REFERIDOS</b>\n\n"
-            "Invita amigos y gana <b>+{bonus} ⭐</b> por cada uno (compra desde {min_amt} ₽).\n\n"
+            "Invita amigos y gana <b>+{bonus} ⭐</b> por cada uno (compra desde {min_amt} ₽ / ~$3.5).\n\n"
             "<blockquote>🔗 <b>Enlace:</b> <code>{ref_link}</code>\n"
             "👥 <b>Invitados:</b> <b>{count}</b>\n"
             "⭐ <b>Saldo:</b> <b>{balance}</b></blockquote>"
@@ -1107,7 +1116,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ref_top_title": "<b>🏆 RANKING DE REFERIDOS</b>\n",
         "ref_top_empty": "<i>Nadie ha invitado amigos aún.</i>",
         "ref_top_you": " (Tú)",
-        "ref_top_cnt": "{cnt} pers.",
+        "ref_top_cnt": "{cnt} inv.",
         "ref_list_title": "<b>📋 TUS REFERIDOS ({n})</b>\n",
         "ref_list_wait": "⏳ Esperando compra",
         "ref_list_empty": "<i>Lista vacía.</i>",
@@ -1227,21 +1236,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "ask_friend_username": "<b>✏️ Надішліть @username отримувача</b> (наприклад: <code>@durov</code>):",
         "invalid_username": "⚠️ Введіть коректний @username (латиниця, від 4 символів):",
         "stars_pack_title": "<b>⭐ Оберіть пакет Telegram Stars</b>",
-        "stars_pack_btn": "⭐ {qty} зірок",
+        "stars_pack_btn": "⭐ {qty} зірок · {rub} ₽ (~{gram} TON)",
         "prem_pack_title": (
             "<b>💎 Оберіть термін Telegram Premium</b>\n\n"
             "<blockquote>⏳ <b>Напівавтомат:</b> при оплаті СБП видача протягом <b>24 годин</b>, криптою — 5–20 хв.</blockquote>"
         ),
-        "prem_pack_btn": "💎 {months} міс.",
+        "prem_pack_btn": "💎 {months} міс. · {rub} ₽ (~{gram} TON)",
 
         "vpn_section_text": (
             "<b>🛡 VPN · Нідерланди (Амстердам)</b>\n\n"
             "<blockquote>⚡ <b>Автомат (1–5 хв)</b> · До 2 пристроїв · iOS, Android, PC</blockquote>\n\n"
             "Оберіть термін 👇"
         ),
-        "vpn_1m": "🛡 1 місяць",
-        "vpn_3m": "🛡 3 місяці",
-        "vpn_6m": "🛡 6 місяців",
+        "vpn_1m": "🛡 1 міс · {rub} ₽ (~{gram} TON)",
+        "vpn_3m": "🛡 3 міс · {rub} ₽ (~{gram} TON)",
+        "vpn_6m": "🛡 6 міс · {rub} ₽ (~{gram} TON)",
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
@@ -1263,9 +1272,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "📖 Детальні умови, графік і гайд підключення — у картці кожного сервісу.</blockquote>\n\n"
             "Оберіть сервіс 👇"
         ),
-        "sub_yt_btn": "▶️ YouTube Premium (1 міс)",
-        "sub_sp_btn": "🎧 Spotify Premium (1 міс)",
-        "sub_nf_btn": "🍿 Netflix Basic (1 міс)",
+        "sub_yt_btn": "▶️ YouTube · {rub} ₽ (~{gram} TON)",
+        "sub_sp_btn": "🎧 Spotify · {rub} ₽ (~{gram} TON)",
+        "sub_nf_btn": "🍿 Netflix · {rub} ₽ (~{gram} TON)",
         "sub_eta_label": "⏳ Оформлення: {eta}",
         "sub_short_input": "⚠️ Надто коротке значення. Спробуйте ще раз:",
         "sub_expired": "❌ Замовлення застаріло, оберіть товар заново.",
@@ -1292,12 +1301,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_gram": "🔵 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} TON (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} TON (+7%)",
         "method_sbp": "🇷🇺 СБП",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
         "method_usdt": "🟢 USDT (TON) · QR",
-        "method_gram": "🔵 GRAM (TON) · QR",
+        "method_ton": "💎 GRAM (TON) · QR",
+        "method_gram": "💎 GRAM (TON) · QR",
         "method_default": "Оплата",
 
         "verify_human_title": "🛡 <b>Перевірка на людину</b>",
@@ -1316,7 +1327,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_pay_xr": "🚀 Сплатити через xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Перевірити xRocket",
         "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_gram": "🔵 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) — {amt} TON (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) — {amt} TON (QR)",
         "btn_switch_pay": "💳 Інший спосіб оплати",
         "btn_cancel_order": "❌ Скасувати замовлення",
 
@@ -1361,7 +1373,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_vpn_auto": "<b>🎉 Оплату отримано! Ваш VPN готовий!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🔑 <b>Ключ доступу (натисніть, щоб скопіювати):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ VPN буде надіслано за 1–5 хв — поки встановіть додаток за інструкцією нижче.</blockquote>\n\n{guide}",
         "paid_esim_eta": "⏳ Адміністратор надішле вам QR-код eSIM протягом 5–20 хвилин.\n💡 Скануйте QR по Wi-Fi; після прильоту увімкніть «Роумінг даних».",
-        "paid_yt_eta": "⏳ Запрошення надішлемо за 15–60 хв у робочий час (09:00–19:00 МСК, до 12 год макс.).\n🌅 Замовлення поза графіком оформлюються вранці.",
+        "paid_yt_eta": "⏳ Запрошення надішлемо за 15–60 хв у робочий час (09:00–19:00 МСК / UTC+3, до 12 год макс.).\n🌅 Замовлення поза графіком оформлюються вранці.",
         "paid_sub_eta": "⏳ Адміністратор активує підписку (зазвичай 1–15 хв, до 4 годин) та напише вам.",
         "paid_other_eta": "⏳ Адміністратор обробить ваше замовлення протягом 5–20 хвилин.",
         "paid_generic_accepted": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n{eta}</blockquote>",

@@ -19,6 +19,8 @@ from config import (
     COINSO_API_URL,
     COINSO_PROJECT_ID,
     COINSO_SECRET_KEY,
+    FALLBACK_USD_RUB,
+    GRAM_VOLATILITY_BUFFER_PCT,
     MIN_COINSO_SBP_RUB,
     TON_API_KEY,
     TON_API_URL,
@@ -27,6 +29,8 @@ from config import (
     XROCKET_API_KEY,
     XROCKET_API_URL,
     XROCKET_WEBHOOK_SECRET,
+    get_market_rates_cache,
+    update_market_rates_cache,
 )
 
 logger = logging.getLogger(__name__)
@@ -408,42 +412,81 @@ async def check_xrocket_invoice(invoice_id: str) -> dict:
     return {"ok": False, "is_paid": False}
 
 
-async def get_ton_usd_rate(token_symbol: str = "TON") -> float:
-    """Возвращает актуальный курс TON / Gram в USD через TonAPI (с кэшем на 120 сек)"""
-    sym = token_symbol.upper()
-    if sym == "USDT":
-        return 1.0
+async def refresh_market_rates(force: bool = False) -> dict:
+    """
+    Обновляет лайв-курсы TON (Wallet/Tonkeeper Gram), GRAM Jetton и USD/RUB через TonAPI (кэш 60 сек).
+    При временном сбое сети сохраняет последний валидный курс, чтобы цены не падали.
+    """
+    cur = get_market_rates_cache()
+    now = time.time()
+    if not force and cur.get("source") == "tonapi" and (now - float(cur.get("updated_at") or 0)) < 60:
+        return cur
 
-    cached = _RATE_CACHE.get(sym)
-    if cached and (time.time() - cached[1]) < 120:
-        return cached[0]
-
-    # В актуальном Telegram Wallet / Tonkeeper нативная монета TON переименована в Gram (GRAM)
-    token_id = "ton" if sym in ("TON", "GRAM") else GRAM_TON_JETTON
     headers = {"Accept": "application/json"}
     if TON_API_KEY:
         headers["Authorization"] = f"Bearer {TON_API_KEY}"
 
     try:
         url = f"{TON_API_URL}/rates"
+        params = {"tokens": f"ton,{GRAM_TON_JETTON}", "currencies": "usd,rub"}
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8)) as session:
-            async with session.get(url, params={"tokens": token_id, "currencies": "usd"}, headers=headers) as resp:
+            async with session.get(url, params=params, headers=headers) as resp:
                 if resp.status == 200:
                     data = await resp.json(content_type=None)
-                    price = (
-                        data.get("rates", {})
-                        .get(token_id, {})
-                        .get("prices", {})
-                        .get("USD")
-                    )
-                    if price and float(price) > 0:
-                        val = float(price)
-                        _RATE_CACHE[sym] = (val, time.time())
-                        return val
-    except Exception as e:
-        logger.debug("TonAPI rate lookup (%s) fallback: %s", sym, e)
+                    rates_obj = data.get("rates", {}) if isinstance(data, dict) else {}
 
-    return 0.95
+                    ton_prices = (rates_obj.get("ton") or {}).get("prices") or {}
+                    gram_prices = (rates_obj.get(GRAM_TON_JETTON) or {}).get("prices") or {}
+
+                    ton_usd = float(ton_prices.get("USD") or 0)
+                    ton_rub = float(ton_prices.get("RUB") or 0)
+                    gram_usd = float(gram_prices.get("USD") or 0)
+                    gram_rub = float(gram_prices.get("RUB") or 0)
+
+                    usd_rub = float(cur.get("usd_rub") or FALLBACK_USD_RUB)
+                    if ton_usd > 0 and ton_rub > 0:
+                        usd_rub = ton_rub / ton_usd
+                    elif gram_usd > 0 and gram_rub > 0:
+                        usd_rub = gram_rub / gram_usd
+
+                    if ton_usd > 0 or gram_usd > 0:
+                        if ton_usd > 0:
+                            _RATE_CACHE["TON"] = (ton_usd, now)
+                            _RATE_CACHE["GRAM"] = (ton_usd, now)
+                        if gram_usd > 0:
+                            _RATE_CACHE["GRAM_JETTON"] = (gram_usd, now)
+                        return update_market_rates_cache(
+                            ton_usd=ton_usd if ton_usd > 0 else cur.get("ton_usd"),
+                            ton_rub=ton_rub if ton_rub > 0 else round((ton_usd or cur.get("ton_usd", 3.0)) * usd_rub, 2),
+                            gram_jetton_usd=gram_usd if gram_usd > 0 else cur.get("gram_jetton_usd"),
+                            gram_jetton_rub=gram_rub if gram_rub > 0 else cur.get("gram_jetton_rub"),
+                            usd_rub=round(usd_rub, 4),
+                            updated_at=now,
+                            source="tonapi",
+                        )
+    except Exception as e:
+        logger.debug("TonAPI live market rate refresh fallback: %s", e)
+
+    return cur
+
+
+async def get_ton_usd_rate(token_symbol: str = "TON") -> float:
+    """Возвращает актуальный курс TON (Gram) или USDT в USD через TonAPI (с кэшем на 60 сек)."""
+    sym = token_symbol.upper()
+    if sym == "USDT":
+        return 1.0
+
+    rates = await refresh_market_rates()
+    if sym in ("TON", "GRAM"):
+        val = float(rates.get("ton_usd") or 0)
+        if val > 0:
+            return val
+
+    cached = _RATE_CACHE.get(sym)
+    if cached and float(cached[0]) > 0:
+        return float(cached[0])
+
+    return float(rates.get("ton_usd") or 3.0)
 
 
 async def build_ton_direct_payment(
@@ -457,10 +500,10 @@ async def build_ton_direct_payment(
 
     coin_up = coin.upper()
     rate_usd = rate_usd_override if (rate_usd_override and rate_usd_override > 0) else await get_ton_usd_rate(coin_up)
-    volatility_buffer = 1.07  # +7% зазор на волатильность курса нестейблкоина (Gram / TON)
+    volatility_buffer = 1.0 + max(0.0, float(GRAM_VOLATILITY_BUFFER_PCT)) / 100.0  # Зазор на волатильность TON (GRAM)
     if coin_up == "USDT":
         coin_amount = round(float(usdt_amount), 2)
-    else:  # TON / GRAM (нативная монета сети TON, ~78 ₽)
+    else:  # TON / GRAM (нативная монета сети TON)
         coin_amount = round((float(usdt_amount) * volatility_buffer) / max(rate_usd, 0.05), 2)
 
     memo = f"GS-{uuid.uuid4().hex[:8].upper()}"
@@ -478,7 +521,7 @@ async def build_ton_direct_payment(
 
     return {
         "ok": True,
-        "coin": coin_up,
+        "coin": "TON" if coin_up == "GRAM" else coin_up,
         "amount": coin_amount,
         "usdt_amount": round(float(usdt_amount), 2),
         "wallet": TON_WALLET_ADDRESS,
@@ -490,7 +533,7 @@ async def build_ton_direct_payment(
 
 async def check_ton_direct_transfer(memo: str, expected_coin: str, expected_amount: float) -> dict:
     """
-    Проверяет входящий перевод на TON_WALLET_ADDRESS с комментарием memo через TonAPI.
+    Проверяет входящий перевод (TON/GRAM или USDT-TON) на TON_WALLET_ADDRESS с комментарием memo через TonAPI.
     Допускает погрешность 2% на округление.
     """
     if not is_ton_direct_configured() or not memo:
@@ -525,10 +568,14 @@ async def check_ton_direct_transfer(memo: str, expected_coin: str, expected_amou
                         elif atype == "JettonTransfer" and coin_up == "USDT":
                             jt = act.get("JettonTransfer", {})
                             comment = str(jt.get("comment") or "").strip()
-                            jetton_sym = str((jt.get("jetton") or {}).get("symbol") or "").upper()
-                            decimals = int((jt.get("jetton") or {}).get("decimals") or 6)
+                            jetton_info = jt.get("jetton") or {}
+                            jetton_sym = str(jetton_info.get("symbol") or "").upper()
+                            jetton_addr = str(jetton_info.get("address") or "")
+                            decimals = int(jetton_info.get("decimals") or 6)
                             amt = float(jt.get("amount") or 0) / (10 ** decimals)
-                            if comment == memo and amt >= min_amt and ("USDT" in jetton_sym or not jetton_sym):
+                            if comment == memo and amt >= min_amt and (
+                                "USDT" in jetton_sym or USDT_TON_JETTON.lower() in jetton_addr.lower() or not jetton_sym
+                            ):
                                 return {"ok": True, "is_paid": True, "tx_hash": ev.get("event_id", "")}
     except Exception as e:
         logger.warning("TonAPI transfer check (%s) error: %s", memo, e)
