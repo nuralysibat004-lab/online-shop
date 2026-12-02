@@ -104,10 +104,10 @@ SELL_STARS_MAX = int(os.getenv("SELL_STARS_MAX", "2000"))
 LIVE_GRAM_PRICING = os.getenv("LIVE_GRAM_PRICING", "1").strip().lower() in ("1", "true", "yes", "on")
 STAR_COST_USD = float(os.getenv("STAR_COST_USD", "0.0150"))
 LIVE_BUFFER_PCT = float(os.getenv("LIVE_BUFFER_PCT", "2.5"))
-LIVE_PROFIT_MIN_RUB = float(os.getenv("LIVE_PROFIT_MIN_RUB", "10.0"))
+LIVE_PROFIT_MIN_RUB = float(os.getenv("LIVE_PROFIT_MIN_RUB", "7.0"))
 LIVE_PROFIT_PCT = float(os.getenv("LIVE_PROFIT_PCT", "8.0"))
 GRAM_VOLATILITY_BUFFER_PCT = float(os.getenv("GRAM_VOLATILITY_BUFFER_PCT", "7.0"))
-FALLBACK_USD_RUB = float(os.getenv("FALLBACK_USD_RUB", "92.0"))
+FALLBACK_USD_RUB = float(os.getenv("FALLBACK_USD_RUB", "83.0"))
 
 _RUNTIME_PRICING_CFG: dict = {
     "enabled": LIVE_GRAM_PRICING,
@@ -118,8 +118,8 @@ _RUNTIME_PRICING_CFG: dict = {
 }
 
 _MARKET_RATES_CACHE: dict = {
-    "ton_usd": 3.0,
-    "ton_rub": round(3.0 * FALLBACK_USD_RUB, 2),
+    "ton_usd": 0.99,
+    "ton_rub": round(0.99 * FALLBACK_USD_RUB, 2),
     "gram_jetton_usd": 0.005,
     "gram_jetton_rub": round(0.005 * FALLBACK_USD_RUB, 4),
     "usd_rub": FALLBACK_USD_RUB,

@@ -11,7 +11,7 @@ import uuid
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import LabeledPrice
+from aiogram.types import LabeledPrice, MenuButtonWebApp, WebAppInfo
 from aiohttp import web
 
 from catalog import get_miniapp_catalog, get_product_info
@@ -27,6 +27,7 @@ from config import (
     SELL_STARS_RATE_RUB,
     SELL_STARS_RATE_USDT,
     TOKEN,
+    WEBAPP_URL,
     get_market_rates_cache,
 )
 from handlers import (
@@ -216,7 +217,7 @@ async def start_web_server(bot: Bot):
         await refresh_market_rates()
         cat = get_miniapp_catalog(lang=req_lang)
         rates_now = get_market_rates_cache()
-        ton_rate = float(rates_now.get("ton_usd") or 3.0)
+        ton_rate = float(rates_now.get("ton_usd") or 0.99)
         cat["gateways"] = {
             "coinso": is_coinso_configured(),
             "cryptobot": cryptopay is not None,
@@ -522,7 +523,7 @@ async def auto_poll_pending_orders(bot: Bot):
 
                 pref = str(pending.get("preferred_method") or "").lower()
                 coins_to_check = (
-                    ["GRAM"] if pref == "gram"
+                    ["GRAM", "TON"] if pref in ("gram", "ton")
                     else ["USDT"] if pref == "usdt"
                     else ["USDT", "GRAM", "TON"]
                 )
@@ -547,6 +548,18 @@ async def main():
 
     dp = Dispatcher()
     dp.include_router(rt)
+
+    await refresh_market_rates(force=True)
+    if WEBAPP_URL:
+        try:
+            await bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text="🛍 Магазин",
+                    web_app=WebAppInfo(url=f"{WEBAPP_URL}/webapp"),
+                )
+            )
+        except Exception as e:
+            logger.warning("set_chat_menu_button error: %s", e)
 
     await bot.delete_webhook(drop_pending_updates=True)
     asyncio.create_task(auto_poll_pending_orders(bot))

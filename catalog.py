@@ -782,7 +782,7 @@ def get_delivery_template(tpl_key: str, lang: str = "ru") -> dict:
 def _calc_crypto_estimates(usdt_val: float, rates: dict | None = None) -> tuple[float, float]:
     r = rates or get_market_rates_cache()
     buf = 1.0 + max(0.0, float(GRAM_VOLATILITY_BUFFER_PCT)) / 100.0
-    ton_usd = max(float(r.get("ton_usd") or 3.0), 0.05)
+    ton_usd = max(float(r.get("ton_usd") or 0.99), 0.05)
     ton_est = round((float(usdt_val) * buf) / ton_usd, 2)
     return (ton_est, ton_est)
 
