@@ -257,11 +257,11 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 15px;
-      min-height: 108px;
+      min-height: 76px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
+      justify-content: center;
+      gap: 6px;
       cursor: pointer;
       text-align: left;
       color: var(--text);
@@ -792,8 +792,8 @@
         gwFee: "Комиссия шлюза +{pct}%",
         gwFeeAuto: "Комиссия шлюза +{pct}% · авто",
         usdtFee: "Комиссия 0% · QR-код",
-        tonFee: "Сеть TON Network · буфер +7% · QR-код",
-        gramFee: "Сеть TON Network · буфер +7% · QR-код",
+        tonFee: "Сеть TON · буфер +7% · QR-код",
+        gramFee: "Сеть TON · буфер +7% · QR-код",
         step2Method: "Шаг 2 · Способ: <strong style=\"color:#fff;\">{method}</strong>",
         captchaTitle: "Проверка на человека",
         captchaSub: "Автоматическая проверка безопасности...",
@@ -888,7 +888,7 @@
         copyLblWallet: "Wallet",
         copyLblMemo: "MEMO / Tag (required)",
         btnCopy: "Copy",
-        tonFeeWarn: "⚠️ Keep ~0.1 GRAM in your wallet for TON Network fees, otherwise Tonkeeper may reduce the transfer amount.",
+        tonFeeWarn: "⚠️ Keep ~0.1 GRAM in your wallet for TON network fees, otherwise Tonkeeper may reduce the transfer amount.",
         tonPayBtn: "⚡ Pay {coin} (Tonkeeper)",
         step1PickPay: "Step 1 · Choose payment method",
         sbpTitle: "SBP · RU Bank QR",
@@ -897,8 +897,8 @@
         gwFee: "Gateway fee +{pct}%",
         gwFeeAuto: "Gateway fee +{pct}% · auto",
         usdtFee: "0% fee · QR code",
-        tonFee: "TON Network · +7% rate buffer · QR code",
-        gramFee: "TON Network · +7% rate buffer · QR code",
+        tonFee: "TON network · +7% rate buffer · QR code",
+        gramFee: "TON network · +7% rate buffer · QR code",
         step2Method: "Step 2 · Method: <strong style=\"color:#fff;\">{method}</strong>",
         captchaTitle: "Human verification",
         captchaSub: "Running automatic security check...",
@@ -993,7 +993,7 @@
         copyLblWallet: "Billetera",
         copyLblMemo: "MEMO / Etiqueta (obligatorio)",
         btnCopy: "Copiar",
-        tonFeeWarn: "⚠️ Mantén ~0.1 GRAM en tu billetera para comisiones de TON Network, o Tonkeeper podría descontarlo del envío.",
+        tonFeeWarn: "⚠️ Mantén ~0.1 GRAM en tu billetera para comisiones de red TON, o Tonkeeper podría descontarlo del envío.",
         tonPayBtn: "⚡ Pagar {coin} (Tonkeeper)",
         step1PickPay: "Paso 1 · Elige método de pago",
         sbpTitle: "SBP · QR banco RU",
@@ -1002,8 +1002,8 @@
         gwFee: "Comisión pasarela +{pct}%",
         gwFeeAuto: "Comisión +{pct}% · auto",
         usdtFee: "0% comisión · código QR",
-        tonFee: "TON Network · margen +7% · código QR",
-        gramFee: "TON Network · margen +7% · código QR",
+        tonFee: "Red TON · margen +7% · código QR",
+        gramFee: "Red TON · margen +7% · código QR",
         step2Method: "Paso 2 · Método: <strong style=\"color:#fff;\">{method}</strong>",
         captchaTitle: "Verificación humana",
         captchaSub: "Comprobación automática de seguridad...",
@@ -1098,7 +1098,7 @@
         copyLblWallet: "Гаманець",
         copyLblMemo: "MEMO / Тег (обов'язково)",
         btnCopy: "Копіювати",
-        tonFeeWarn: "⚠️ Тримайте на гаманці невеликий запас ~0.1 GRAM на комісію мережі TON Network, інакше Tonkeeper може зменшити суму переказу.",
+        tonFeeWarn: "⚠️ Тримайте на гаманці невеликий запас ~0.1 GRAM на комісію мережі TON, інакше Tonkeeper може зменшити суму переказу.",
         tonPayBtn: "⚡ Сплатити {coin} (Tonkeeper)",
         step1PickPay: "Крок 1 · Оберіть спосіб оплати",
         sbpTitle: "СБП · QR / банк РФ",
@@ -1107,8 +1107,8 @@
         gwFee: "Комісія шлюзу +{pct}%",
         gwFeeAuto: "Комісія шлюзу +{pct}% · авто",
         usdtFee: "Комісія 0% · QR-код",
-        tonFee: "Мережа TON Network · буфер +7% · QR-код",
-        gramFee: "Мережа TON Network · буфер +7% · QR-код",
+        tonFee: "Мережа TON · буфер +7% · QR-код",
+        gramFee: "Мережа TON · буфер +7% · QR-код",
         step2Method: "Крок 2 · Спосіб: <strong style=\"color:#fff;\">{method}</strong>",
         captchaTitle: "Перевірка на людину",
         captchaSub: "Автоматична перевірка безпеки...",
@@ -1442,7 +1442,6 @@
                       <div class="tile-main">${mainLbl}</div>
                       ${durationLbl ? `<div class="tile-sub">${durationLbl}</div>` : ""}
                     </div>
-                    <div class="tile-sub num" style="color:var(--pink);font-weight:700;">${fmtCardPrice(p)}</div>
                   </button>`;
               }).join("")}
             </div>`;
@@ -1477,7 +1476,6 @@
                     <div class="tile-main">${period}</div>
                     ${badge ? `<span class="tile-save">${badge}</span>` : ""}
                   </div>
-                  <div class="tile-sub num" style="color:var(--pink);font-weight:700;">${fmtCardPrice(p)}</div>
                 </button>`;
             }).join("")}
           </div>
@@ -1499,7 +1497,7 @@
               return `
                 <button class="sub-banner" style="${subBannerStyle(p.service)}" onclick="selectedSubKey='${p.key}';render();">
                   <div>
-                    <div class="sub-banner-title">${shortTitle} · <span class="num">${fmtCardPrice(p)}</span></div>
+                    <div class="sub-banner-title">${shortTitle}</div>
                     <div class="sub-banner-sub">${p.card_summary || tr("subsDefaultSummary")}</div>
                   </div>
                   ${subBannerLogoSvg(p.service)}
@@ -1794,7 +1792,7 @@
             <span class="pay-row-left">
               <span>💎</span>
               <span class="pay-meta">
-                <span>GRAM (TON Network)</span>
+                <span>GRAM (TON)</span>
                 <span class="pay-fee">${tr("gramFee")}</span>
               </span>
             </span>
@@ -1815,8 +1813,8 @@
         cryptobot: "💎 CryptoBot",
         xrocket: "🚀 xRocket Pay",
         usdt: "🟢 USDT (TON)",
-        ton: "💎 GRAM (TON Network)",
-        gram: "💎 GRAM (TON Network)",
+        ton: "💎 GRAM (TON)",
+        gram: "💎 GRAM (TON)",
       }[method] || method;
 
       body.innerHTML = `

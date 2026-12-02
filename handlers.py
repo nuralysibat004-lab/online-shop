@@ -751,7 +751,7 @@ async def cmd_debug_pay(message: Message):
         else f"❌ Ошибка: {xr_res.get('error', 'unknown')}"
     )
     ton_status = (
-        f"✅ Кошелёк задан (1 GRAM [TON Network] ≈ ${ton_usd:.2f} / {ton_rub:.0f} ₽ | USD ≈ {usd_rub:.2f} ₽)"
+        f"✅ Кошелёк задан (1 GRAM [TON] ≈ ${ton_usd:.2f} / {ton_rub:.0f} ₽ | USD ≈ {usd_rub:.2f} ₽)"
         if is_ton_direct_configured()
         else "❌ TON_WALLET_ADDRESS не задан"
     )
@@ -810,10 +810,10 @@ def _format_live_rates_report() -> str:
             )
 
     return (
-        "<b>📈 Лайв-курс GRAM (TON Network) и маржа</b>\n\n"
+        "<b>📈 Лайв-курс GRAM (TON) и маржа</b>\n\n"
         f"<blockquote>"
         f"• Режим: <b>{mode_lbl}</b> (источник: <code>{html.escape(src)}</code>)\n"
-        f"• 1 GRAM (TON Network): <b>${ton_usd:.3f}</b> ≈ <b>{ton_rub:.2f} ₽</b>\n"
+        f"• 1 GRAM (TON): <b>${ton_usd:.3f}</b> ≈ <b>{ton_rub:.2f} ₽</b>\n"
         f"• Индексный курс USD/RUB: <b>{usd_rub:.2f} ₽</b>\n"
         f"• Себестоимость 1 ⭐: <b>${cfg['star_cost_usd']:.4f}</b> | "
         f"Зазор спреда/газа: <b>+{cfg['buffer_pct']:g}%</b>\n"
@@ -1001,7 +1001,6 @@ def get_webapp_inline_button(section: str = "", user_id: int | None = None, user
         return []
     l = lang or (get_effective_lang(user_id) if user_id else "ru")
     key_map = {
-        "shop": "btn_webapp_shop",
         "vpn": "btn_webapp_vpn",
         "esim": "btn_webapp_esim",
         "subs": "btn_webapp_subs",
@@ -1011,7 +1010,7 @@ def get_webapp_inline_button(section: str = "", user_id: int | None = None, user
         return []
     label = t(l, key_map[section])
     auth_q = make_webapp_auth_params(user_id, username, l)
-    url = f"{WEBAPP_URL}/webapp?tab=esim{auth_q}" if section == "shop" else f"{WEBAPP_URL}/webapp?tab={section}&single=1{auth_q}"
+    url = f"{WEBAPP_URL}/webapp?tab={section}&single=1{auth_q}"
     return [InlineKeyboardButton(text=label, web_app=WebAppInfo(url=url))]
 
 
@@ -1997,7 +1996,6 @@ async def text_stars(message: Message, state: FSMContext):
     rows = [
         [InlineKeyboardButton(text=t(lang, "btn_buy_stars"), callback_data="cat_stars")],
         [InlineKeyboardButton(text=t(lang, "btn_buy_premium"), callback_data="cat_premium")],
-        *([get_webapp_inline_button("shop", message.from_user.id, message.from_user.username or "", lang=lang)] if WEBAPP_URL else []),
         [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
     ]
     await send_section(
@@ -2016,7 +2014,6 @@ async def menu_stars_callback(callback: CallbackQuery, state: FSMContext):
     rows = [
         [InlineKeyboardButton(text=t(lang, "btn_buy_stars"), callback_data="cat_stars")],
         [InlineKeyboardButton(text=t(lang, "btn_buy_premium"), callback_data="cat_premium")],
-        *([get_webapp_inline_button("shop", callback.from_user.id, callback.from_user.username or "", lang=lang)] if WEBAPP_URL else []),
         [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
     ]
     await safe_edit(
@@ -2192,12 +2189,7 @@ async def esim_country_callback(callback: CallbackQuery):
     rows = []
     for prod_key, pdata in items:
         short_label = pdata["title"].split("·", 1)[-1].strip()
-        gram_val = _fmt_gram(float(pdata.get("gram_est") or pdata.get("ton_est") or 0))
-        if lang in ("ru", "uk") and not pdata.get("crypto_only") and float(pdata.get("amount") or 0) > 0:
-            price_lbl = f"{int(round(pdata['amount']))} ₽ (~{gram_val} GRAM)"
-        else:
-            price_lbl = f"${float(pdata.get('usdt') or 0):.2f} (~{gram_val} GRAM)"
-        rows.append([InlineKeyboardButton(text=f"📶 {short_label} · {price_lbl}", callback_data=prod_key)])
+        rows.append([InlineKeyboardButton(text=f"📶 {short_label}", callback_data=prod_key)])
     rows.append([InlineKeyboardButton(text=t(lang, "esim_all_countries"), callback_data="menu_esim")])
 
     note = (
@@ -2426,8 +2418,8 @@ async def create_unified_checkout_data(
         "Coinso СБП" if "coinso" in options
         else "xRocket" if "xrocket" in options
         else "CryptoBot" if "cryptobot" in options
-        else "GRAM (TON Network)" if (pref in ("gram", "ton") and ("GRAM" in ton_options or "TON" in ton_options))
-        else "USDT (TON Network)"
+        else "GRAM (TON)" if (pref in ("gram", "ton") and ("GRAM" in ton_options or "TON" in ton_options))
+        else "USDT (TON)"
     )
     coinso_inv_id = options.get("coinso", {}).get("invoice_id", "")
     ton_pref_coin = "GRAM" if pref in ("gram", "ton") else "USDT"
@@ -2817,7 +2809,7 @@ async def present_payment_checkout(
     options = checkout["options"]
     ton_options = checkout["ton_options"]
 
-    # Если выбран USDT (TON) или GRAM (TON Network) — сразу выдаём индивидуальный QR-код
+    # Если выбран USDT (TON) или GRAM (TON) — сразу выдаём индивидуальный QR-код
     if preferred_method in ("usdt", "ton", "gram"):
         coin = "GRAM" if preferred_method in ("ton", "gram") else "USDT"
         info = ton_options.get(coin) or (ton_options.get("TON") if coin == "GRAM" else None)
@@ -3014,7 +3006,7 @@ async def _send_ton_qr_checkout(
         prod_key=pending.get("prod_key", ""),
         target_user=pending.get("target_user", ""),
         rub_price=pinfo_cur.get("amount", 0),
-        payment_provider=f"{coin} (TON Network)",
+        payment_provider=f"{coin} (TON)",
         memo_code=info["memo"],
         coin=coin,
         coin_amount=info["amount"],

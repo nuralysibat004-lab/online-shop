@@ -125,7 +125,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_reviews_channel": "⭐ Перейти в канал с отзывами",
         "btn_subscribe_channel": "📢 Перейти в канал",
         "btn_check_sub": "✅ Проверить подписку",
-        "btn_webapp_shop": "🛍 Открыть Mini App · Магазин",
         "btn_webapp_vpn": "🛡 Открыть Mini App · VPN",
         "btn_webapp_esim": "🌍 Открыть Mini App · eSIM",
         "btn_webapp_subs": "🎬 Открыть Mini App · Подписки",
@@ -205,9 +204,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "<blockquote>⚡ <b>Автомат (1–5 мин)</b> · До 2 устройств · iOS, Android, PC</blockquote>\n\n"
             "Выберите срок 👇"
         ),
-        "vpn_1m": "🛡 1 мес · {rub} ₽ (~{gram} GRAM)",
-        "vpn_3m": "🛡 3 мес · {rub} ₽ (~{gram} GRAM)",
-        "vpn_6m": "🛡 6 мес · {rub} ₽ (~{gram} GRAM)",
+        "vpn_1m": "🛡 1 мес",
+        "vpn_3m": "🛡 3 мес",
+        "vpn_6m": "🛡 6 мес",
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
@@ -229,9 +228,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "📖 Подробные условия, график и гайд подключения — в карточке каждого сервиса.</blockquote>\n\n"
             "Выберите сервис 👇"
         ),
-        "sub_yt_btn": "▶️ YouTube · {rub} ₽ (~{gram} GRAM)",
-        "sub_sp_btn": "🎧 Spotify · {rub} ₽ (~{gram} GRAM)",
-        "sub_nf_btn": "🍿 Netflix · {rub} ₽ (~{gram} GRAM)",
+        "sub_yt_btn": "▶️ YouTube",
+        "sub_sp_btn": "🎧 Spotify",
+        "sub_nf_btn": "🍿 Netflix",
         "sub_eta_label": "⏳ Оформление: {eta}",
         "sub_short_input": "⚠️ Слишком короткое значение. Попробуйте ещё раз:",
         "sub_expired": "❌ Заказ устарел, выберите товар заново.",
@@ -258,14 +257,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_ton": "💎 GRAM (TON Network) — ~{amt:.2f} GRAM (+7%)",
-        "pay_btn_gram": "💎 GRAM (TON Network) — ~{amt} GRAM (+7%)",
+        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} GRAM (+7%)",
         "method_sbp": "🇷🇺 СБП",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
         "method_usdt": "🟢 USDT (TON) · QR",
-        "method_ton": "💎 GRAM (TON Network) · QR",
-        "method_gram": "💎 GRAM (TON Network) · QR",
+        "method_ton": "💎 GRAM (TON) · QR",
+        "method_gram": "💎 GRAM (TON) · QR",
         "method_default": "Оплата",
 
         "verify_human_title": "🛡 <b>Проверка на человека</b>",
@@ -284,21 +283,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_pay_xr": "🚀 Оплатить через xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Проверить xRocket",
         "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_ton": "💎 GRAM (TON Network) — {amt} GRAM (QR)",
-        "checkout_ton_gram": "💎 GRAM (TON Network) — {amt} GRAM (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) — {amt} GRAM (QR)",
         "btn_switch_pay": "💳 Другой способ оплаты",
         "btn_cancel_order": "❌ Отменить заказ",
 
-        "ton_menu_title": "<b>👛 Прямая оплата в сети TON Network (Заказ <code>#{order_id}</code>)</b>\n\nВыберите монету для перевода 👇",
+        "ton_menu_title": "<b>👛 Прямая оплата в сети TON (Заказ <code>#{order_id}</code>)</b>\n\nВыберите монету для перевода 👇",
         "ton_stale": "❌ Реквизиты устарели, создайте заказ заново.",
-        "ton_coin_btn": "🪙 {coin} (TON Network) — {amt} {coin}",
+        "ton_coin_btn": "🪙 {coin} (TON) — {amt} {coin}",
         "ton_qr_caption": (
-            "⚡ <b>Оплата заказа <code>#{order_id}</code> · {coin} (TON Network)</b>\n\n"
+            "⚡ <b>Оплата заказа <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
             "📸 <b>Отсканируйте индивидуальный QR-код кошельком:</b> сумма и комментарий подставятся сами.\n\n"
             "💵 <b>ТОЧНАЯ СУММА:</b> <code>{amt}</code> <b>{coin}</b>\n\n"
             "👛 <b>На кошелёк:</b>\n<code>{wallet}</code>\n\n"
             "💬 <b>ОБЯЗАТЕЛЬНО укажите комментарий (MEMO):</b>\n<code>{memo}</code>\n\n"
-            "⚠️ <i>Держите на кошельке небольшой запас ~0.1 GRAM на комиссию сети TON Network (иначе Tonkeeper может уменьшить сумму перевода). После транзакции сработает авто-подтверждение.</i>"
+            "⚠️ <i>Держите на кошельке небольшой запас ~0.1 GRAM на комиссию сети TON (иначе Tonkeeper может уменьшить сумму перевода). После транзакции сработает авто-подтверждение.</i>"
         ),
         "ton_pay_btn": "⚡ Оплатить счёт ({coin})",
         "ton_chk_btn": "🔄 Проверить перевод",
@@ -474,7 +473,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_reviews_channel": "⭐ Open Reviews Channel",
         "btn_subscribe_channel": "📢 Join Channel",
         "btn_check_sub": "✅ Check Subscription",
-        "btn_webapp_shop": "🛍 Open Mini App · Store",
         "btn_webapp_vpn": "🛡 Open Mini App · VPN",
         "btn_webapp_esim": "🌍 Open Mini App · eSIM",
         "btn_webapp_subs": "🎬 Open Mini App · Subscriptions",
@@ -554,9 +552,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "<blockquote>⚡ <b>Auto-delivery (1–5 min)</b> · Up to 2 devices · iOS, Android, PC</blockquote>\n\n"
             "Select duration 👇"
         ),
-        "vpn_1m": "🛡 1 mo · ${usdt:.2f} (~{gram} GRAM)",
-        "vpn_3m": "🛡 3 mo · ${usdt:.2f} (~{gram} GRAM)",
-        "vpn_6m": "🛡 6 mo · ${usdt:.2f} (~{gram} GRAM)",
+        "vpn_1m": "🛡 1 mo",
+        "vpn_3m": "🛡 3 mo",
+        "vpn_6m": "🛡 6 mo",
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
@@ -578,9 +576,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "📖 Full terms, schedule, and setup guide inside each service card.</blockquote>\n\n"
             "Select a service 👇"
         ),
-        "sub_yt_btn": "▶️ YouTube · ${usdt:.2f} (~{gram} GRAM)",
-        "sub_sp_btn": "🎧 Spotify · ${usdt:.2f} (~{gram} GRAM)",
-        "sub_nf_btn": "🍿 Netflix · ${usdt:.2f} (~{gram} GRAM)",
+        "sub_yt_btn": "▶️ YouTube",
+        "sub_sp_btn": "🎧 Spotify",
+        "sub_nf_btn": "🍿 Netflix",
         "sub_eta_label": "⏳ Delivery: {eta}",
         "sub_short_input": "⚠️ Too short. Please try again:",
         "sub_expired": "❌ Session expired, please choose the item again.",
@@ -607,14 +605,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_ton": "💎 GRAM (TON Network) — ~{amt:.2f} GRAM (+7%)",
-        "pay_btn_gram": "💎 GRAM (TON Network) — ~{amt} GRAM (+7%)",
+        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} GRAM (+7%)",
         "method_sbp": "🇷🇺 SBP",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
         "method_usdt": "🟢 USDT (TON) · QR",
-        "method_ton": "💎 GRAM (TON Network) · QR",
-        "method_gram": "💎 GRAM (TON Network) · QR",
+        "method_ton": "💎 GRAM (TON) · QR",
+        "method_gram": "💎 GRAM (TON) · QR",
         "method_default": "Payment",
 
         "verify_human_title": "🛡 <b>Human verification</b>",
@@ -633,21 +631,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_pay_xr": "🚀 Pay via xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Check xRocket",
         "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_ton": "💎 GRAM (TON Network) — {amt} GRAM (QR)",
-        "checkout_ton_gram": "💎 GRAM (TON Network) — {amt} GRAM (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) — {amt} GRAM (QR)",
         "btn_switch_pay": "💳 Other payment method",
         "btn_cancel_order": "❌ Cancel order",
 
-        "ton_menu_title": "<b>👛 Direct TON Network Transfer (Order <code>#{order_id}</code>)</b>\n\nSelect a coin 👇",
+        "ton_menu_title": "<b>👛 Direct TON Transfer (Order <code>#{order_id}</code>)</b>\n\nSelect a coin 👇",
         "ton_stale": "❌ Payment details expired, please create a new order.",
-        "ton_coin_btn": "🪙 {coin} (TON Network) — {amt} {coin}",
+        "ton_coin_btn": "🪙 {coin} (TON) — {amt} {coin}",
         "ton_qr_caption": (
-            "⚡ <b>Order <code>#{order_id}</code> · {coin} (TON Network)</b>\n\n"
+            "⚡ <b>Order <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
             "📸 <b>Scan the personal QR code with your wallet:</b> amount and memo will prefill automatically.\n\n"
             "💵 <b>EXACT AMOUNT:</b> <code>{amt}</code> <b>{coin}</b>\n\n"
             "👛 <b>Wallet address:</b>\n<code>{wallet}</code>\n\n"
             "💬 <b>REQUIRED comment (MEMO):</b>\n<code>{memo}</code>\n\n"
-            "⚠️ <i>Keep ~0.1 GRAM in your wallet for TON Network fees so Tonkeeper won't deduct from the transfer amount. Auto-confirmation runs right after on-chain confirmation.</i>"
+            "⚠️ <i>Keep ~0.1 GRAM in your wallet for TON network fees so Tonkeeper won't deduct from the transfer amount. Auto-confirmation runs right after on-chain confirmation.</i>"
         ),
         "ton_pay_btn": "⚡ Pay Invoice ({coin})",
         "ton_chk_btn": "🔄 Check Transfer",
@@ -823,7 +821,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_reviews_channel": "⭐ Canal de reseñas",
         "btn_subscribe_channel": "📢 Unirse al canal",
         "btn_check_sub": "✅ Verificar suscripción",
-        "btn_webapp_shop": "🛍 Abrir Mini App · Tienda",
         "btn_webapp_vpn": "🛡 Abrir Mini App · VPN",
         "btn_webapp_esim": "🌍 Abrir Mini App · eSIM",
         "btn_webapp_subs": "🎬 Abrir Mini App · Suscripciones",
@@ -903,9 +900,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "<blockquote>⚡ <b>Automático (1–5 min)</b> · Hasta 2 dispositivos · iOS, Android, PC</blockquote>\n\n"
             "Elige el plazo 👇"
         ),
-        "vpn_1m": "🛡 1 mes · ${usdt:.2f} (~{gram} GRAM)",
-        "vpn_3m": "🛡 3 meses · ${usdt:.2f} (~{gram} GRAM)",
-        "vpn_6m": "🛡 6 meses · ${usdt:.2f} (~{gram} GRAM)",
+        "vpn_1m": "🛡 1 mes",
+        "vpn_3m": "🛡 3 meses",
+        "vpn_6m": "🛡 6 meses",
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
@@ -927,9 +924,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "📖 Términos y guía de activación dentro de cada servicio.</blockquote>\n\n"
             "Elige servicio 👇"
         ),
-        "sub_yt_btn": "▶️ YouTube · ${usdt:.2f} (~{gram} GRAM)",
-        "sub_sp_btn": "🎧 Spotify · ${usdt:.2f} (~{gram} GRAM)",
-        "sub_nf_btn": "🍿 Netflix · ${usdt:.2f} (~{gram} GRAM)",
+        "sub_yt_btn": "▶️ YouTube",
+        "sub_sp_btn": "🎧 Spotify",
+        "sub_nf_btn": "🍿 Netflix",
         "sub_eta_label": "⏳ Entrega: {eta}",
         "sub_short_input": "⚠️ Demasiado corto. Inténtalo de nuevo:",
         "sub_expired": "❌ El pedido expiró, elige el producto de nuevo.",
@@ -956,14 +953,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_ton": "💎 GRAM (TON Network) — ~{amt:.2f} GRAM (+7%)",
-        "pay_btn_gram": "💎 GRAM (TON Network) — ~{amt} GRAM (+7%)",
+        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} GRAM (+7%)",
         "method_sbp": "🇷🇺 SBP",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
         "method_usdt": "🟢 USDT (TON) · QR",
-        "method_ton": "💎 GRAM (TON Network) · QR",
-        "method_gram": "💎 GRAM (TON Network) · QR",
+        "method_ton": "💎 GRAM (TON) · QR",
+        "method_gram": "💎 GRAM (TON) · QR",
         "method_default": "Pago",
 
         "verify_human_title": "🛡 <b>Verificación humana</b>",
@@ -982,21 +979,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_pay_xr": "🚀 Pagar con xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Verificar xRocket",
         "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_ton": "💎 GRAM (TON Network) — {amt} GRAM (QR)",
-        "checkout_ton_gram": "💎 GRAM (TON Network) — {amt} GRAM (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) — {amt} GRAM (QR)",
         "btn_switch_pay": "💳 Otro método de pago",
         "btn_cancel_order": "❌ Cancelar pedido",
 
-        "ton_menu_title": "<b>👛 Pago directo en TON Network (Pedido <code>#{order_id}</code>)</b>\n\nElige moneda 👇",
+        "ton_menu_title": "<b>👛 Pago directo en red TON (Pedido <code>#{order_id}</code>)</b>\n\nElige moneda 👇",
         "ton_stale": "❌ Datos expirados, crea un pedido nuevo.",
-        "ton_coin_btn": "🪙 {coin} (TON Network) — {amt} {coin}",
+        "ton_coin_btn": "🪙 {coin} (TON) — {amt} {coin}",
         "ton_qr_caption": (
-            "⚡ <b>Pago del pedido <code>#{order_id}</code> · {coin} (TON Network)</b>\n\n"
+            "⚡ <b>Pago del pedido <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
             "📸 <b>Escanea este QR con tu wallet:</b> el importe y el MEMO se rellenarán solos.\n\n"
             "💵 <b>IMPORTE EXACTO:</b> <code>{amt}</code> <b>{coin}</b>\n\n"
             "👛 <b>Dirección:</b>\n<code>{wallet}</code>\n\n"
             "💬 <b>MEMO obligatorio:</b>\n<code>{memo}</code>\n\n"
-            "⚠️ <i>Deja ~0.1 GRAM extra para comisiones de TON Network para que Tonkeeper no reduzca el envío. Se confirmará automáticamente tras confirmarse en la red.</i>"
+            "⚠️ <i>Deja ~0.1 GRAM extra para comisiones de red TON para que Tonkeeper no reduzca el envío. Se confirmará automáticamente tras confirmarse en la red.</i>"
         ),
         "ton_pay_btn": "⚡ Pagar factura ({coin})",
         "ton_chk_btn": "🔄 Verificar transferencia",
@@ -1172,7 +1169,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_reviews_channel": "⭐ Канал з відгуками",
         "btn_subscribe_channel": "📢 Перейти в канал",
         "btn_check_sub": "✅ Перевірити підписку",
-        "btn_webapp_shop": "🛍 Відкрити Mini App · Магазин",
         "btn_webapp_vpn": "🛡 Відкрити Mini App · VPN",
         "btn_webapp_esim": "🌍 Відкрити Mini App · eSIM",
         "btn_webapp_subs": "🎬 Відкрити Mini App · Підписки",
@@ -1252,9 +1248,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "<blockquote>⚡ <b>Автомат (1–5 хв)</b> · До 2 пристроїв · iOS, Android, PC</blockquote>\n\n"
             "Оберіть термін 👇"
         ),
-        "vpn_1m": "🛡 1 міс · {rub} ₽ (~{gram} GRAM)",
-        "vpn_3m": "🛡 3 міс · {rub} ₽ (~{gram} GRAM)",
-        "vpn_6m": "🛡 6 міс · {rub} ₽ (~{gram} GRAM)",
+        "vpn_1m": "🛡 1 міс",
+        "vpn_3m": "🛡 3 міс",
+        "vpn_6m": "🛡 6 міс",
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
@@ -1276,9 +1272,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "📖 Детальні умови, графік і гайд підключення — у картці кожного сервісу.</blockquote>\n\n"
             "Оберіть сервіс 👇"
         ),
-        "sub_yt_btn": "▶️ YouTube · {rub} ₽ (~{gram} GRAM)",
-        "sub_sp_btn": "🎧 Spotify · {rub} ₽ (~{gram} GRAM)",
-        "sub_nf_btn": "🍿 Netflix · {rub} ₽ (~{gram} GRAM)",
+        "sub_yt_btn": "▶️ YouTube",
+        "sub_sp_btn": "🎧 Spotify",
+        "sub_nf_btn": "🍿 Netflix",
         "sub_eta_label": "⏳ Оформлення: {eta}",
         "sub_short_input": "⚠️ Надто коротке значення. Спробуйте ще раз:",
         "sub_expired": "❌ Замовлення застаріло, оберіть товар заново.",
@@ -1305,14 +1301,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
         "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_ton": "💎 GRAM (TON Network) — ~{amt:.2f} GRAM (+7%)",
-        "pay_btn_gram": "💎 GRAM (TON Network) — ~{amt} GRAM (+7%)",
+        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} GRAM (+7%)",
         "method_sbp": "🇷🇺 СБП",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
         "method_usdt": "🟢 USDT (TON) · QR",
-        "method_ton": "💎 GRAM (TON Network) · QR",
-        "method_gram": "💎 GRAM (TON Network) · QR",
+        "method_ton": "💎 GRAM (TON) · QR",
+        "method_gram": "💎 GRAM (TON) · QR",
         "method_default": "Оплата",
 
         "verify_human_title": "🛡 <b>Перевірка на людину</b>",
@@ -1331,21 +1327,21 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_pay_xr": "🚀 Сплатити через xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Перевірити xRocket",
         "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_ton": "💎 GRAM (TON Network) — {amt} GRAM (QR)",
-        "checkout_ton_gram": "💎 GRAM (TON Network) — {amt} GRAM (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) — {amt} GRAM (QR)",
         "btn_switch_pay": "💳 Інший спосіб оплати",
         "btn_cancel_order": "❌ Скасувати замовлення",
 
-        "ton_menu_title": "<b>👛 Пряма оплата в мережі TON Network (Замовлення <code>#{order_id}</code>)</b>\n\nОберіть монету 👇",
+        "ton_menu_title": "<b>👛 Пряма оплата в мережі TON (Замовлення <code>#{order_id}</code>)</b>\n\nОберіть монету 👇",
         "ton_stale": "❌ Реквізити застаріли, створіть замовлення заново.",
-        "ton_coin_btn": "🪙 {coin} (TON Network) — {amt} {coin}",
+        "ton_coin_btn": "🪙 {coin} (TON) — {amt} {coin}",
         "ton_qr_caption": (
-            "⚡ <b>Оплата замовлення <code>#{order_id}</code> · {coin} (TON Network)</b>\n\n"
+            "⚡ <b>Оплата замовлення <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
             "📸 <b>Відскануйте індивідуальний QR-код гаманцем:</b> сума та коментар підставляться самі.\n\n"
             "💵 <b>ТОЧНА СУМА:</b> <code>{amt}</code> <b>{coin}</b>\n\n"
             "👛 <b>На гаманець:</b>\n<code>{wallet}</code>\n\n"
             "💬 <b>ОБОВ'ЯЗКОВО вкажіть коментар (MEMO):</b>\n<code>{memo}</code>\n\n"
-            "⚠️ <i>Тримайте на гаманці невеликий запас ~0.1 GRAM на комісію мережі TON Network (інакше Tonkeeper може зменшити суму переказу). Після транзакції спрацює авто-підтвердження.</i>"
+            "⚠️ <i>Тримайте на гаманці невеликий запас ~0.1 GRAM на комісію мережі TON (інакше Tonkeeper може зменшити суму переказу). Після транзакції спрацює авто-підтвердження.</i>"
         ),
         "ton_pay_btn": "⚡ Сплатити рахунок ({coin})",
         "ton_chk_btn": "🔄 Перевірити переказ",

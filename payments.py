@@ -414,7 +414,7 @@ async def check_xrocket_invoice(invoice_id: str) -> dict:
 
 async def refresh_market_rates(force: bool = False) -> dict:
     """
-    Обновляет лайв-курсы GRAM (TON Network) и USD/RUB через TonAPI (и резервно CoinGecko), кэш 60 сек.
+    Обновляет лайв-курсы GRAM (TON) и USD/RUB через TonAPI (и резервно CoinGecko), кэш 60 сек.
     """
     cur = get_market_rates_cache()
     now = time.time()

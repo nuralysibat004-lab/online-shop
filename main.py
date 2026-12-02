@@ -11,7 +11,7 @@ import uuid
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import LabeledPrice, MenuButtonWebApp, WebAppInfo
+from aiogram.types import LabeledPrice, MenuButtonDefault
 from aiohttp import web
 
 from catalog import get_miniapp_catalog, get_product_info
@@ -550,16 +550,10 @@ async def main():
     dp.include_router(rt)
 
     await refresh_market_rates(force=True)
-    if WEBAPP_URL:
-        try:
-            await bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(
-                    text="🛍 Магазин",
-                    web_app=WebAppInfo(url=f"{WEBAPP_URL}/webapp"),
-                )
-            )
-        except Exception as e:
-            logger.warning("set_chat_menu_button error: %s", e)
+    try:
+        await bot.set_chat_menu_button(menu_button=MenuButtonDefault())
+    except Exception as e:
+        logger.warning("set_chat_menu_button error: %s", e)
 
     await bot.delete_webhook(drop_pending_updates=True)
     asyncio.create_task(auto_poll_pending_orders(bot))
