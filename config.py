@@ -91,7 +91,7 @@ REVIEW_CHANNEL_ID = os.getenv("REVIEW_CHANNEL_ID", "@GumNyam1").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")
 
 # Обязательная подписка на публичный канал при старте бота (можно также менять через /setchannel)
-REQUIRED_CHANNEL_ID = os.getenv("REQUIRED_CHANNEL_ID", "").strip()
+REQUIRED_CHANNEL_ID = os.getenv("REQUIRED_CHANNEL_ID", REVIEW_CHANNEL_ID).strip()
 REQUIRED_CHANNEL_URL = os.getenv("REQUIRED_CHANNEL_URL", "").strip()
 
 # Курс и лимиты выкупа звёзд (полуавтомат)

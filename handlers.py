@@ -198,10 +198,10 @@ def _event_lang(event) -> str:
 
 def get_required_channel() -> tuple[str, str]:
     db_ch = bot_db.get_setting("required_channel_id", "").strip()
-    if db_ch.upper() == "OFF":
+    if db_ch.upper() in ("OFF", "0", "NONE", "FALSE", "DISABLED"):
         return ("", "")
     ch_id = db_ch or REQUIRED_CHANNEL_ID
-    if not ch_id:
+    if not ch_id or ch_id.upper() in ("OFF", "0", "NONE", "FALSE", "DISABLED"):
         return ("", "")
     db_url = bot_db.get_setting("required_channel_url", "").strip()
     ch_url = db_url or REQUIRED_CHANNEL_URL
@@ -226,7 +226,7 @@ def _parse_chat_target(raw_id: str):
 
 async def check_user_subscribed(bot_obj: Bot, user_id: int) -> tuple[bool, str, str]:
     ch_id, ch_url = get_required_channel()
-    if not ch_id or is_admin(int(user_id)):
+    if not ch_id:
         return (True, "", "")
     try:
         member = await bot_obj.get_chat_member(chat_id=_parse_chat_target(ch_id), user_id=int(user_id))
@@ -290,7 +290,7 @@ async def send_language_picker(event: Message | CallbackQuery, lang: str = "ru")
 class SubscriptionGateMiddleware(BaseMiddleware):
     async def __call__(self, handler, event, data):
         user = getattr(event, "from_user", None)
-        if not user or is_admin(user.id):
+        if not user:
             return await handler(event, data)
 
         if isinstance(event, Message):
@@ -298,6 +298,10 @@ class SubscriptionGateMiddleware(BaseMiddleware):
                 return await handler(event, data)
             txt = (event.text or "").strip()
             if txt.startswith(("/start", "/lang", "/language")):
+                return await handler(event, data)
+            if is_admin(user.id) and txt.startswith(
+                ("/admin", "/setchannel", "/channel", "/rates", "/margin", "/debug_pay", "/testmode", "/refund_stars", "/check")
+            ):
                 return await handler(event, data)
         elif isinstance(event, CallbackQuery):
             cb_data = event.data or ""
