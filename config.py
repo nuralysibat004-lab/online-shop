@@ -152,4 +152,46 @@ def update_market_rates_cache(**kwargs) -> dict:
     return dict(_MARKET_RATES_CACHE)
 
 
+# === РУЧНОЕ ПЕРЕОПРЕДЕЛЕНИЕ ЦЕН РАЗДЕЛОВ И ПАКЕТОВ (/price, /prices) ===
+_PRICE_OVERRIDES: dict[str, dict] = {}
+
+
+def get_price_overrides() -> dict[str, dict]:
+    return {k: dict(v) for k, v in _PRICE_OVERRIDES.items()}
+
+
+def set_price_override(prod_key: str, rub: float | None = None, usdt: float | None = None) -> dict:
+    entry: dict = {}
+    if rub is not None:
+        entry["rub"] = max(1, int(round(float(rub))))
+    if usdt is not None:
+        entry["usdt"] = round(max(0.01, float(usdt)), 2)
+    if entry:
+        _PRICE_OVERRIDES[str(prod_key)] = entry
+    return dict(_PRICE_OVERRIDES.get(str(prod_key), {}))
+
+
+def clear_price_override(prod_key: str | None = None) -> None:
+    if prod_key is None:
+        _PRICE_OVERRIDES.clear()
+    else:
+        _PRICE_OVERRIDES.pop(str(prod_key), None)
+
+
+def replace_price_overrides(new_map: dict | None) -> dict[str, dict]:
+    _PRICE_OVERRIDES.clear()
+    if isinstance(new_map, dict):
+        for k, v in new_map.items():
+            if isinstance(v, dict):
+                entry: dict = {}
+                if v.get("rub") is not None:
+                    entry["rub"] = max(1, int(round(float(v["rub"]))))
+                if v.get("usdt") is not None:
+                    entry["usdt"] = round(max(0.01, float(v["usdt"])), 2)
+                if entry:
+                    _PRICE_OVERRIDES[str(k)] = entry
+    return get_price_overrides()
+
+
 PORT = int(os.getenv("PORT", 8080))
+

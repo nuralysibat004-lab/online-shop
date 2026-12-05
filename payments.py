@@ -122,7 +122,7 @@ async def create_coinso_payment(
     if not is_coinso_configured():
         return {"ok": False, "error": "Coinso.io не настроен (COINSO_PROJECT_ID / COINSO_SECRET_KEY)"}
     if amount_currency.upper() == "RUB" and float(amount) < MIN_COINSO_SBP_RUB:
-        return {"ok": False, "error": f"Минимальная сумма СБП в Coinso — {MIN_COINSO_SBP_RUB} ₽"}
+        return {"ok": False, "error": f"Минимальная сумма СБП в Coinso - {MIN_COINSO_SBP_RUB} ₽"}
 
     payload: dict = {
         "project_id": COINSO_PROJECT_ID,

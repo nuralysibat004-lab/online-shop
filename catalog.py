@@ -10,6 +10,7 @@ from config import (
     MIN_COINSO_SBP_RUB,
     get_live_pricing_config,
     get_market_rates_cache,
+    get_price_overrides,
     is_test_prices_active,
 )
 
@@ -42,7 +43,7 @@ ESIM_COUNTRIES = {
     "europe": {
         "name": "🇪🇺 Европа + UK (28 стран)", "short": "Европа + UK", "crypto_only": False,
         "tag": "28 стран ЕС + UK",
-        "card_desc": "28 стран Европы и Великобритания (Франция, Германия, Италия, Испания, Польша, Нидерланды, UK и др.) — одна eSIM на весь маршрут.",
+        "card_desc": "28 стран Европы и Великобритания (Франция, Германия, Италия, Испания, Польша, Нидерланды, UK и др.) - одна eSIM на весь маршрут.",
     },
     "global": {
         "name": "🌐 Global (199 стран)", "short": "Global 199", "crypto_only": True,
@@ -54,13 +55,13 @@ ESIM_COUNTRIES = {
 ESIM_CARD_GUIDE = [
     "📶 Только интернет 4G/5G (без номера, звонков и SMS); ваша основная SIM продолжает работать, раздача Wi-Fi поддерживается.",
     "📱 Проверка до покупки: наберите *#06# (должна быть строка EID) или проверьте «Добавить eSIM» в настройках (телефон без SIM-lock).",
-    "⏱ Срок начинается с первого подключения к сети в стране поездки (установить по QR можно заранее). Не удаляйте eSIM до конца поездки — восстановить нельзя.",
+    "⏱ Срок начинается с первого подключения к сети в стране поездки (установить по QR можно заранее). Не удаляйте eSIM до конца поездки - восстановить нельзя.",
     "🔌 Как подключить: 1) Отсканируйте QR по Wi-Fi → 2) Включите eSIM для данных → 3) По прилёте включите «Роуминг данных».",
 ]
 
 VPN_CARD_GUIDE = [
-    "📲 Скачайте приложение: iOS — V2Box или Streisand · Android — v2rayNG или Hiddify · Windows / Mac — Hiddify или Nekoray.",
-    "🔑 Сразу после оплаты бот пришлёт ключ доступа (vless://) вместе с инструкцией — скопируйте его и нажмите в приложении «Добавить из буфера».",
+    "📲 Скачайте приложение: iOS - V2Box или Streisand · Android - v2rayNG или Hiddify · Windows / Mac - Hiddify или Nekoray.",
+    "🔑 Сразу после оплаты бот пришлёт ключ доступа (vless://) вместе с инструкцией - скопируйте его и нажмите в приложении «Добавить из буфера».",
     "🛡 Сервер: Нидерланды (Амстердам) · Безлимитный трафик · Лимит: до 2 устройств одновременно.",
 ]
 
@@ -95,7 +96,7 @@ PRICES = {
         "title": "2500 Telegram Stars", "type": "stars", "quantity": 2500,
     },
 
-    # === TELEGRAM PREMIUM (Полуавтомат: крипта 5–20 мин, СБП — до 24 часов) ===
+    # === TELEGRAM PREMIUM (Полуавтомат: крипта 5–20 мин, СБП - до 24 часов) ===
     "prod_prem_3": {
         "amount": 1190, "crypto_rub": 1190, "usdt": 14.39,
         "title": "Telegram Premium (3 месяца)", "type": "premium", "months": 3, "crypto_only": False,
@@ -138,7 +139,7 @@ PRICES = {
         "card_guide": [
             "🎬 YouTube без рекламы, фоновый режим, офлайн-скачивание + YouTube Music (работает в РФ и по всему миру).",
             "⏰ Время выдачи: 15–60 мин в рабочее время (09:00–19:00 МСК, до 12 ч макс.). Заказы вне графика делаются следующим утром.",
-            "📧 Нужен @gmail.com. Для первой подписки — без другой семьи за последние 12 мес. Для продления — не выходите из текущей семьи до ответа!",
+            "📧 Нужен @gmail.com. Для первой подписки - без другой семьи за последние 12 мес. Для продления - не выходите из текущей семьи до ответа!",
             "🔌 Принятие инвайта: закройте старые платёжные профили (pay.google.com ➔ Настройки), включите VPN страны семьи и примите приглашение.",
             "⚠️ Самостоятельный выход из семейной группы раньше срока аннулирует гарантию (30 дней).",
         ],
@@ -244,11 +245,11 @@ DELIVERY_TEMPLATES = {
     "yt": {
         "btn": "▶️ Шаблон YouTube (инвайт)",
         "text": (
-            "🎉 <b>YouTube Premium (1 месяц) — инструкция перед принятием приглашения:</b>\n\n"
+            "🎉 <b>YouTube Premium (1 месяц) - инструкция перед принятием приглашения:</b>\n\n"
             "<blockquote>1. На аккаунте не должно быть активной подписки YouTube Premium и семейной группы за последние 12 месяцев.\n"
-            "2. Если ранее была другая страна — закройте старые платёжные профили (<code>pay.google.com</code> ➔ Настройки ➔ Закрыть профиль).\n"
-            "3. Включите VPN страны семейной группы (обычно <b>Bangladesh / Турция / Казахстан</b> — зависит от выданного инвайта) и примите приглашение с вашей почты.</blockquote>\n\n"
-            "<i>⚠️ Если вы сами выйдете из семейной группы раньше срока, гарантия аннулируется. Вопросы — @bull9bull.</i>"
+            "2. Если ранее была другая страна - закройте старые платёжные профили (<code>pay.google.com</code> ➔ Настройки ➔ Закрыть профиль).\n"
+            "3. Включите VPN страны семейной группы (обычно <b>Bangladesh / Турция / Казахстан</b> - зависит от выданного инвайта) и примите приглашение с вашей почты.</blockquote>\n\n"
+            "<i>⚠️ Если вы сами выйдете из семейной группы раньше срока, гарантия аннулируется. Вопросы - @bull9bull.</i>"
         ),
     },
     "sp": {
@@ -256,21 +257,21 @@ DELIVERY_TEMPLATES = {
         "text": (
             "🎧 <b>Spotify Premium (1 месяц) активирован!</b>\n\n"
             "<blockquote>Подписка подключена на 30 дней. Перезапустите приложение Spotify, чтобы обновился статус аккаунта.</blockquote>\n\n"
-            "<i>Если подписка не отобразилась сразу — напишите в поддержку @bull9bull.</i>"
+            "<i>Если подписка не отобразилась сразу - напишите в поддержку @bull9bull.</i>"
         ),
     },
     "nf": {
         "btn": "🍿 Шаблон Netflix (Basic 1 мес)",
         "text": (
             "🍿 <b>Netflix Basic (1 месяц) готов к выдаче!</b>\n\n"
-            "<blockquote>Не меняйте пароль/почту и не добавляйте лишние устройства (тариф Basic — 1 экран, 720p).</blockquote>\n\n"
+            "<blockquote>Не меняйте пароль/почту и не добавляйте лишние устройства (тариф Basic - 1 экран, 720p).</blockquote>\n\n"
             "<i>Администратор приложит данные входа следующим сообщением (или используйте команду /reply).</i>"
         ),
     },
     "vpn": {
         "btn": "🛡 Шаблон VPN (гайд подключения)",
         "text": (
-            "🛡 <b>Ваш VPN (Нидерланды · Амстердам) — инструкция по подключению:</b>\n\n"
+            "🛡 <b>Ваш VPN (Нидерланды · Амстердам) - инструкция по подключению:</b>\n\n"
             "<blockquote>1. Скачайте приложение:\n"
             "• iOS: <b>V2Box</b> или <b>Streisand</b>\n"
             "• Android: <b>v2rayNG</b> или <b>Hiddify</b>\n"
@@ -329,7 +330,7 @@ ESIM_COUNTRIES_L10N = {
         "europe": {
             "name": "🇪🇺 Europe + UK (28 countries)", "short": "Europe + UK",
             "tag": "28 EU + UK",
-            "card_desc": "28 European countries & UK (France, Germany, Italy, Spain, Poland, Netherlands, UK, etc.) — one eSIM for the whole trip.",
+            "card_desc": "28 European countries & UK (France, Germany, Italy, Spain, Poland, Netherlands, UK, etc.) - one eSIM for the whole trip.",
         },
         "global": {
             "name": "🌐 Global (199 countries)", "short": "Global 199",
@@ -366,7 +367,7 @@ ESIM_COUNTRIES_L10N = {
         "europe": {
             "name": "🇪🇺 Europa + UK (28 países)", "short": "Europa + UK",
             "tag": "28 UE + UK",
-            "card_desc": "28 países de Europa y Reino Unido (Francia, Alemania, Italia, España, Polonia, Países Bajos, UK, etc.) — una sola eSIM.",
+            "card_desc": "28 países de Europa y Reino Unido (Francia, Alemania, Italia, España, Polonia, Países Bajos, UK, etc.) - una sola eSIM.",
         },
         "global": {
             "name": "🌐 Global (199 países)", "short": "Global 199",
@@ -403,7 +404,7 @@ ESIM_COUNTRIES_L10N = {
         "europe": {
             "name": "🇪🇺 Європа + UK (28 країн)", "short": "Європа + UK",
             "tag": "28 країн ЄС + UK",
-            "card_desc": "28 країн Європи та Велика Британія (Франція, Німеччина, Італія, Іспанія, Польща, Нідерланди, UK тощо) — одна eSIM.",
+            "card_desc": "28 країн Європи та Велика Британія (Франція, Німеччина, Італія, Іспанія, Польща, Нідерланди, UK тощо) - одна eSIM.",
         },
         "global": {
             "name": "🌐 Global (199 країн)", "short": "Global 199",
@@ -436,18 +437,18 @@ ESIM_CARD_GUIDE_L10N = {
 
 VPN_CARD_GUIDE_L10N = {
     "en": [
-        "📲 Download app: iOS — V2Box or Streisand · Android — v2rayNG or Hiddify · Windows / Mac — Hiddify or Nekoray.",
-        "🔑 Right after payment the bot sends your access key (vless://) with instructions — copy it and tap «Import from clipboard».",
+        "📲 Download app: iOS - V2Box or Streisand · Android - v2rayNG or Hiddify · Windows / Mac - Hiddify or Nekoray.",
+        "🔑 Right after payment the bot sends your access key (vless://) with instructions - copy it and tap «Import from clipboard».",
         "🛡 Server: Netherlands (Amsterdam) · Unlimited traffic · Up to 2 devices simultaneously.",
     ],
     "es": [
-        "📲 Descarga la app: iOS — V2Box o Streisand · Android — v2rayNG o Hiddify · Windows / Mac — Hiddify o Nekoray.",
-        "🔑 Tras pagar, el bot envía tu clave (vless://) e instrucciones — cópiala y pulsa «Importar desde portapapeles».",
+        "📲 Descarga la app: iOS - V2Box o Streisand · Android - v2rayNG o Hiddify · Windows / Mac - Hiddify o Nekoray.",
+        "🔑 Tras pagar, el bot envía tu clave (vless://) e instrucciones - cópiala y pulsa «Importar desde portapapeles».",
         "🛡 Servidor: Países Bajos (Ámsterdam) · Tráfico ilimitado · Hasta 2 dispositivos a la vez.",
     ],
     "uk": [
-        "📲 Завантажте додаток: iOS — V2Box або Streisand · Android — v2rayNG або Hiddify · Windows / Mac — Hiddify або Nekoray.",
-        "🔑 Одразу після оплати бот надішле ключ доступу (vless://) з інструкцією — скопіюйте та натисніть «Додати з буфера».",
+        "📲 Завантажте додаток: iOS - V2Box або Streisand · Android - v2rayNG або Hiddify · Windows / Mac - Hiddify або Nekoray.",
+        "🔑 Одразу після оплати бот надішле ключ доступу (vless://) з інструкцією - скопіюйте та натисніть «Додати з буфера».",
         "🛡 Сервер: Нідерланди (Амстердам) · Безлімітний трафік · Ліміт: до 2 пристроїв одночасно.",
     ],
 }
@@ -455,9 +456,9 @@ VPN_CARD_GUIDE_L10N = {
 DELIVERY_TEMPLATES_L10N = {
     "en": {
         "yt": (
-            "🎉 <b>YouTube Premium (1 month) — guide before accepting the invite:</b>\n\n"
+            "🎉 <b>YouTube Premium (1 month) - guide before accepting the invite:</b>\n\n"
             "<blockquote>1. Your account must have no active YouTube Premium or other family group in the past 12 months.\n"
-            "2. If you previously used another region — close old payment profiles (<code>pay.google.com</code> ➔ Settings ➔ Close payments profile).\n"
+            "2. If you previously used another region - close old payment profiles (<code>pay.google.com</code> ➔ Settings ➔ Close payments profile).\n"
             "3. Connect VPN to the family country (usually <b>Bangladesh / Turkey / Kazakhstan</b>) and accept the invite via email.</blockquote>\n\n"
             "<i>⚠️ Leaving the family group early voids the 30-day warranty. Support: @bull9bull.</i>"
         ),
@@ -468,11 +469,11 @@ DELIVERY_TEMPLATES_L10N = {
         ),
         "nf": (
             "🍿 <b>Netflix Basic (1 month) is ready!</b>\n\n"
-            "<blockquote>Do not change the password/email or add extra devices (Basic plan — 1 screen, 720p).</blockquote>\n\n"
+            "<blockquote>Do not change the password/email or add extra devices (Basic plan - 1 screen, 720p).</blockquote>\n\n"
             "<i>An admin will send your login details next.</i>"
         ),
         "vpn": (
-            "🛡 <b>Your VPN (Netherlands · Amsterdam) — setup guide:</b>\n\n"
+            "🛡 <b>Your VPN (Netherlands · Amsterdam) - setup guide:</b>\n\n"
             "<blockquote>1. Download the app:\n"
             "• iOS: <b>V2Box</b> or <b>Streisand</b>\n"
             "• Android: <b>v2rayNG</b> or <b>Hiddify</b>\n"
@@ -490,7 +491,7 @@ DELIVERY_TEMPLATES_L10N = {
     },
     "es": {
         "yt": (
-            "🎉 <b>YouTube Premium (1 mes) — instrucciones antes de aceptar:</b>\n\n"
+            "🎉 <b>YouTube Premium (1 mes) - instrucciones antes de aceptar:</b>\n\n"
             "<blockquote>1. La cuenta no debe tener suscripción activa ni grupo familiar en los últimos 12 meses.\n"
             "2. Si usaste otro país, cierra perfiles antiguos en <code>pay.google.com</code> ➔ Ajustes.\n"
             "3. Activa una VPN del país del grupo familiar y acepta la invitación en tu correo.</blockquote>\n\n"
@@ -503,11 +504,11 @@ DELIVERY_TEMPLATES_L10N = {
         ),
         "nf": (
             "🍿 <b>¡Netflix Basic (1 mes) listo!</b>\n\n"
-            "<blockquote>No cambies contraseña/correo ni añadas dispositivos extra (plan Basic — 1 pantalla, 720p).</blockquote>\n\n"
+            "<blockquote>No cambies contraseña/correo ni añadas dispositivos extra (plan Basic - 1 pantalla, 720p).</blockquote>\n\n"
             "<i>El administrador te enviará los datos de acceso a continuación.</i>"
         ),
         "vpn": (
-            "🛡 <b>Tu VPN (Países Bajos · Ámsterdam) — guía rápida:</b>\n\n"
+            "🛡 <b>Tu VPN (Países Bajos · Ámsterdam) - guía rápida:</b>\n\n"
             "<blockquote>1. Descarga la app:\n"
             "• iOS: <b>V2Box</b> o <b>Streisand</b>\n"
             "• Android: <b>v2rayNG</b> o <b>Hiddify</b>\n"
@@ -525,24 +526,24 @@ DELIVERY_TEMPLATES_L10N = {
     },
     "uk": {
         "yt": (
-            "🎉 <b>YouTube Premium (1 місяць) — інструкція перед прийняттям запрошення:</b>\n\n"
+            "🎉 <b>YouTube Premium (1 місяць) - інструкція перед прийняттям запрошення:</b>\n\n"
             "<blockquote>1. На акаунті не повинно бути активної підписки або іншої сімейної групи за останні 12 місяців.\n"
-            "2. Якщо раніше була інша країна — закрийте старі платіжні профілі (<code>pay.google.com</code> ➔ Налаштування).\n"
+            "2. Якщо раніше була інша країна - закрийте старі платіжні профілі (<code>pay.google.com</code> ➔ Налаштування).\n"
             "3. Увімкніть VPN країни сімейної групи та прийміть запрошення з вашої пошти.</blockquote>\n\n"
-            "<i>⚠️ Самостійний вихід із сім'ї раніше терміну анулює гарантію (30 днів). Питання — @bull9bull.</i>"
+            "<i>⚠️ Самостійний вихід із сім'ї раніше терміну анулює гарантію (30 днів). Питання - @bull9bull.</i>"
         ),
         "sp": (
             "🎧 <b>Spotify Premium (1 місяць) активовано!</b>\n\n"
             "<blockquote>Підписку підключено на 30 днів. Перезапустіть додаток Spotify, щоб оновився статус акаунту.</blockquote>\n\n"
-            "<i>Якщо не відобразилась одразу — напишіть @bull9bull.</i>"
+            "<i>Якщо не відобразилась одразу - напишіть @bull9bull.</i>"
         ),
         "nf": (
             "🍿 <b>Netflix Basic (1 місяць) готовий до видачі!</b>\n\n"
-            "<blockquote>Не змінюйте пароль/пошту і не додавайте зайві пристрої (тариф Basic — 1 екран, 720p).</blockquote>\n\n"
+            "<blockquote>Не змінюйте пароль/пошту і не додавайте зайві пристрої (тариф Basic - 1 екран, 720p).</blockquote>\n\n"
             "<i>Адміністратор надішле дані входу наступним повідомленням.</i>"
         ),
         "vpn": (
-            "🛡 <b>Ваш VPN (Нідерланди · Амстердам) — інструкція з підключення:</b>\n\n"
+            "🛡 <b>Ваш VPN (Нідерланди · Амстердам) - інструкція з підключення:</b>\n\n"
             "<blockquote>1. Завантажте додаток:\n"
             "• iOS: <b>V2Box</b> або <b>Streisand</b>\n"
             "• Android: <b>v2rayNG</b> або <b>Hiddify</b>\n"
@@ -701,7 +702,7 @@ PRODUCT_L10N = {
             "card_guide": [
                 "🎬 YouTube без реклами, фоновий режим, офлайн + YouTube Music.",
                 "⏰ Час видачі: 15–60 хв у робочий час (09:00–19:00 МСК, до 12 год).",
-                "📧 Потрібен @gmail.com. Для першої підписки — без іншої сім'ї за останні 12 міс.",
+                "📧 Потрібен @gmail.com. Для першої підписки - без іншої сім'ї за останні 12 міс.",
                 "🔌 Прийняття інвайту: закрийте старі платіжні профілі (pay.google.com) та увімкніть VPN країни сім'ї.",
                 "⚠️ Самостійний вихід із сімейної групи анулює гарантію (30 днів).",
             ],
@@ -840,19 +841,39 @@ def get_product_info(prod_key: str, lang: str = "ru") -> dict | None:
 
     cfg = get_live_pricing_config()
     rates = get_market_rates_cache()
-    if cfg.get("enabled") and not is_test_prices_active():
-        if item.get("type") == "stars":
-            quote = compute_live_stars_quote(int(item.get("quantity") or 50))
-            item["amount"] = quote["amount"]
-            item["crypto_rub"] = quote["crypto_rub"]
-            item["usdt"] = quote["usdt"]
-            item["live_quote"] = quote
-        elif not item.get("crypto_only") and float(item.get("amount") or 0) > 0:
-            usd_rub = max(float(rates.get("usd_rub") or FALLBACK_USD_RUB), 10.0)
-            scale = usd_rub / max(float(FALLBACK_USD_RUB), 10.0)
-            dyn_rub = int(math.ceil(float(item["amount"]) * scale))
-            item["amount"] = dyn_rub
-            item["crypto_rub"] = dyn_rub
+    usd_rub = max(float(rates.get("usd_rub") or FALLBACK_USD_RUB), 10.0)
+    manual_ov = get_price_overrides().get(prod_key)
+
+    if not is_test_prices_active():
+        if manual_ov:
+            item["is_manual_price"] = True
+            if manual_ov.get("rub") is not None and not item.get("crypto_only"):
+                rub_val = max(1, int(round(float(manual_ov["rub"]))))
+                item["amount"] = rub_val
+                item["crypto_rub"] = rub_val
+                if manual_ov.get("usdt") is not None:
+                    item["usdt"] = round(float(manual_ov["usdt"]), 2)
+                else:
+                    item["usdt"] = round(rub_val / usd_rub, 2)
+            elif manual_ov.get("usdt") is not None:
+                usdt_val = round(float(manual_ov["usdt"]), 2)
+                item["usdt"] = usdt_val
+                if not item.get("crypto_only"):
+                    dyn_rub = int(math.ceil(usdt_val * usd_rub))
+                    item["amount"] = dyn_rub
+                    item["crypto_rub"] = dyn_rub
+        elif cfg.get("enabled"):
+            if item.get("type") == "stars":
+                quote = compute_live_stars_quote(int(item.get("quantity") or 50))
+                item["amount"] = quote["amount"]
+                item["crypto_rub"] = quote["crypto_rub"]
+                item["usdt"] = quote["usdt"]
+                item["live_quote"] = quote
+            elif not item.get("crypto_only") and float(item.get("amount") or 0) > 0:
+                scale = usd_rub / max(float(FALLBACK_USD_RUB), 10.0)
+                dyn_rub = int(math.ceil(float(item["amount"]) * scale))
+                item["amount"] = dyn_rub
+                item["crypto_rub"] = dyn_rub
 
     if is_test_prices_active():
         test_lbl = "TEST" if l == "en" else ("PRUEBA" if l == "es" else "ТЕСТ")

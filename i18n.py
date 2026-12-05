@@ -179,8 +179,8 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "stars_section_text": (
             "<b>⭐ Telegram Stars & Premium</b>\n\n"
-            "<blockquote>⭐ Stars — <b>Автовыдача (1–3 мин)</b>\n"
-            "💎 Premium — <b>Полуавтомат (при оплате СБП — в течение 24 часов)</b></blockquote>\n\n"
+            "<blockquote>⭐ Stars - <b>Автовыдача (1–3 мин)</b>\n"
+            "💎 Premium - <b>Полуавтомат (при оплате СБП - в течение 24 часов)</b></blockquote>\n\n"
             "Выберите категорию 👇"
         ),
         "stars_menu_edit": "<b>⭐ Магазин Telegram Stars & Premium</b>\n\nВыберите категорию 👇",
@@ -195,7 +195,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_pack_btn": "⭐ {qty} звёзд",
         "prem_pack_title": (
             "<b>💎 Выберите срок Telegram Premium</b>\n\n"
-            "<blockquote>⏳ <b>Полуавтомат:</b> при оплате СБП выдача в течение <b>24 часов</b>, криптой — 5–20 мин.</blockquote>"
+            "<blockquote>⏳ <b>Полуавтомат:</b> при оплате СБП выдача в течение <b>24 часов</b>, криптой - 5–20 мин.</blockquote>"
         ),
         "prem_pack_btn": "💎 {months} мес.",
 
@@ -210,7 +210,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
-            "<blockquote>⏳ <b>Полуавтомат (5–20 мин)</b> · Только интернет · Global (199 стран) — только крипта\n"
+            "<blockquote>⏳ <b>Полуавтомат (5–20 мин)</b> · Только интернет · Global (199 стран) - только крипта\n"
             "📱 Проверьте поддержку eSIM на телефоне перед заказом (<code>*#06#</code> → должен быть <b>EID</b>)</blockquote>\n\n"
             "Выберите направление 👇"
         ),
@@ -219,13 +219,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "esim_all_countries": "🔙 Все страны eSIM",
         "esim_note_crypto": "⚠️ <b>Только крипта</b> (CryptoBot / xRocket / USDT / GRAM).",
         "esim_note_all": "💳 Доступна оплата СБП и криптовалютой.",
-        "esim_country_plans": "{name} — тарифы eSIM",
+        "esim_country_plans": "{name} - тарифы eSIM",
         "esim_choose_plan": "Выберите пакет 👇",
 
         "subs_section_text": (
             "<b>🎬 Подписки (1 месяц)</b>\n\n"
             "<blockquote>⏳ Полуавтомат · Оплата СБП и криптой\n"
-            "📖 Подробные условия, график и гайд подключения — в карточке каждого сервиса.</blockquote>\n\n"
+            "📖 Подробные условия, график и гайд подключения - в карточке каждого сервиса.</blockquote>\n\n"
             "Выберите сервис 👇"
         ),
         "sub_yt_btn": "▶️ YouTube",
@@ -253,12 +253,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_recipient": "👤 <b>Получатель:</b>",
         "lbl_details": "📝 <b>Данные:</b>",
         "gateways_unavailable": "<i>Платёжные шлюзы временно недоступны.</i>",
-        "pay_btn_sbp": "🇷🇺 СБП — {amt} ₽ (+{pct}%)",
-        "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
-        "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
-        "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
-        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} GRAM (+7%)",
+        "pay_btn_sbp": "🇷🇺 СБП - {amt} ₽ (+{pct}%)",
+        "pay_btn_cbot": "💎 CryptoBot - {amt:.2f} USDT (+{pct}%)",
+        "pay_btn_xrocket": "🚀 xRocket Pay - {amt:.2f} USDT (+{pct}%)",
+        "pay_btn_usdt": "🟢 USDT (TON) - {amt:.2f} USDT (0%)",
+        "pay_btn_ton": "💎 GRAM (TON) - ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) - ~{amt} GRAM (+7%)",
         "method_sbp": "🇷🇺 СБП",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
@@ -268,7 +268,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "method_default": "Оплата",
 
         "verify_human_title": "🛡 <b>Проверка на человека</b>",
-        "verify_human_desc": "Нажмите кнопку ниже — откроется мини-окно, которое проверит вас автоматически за 2 секунды и сразу выдаст счёт.",
+        "verify_human_desc": "Нажмите кнопку ниже - откроется мини-окно, которое проверит вас автоматически за 2 секунды и сразу выдаст счёт.",
         "verify_human_btn": "🛡 Пройти проверку (авто · 2 сек)",
         "verify_back_methods": "⬅️ Назад к способам оплаты",
         "verify_auto_toast": "🛡 Выполняется авто-проверка...",
@@ -282,15 +282,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_chk_cbot": "🔄 Проверить CryptoBot",
         "checkout_pay_xr": "🚀 Оплатить через xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Проверить xRocket",
-        "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_ton": "💎 GRAM (TON) — {amt} GRAM (QR)",
-        "checkout_ton_gram": "💎 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_usdt": "🟢 USDT (TON) - {amt} USDT (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) - {amt} GRAM (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) - {amt} GRAM (QR)",
         "btn_switch_pay": "💳 Другой способ оплаты",
         "btn_cancel_order": "❌ Отменить заказ",
 
         "ton_menu_title": "<b>👛 Прямая оплата в сети TON (Заказ <code>#{order_id}</code>)</b>\n\nВыберите монету для перевода 👇",
         "ton_stale": "❌ Реквизиты устарели, создайте заказ заново.",
-        "ton_coin_btn": "🪙 {coin} (TON) — {amt} {coin}",
+        "ton_coin_btn": "🪙 {coin} (TON) - {amt} {coin}",
         "ton_qr_caption": (
             "⚡ <b>Оплата заказа <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
             "📸 <b>Отсканируйте индивидуальный QR-код кошельком:</b> сумма и комментарий подставятся сами.\n\n"
@@ -324,10 +324,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_stars_ok": "<b>🎉 Оплата получена! Звёзды доставлены! ⭐</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Получатель:</b> <code>{target}</code></blockquote>",
         "paid_stars_manual": "<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Звёзды будут доставлены администратором в ближайшее время.</blockquote>",
         "paid_prem_sbp_eta": "⏳ В течение 24 часов вам отправят и активируют Telegram Premium.",
-        "paid_prem_crypto_eta": "⏳ Администратор активирует Telegram Premium (криптой 5–20 мин, при оплате СБП — в течение 24 часов).",
+        "paid_prem_crypto_eta": "⏳ Администратор активирует Telegram Premium (криптой 5–20 мин, при оплате СБП - в течение 24 часов).",
         "paid_order_accepted": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Получатель:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Оплата получена! Ваш VPN готов!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🔑 <b>Ключ доступа (нажмите, чтобы скопировать):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
-        "paid_vpn_manual": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ доступа VPN будет отправлен в течение 1–5 минут — пока установите приложение по инструкции ниже.</blockquote>\n\n{guide}",
+        "paid_vpn_manual": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ доступа VPN будет отправлен в течение 1–5 минут - пока установите приложение по инструкции ниже.</blockquote>\n\n{guide}",
         "paid_esim_eta": "⏳ Администратор отправит вам QR-код eSIM в течение 5–20 минут.\n💡 Сканируйте QR по Wi-Fi; по прилёте включите «Роуминг данных».",
         "paid_yt_eta": "⏳ Приглашение отправим за 15–60 мин в рабочее время (09:00–19:00 МСК, до 12 ч макс.).\n🌅 Заказы, оплаченные в нерабочее время, оформляются утром.",
         "paid_sub_eta": "⏳ Администратор активирует подписку (обычно 1–15 мин, до 4 часов) и напишет вам.",
@@ -364,7 +364,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "sell_bad_wallet": "❌ Неверный формат адреса TON.\nАдрес должен начинаться с <code>UQ</code> или <code>EQ</code> (ровно 48 символов).",
         "sell_share_contact_btn": "📱 Поделиться контактом для проверки",
-        "sell_share_contact_text": "<b>🛡 Проверка безопасности</b>\n\n<blockquote>Нажмите кнопку «📱 Поделиться контактом» ниже — номер нужен для защиты от фрода перед отправкой инвойса звёзд.</blockquote>",
+        "sell_share_contact_text": "<b>🛡 Проверка безопасности</b>\n\n<blockquote>Нажмите кнопку «📱 Поделиться контактом» ниже - номер нужен для защиты от фрода перед отправкой инвойса звёзд.</blockquote>",
         "sell_bad_contact": "❌ Нужно поделиться именно своим контактом через кнопку!",
         "sell_invoice_sent": "✅ Контакт подтверждён! Отправляю счёт для списания звёзд 👇",
         "sell_invoice_title": "Продажа {qty} Telegram Stars",
@@ -431,7 +431,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "support_text": (
             "<b>🛟 Поддержка и документы GumStars</b>\n\n"
-            "<blockquote>Опишите вашу проблему или номер заказа прямо в этот чат — сообщение попадёт администратору.\n\n"
+            "<blockquote>Опишите вашу проблему или номер заказа прямо в этот чат - сообщение попадёт администратору.\n\n"
             "👤 <b>Telegram:</b> @bull9bull\n"
             "📧 <b>Почта:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
@@ -527,8 +527,8 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "stars_section_text": (
             "<b>⭐ Telegram Stars & Premium</b>\n\n"
-            "<blockquote>⭐ Stars — <b>Auto-delivery (1–3 min)</b>\n"
-            "💎 Premium — <b>Semi-auto (crypto 5–20 min, SBP up to 24h)</b></blockquote>\n\n"
+            "<blockquote>⭐ Stars - <b>Auto-delivery (1–3 min)</b>\n"
+            "💎 Premium - <b>Semi-auto (crypto 5–20 min, SBP up to 24h)</b></blockquote>\n\n"
             "Select a category 👇"
         ),
         "stars_menu_edit": "<b>⭐ Telegram Stars & Premium Shop</b>\n\nSelect a category 👇",
@@ -558,7 +558,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
-            "<blockquote>⏳ <b>Semi-auto (5–20 min)</b> · Data only · Global (199 countries) — crypto only\n"
+            "<blockquote>⏳ <b>Semi-auto (5–20 min)</b> · Data only · Global (199 countries) - crypto only\n"
             "📱 Check eSIM support before ordering (dial <code>*#06#</code> → look for <b>EID</b>)</blockquote>\n\n"
             "Select a destination 👇"
         ),
@@ -567,7 +567,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "esim_all_countries": "🔙 All eSIM countries",
         "esim_note_crypto": "⚠️ <b>Crypto only</b> (CryptoBot / xRocket / USDT / GRAM).",
         "esim_note_all": "💳 Russian SBP and crypto accepted.",
-        "esim_country_plans": "{name} — eSIM plans",
+        "esim_country_plans": "{name} - eSIM plans",
         "esim_choose_plan": "Select a plan 👇",
 
         "subs_section_text": (
@@ -601,12 +601,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_recipient": "👤 <b>Recipient:</b>",
         "lbl_details": "📝 <b>Details:</b>",
         "gateways_unavailable": "<i>Payment gateways are temporarily unavailable.</i>",
-        "pay_btn_sbp": "🇷🇺 SBP (RU) — {amt} ₽ (+{pct}%)",
-        "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
-        "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
-        "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
-        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} GRAM (+7%)",
+        "pay_btn_sbp": "🇷🇺 SBP (RU) - {amt} ₽ (+{pct}%)",
+        "pay_btn_cbot": "💎 CryptoBot - {amt:.2f} USDT (+{pct}%)",
+        "pay_btn_xrocket": "🚀 xRocket Pay - {amt:.2f} USDT (+{pct}%)",
+        "pay_btn_usdt": "🟢 USDT (TON) - {amt:.2f} USDT (0%)",
+        "pay_btn_ton": "💎 GRAM (TON) - ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) - ~{amt} GRAM (+7%)",
         "method_sbp": "🇷🇺 SBP",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
@@ -630,15 +630,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_chk_cbot": "🔄 Check CryptoBot",
         "checkout_pay_xr": "🚀 Pay via xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Check xRocket",
-        "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_ton": "💎 GRAM (TON) — {amt} GRAM (QR)",
-        "checkout_ton_gram": "💎 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_usdt": "🟢 USDT (TON) - {amt} USDT (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) - {amt} GRAM (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) - {amt} GRAM (QR)",
         "btn_switch_pay": "💳 Other payment method",
         "btn_cancel_order": "❌ Cancel order",
 
         "ton_menu_title": "<b>👛 Direct TON Transfer (Order <code>#{order_id}</code>)</b>\n\nSelect a coin 👇",
         "ton_stale": "❌ Payment details expired, please create a new order.",
-        "ton_coin_btn": "🪙 {coin} (TON) — {amt} {coin}",
+        "ton_coin_btn": "🪙 {coin} (TON) - {amt} {coin}",
         "ton_qr_caption": (
             "⚡ <b>Order <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
             "📸 <b>Scan the personal QR code with your wallet:</b> amount and memo will prefill automatically.\n\n"
@@ -675,7 +675,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_prem_crypto_eta": "⏳ Admin will activate Telegram Premium (crypto 5–20 min, SBP within 24 hours).",
         "paid_order_accepted": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🎯 <b>Recipient:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Payment received! Your VPN is ready!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🔑 <b>Access key (tap to copy):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
-        "paid_vpn_manual": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ Your VPN key will arrive in 1–5 min — meanwhile install the app using the guide below.</blockquote>\n\n{guide}",
+        "paid_vpn_manual": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ Your VPN key will arrive in 1–5 min - meanwhile install the app using the guide below.</blockquote>\n\n{guide}",
         "paid_esim_eta": "⏳ An admin will send your eSIM QR code within 5–20 minutes.\n💡 Scan the QR on Wi-Fi and enable «Data Roaming» upon arrival.",
         "paid_yt_eta": "⏳ Invite will be sent in 15–60 min during business hours (09:00–19:00 MSK / UTC+3, up to 12h max).\n🌅 Off-hours orders are fulfilled in the morning.",
         "paid_sub_eta": "⏳ Admin will activate your subscription (usually 1–15 min, up to 4 hours) and message you.",
@@ -712,7 +712,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "sell_bad_wallet": "❌ Invalid TON address.\nAddress must start with <code>UQ</code> or <code>EQ</code> (48 chars).",
         "sell_share_contact_btn": "📱 Share Contact to Verify",
-        "sell_share_contact_text": "<b>🛡 Security Check</b>\n\n<blockquote>Tap «📱 Share Contact» below — needed for anti-fraud protection before sending the Stars invoice.</blockquote>",
+        "sell_share_contact_text": "<b>🛡 Security Check</b>\n\n<blockquote>Tap «📱 Share Contact» below - needed for anti-fraud protection before sending the Stars invoice.</blockquote>",
         "sell_bad_contact": "❌ Please share your own contact using the button!",
         "sell_invoice_sent": "✅ Contact verified! Sending Stars invoice 👇",
         "sell_invoice_title": "Sell {qty} Telegram Stars",
@@ -778,16 +778,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "withdraw_ok": "✅ Withdrawal request for <b>{amt} ⭐</b> sent to admin!",
 
         "support_text": (
-            "<b>🛟 Support & Docs — GumStars</b>\n\n"
-            "<blockquote>Describe your issue or order ID right here in chat — your message goes straight to an admin.\n\n"
+            "<b>🛟 Support & Docs - GumStars</b>\n\n"
+            "<blockquote>Describe your issue or order ID right here in chat - your message goes straight to an admin.\n\n"
             "👤 <b>Telegram:</b> @bull9bull\n"
             "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
         "contacts_text": (
-            "<b>⚙️ Docs & Contacts — GumStars</b>\n\n"
+            "<b>⚙️ Docs & Contacts - GumStars</b>\n\n"
             "<blockquote>👤 Telegram: @bull9bull\n📧 Email: <code>gumsupport@gmail.com</code></blockquote>"
         ),
-        "docs_title": "📑 <b>Terms, Documents & Refund Policy — GumStars</b>",
+        "docs_title": "📑 <b>Terms, Documents & Refund Policy - GumStars</b>",
         "support_sent": "✅ Message sent to support!",
 
         "api_open_from_bot": "Open the store via /start in the Telegram bot",
@@ -875,8 +875,8 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "stars_section_text": (
             "<b>⭐ Telegram Stars & Premium</b>\n\n"
-            "<blockquote>⭐ Stars — <b>Entrega automática (1–3 min)</b>\n"
-            "💎 Premium — <b>Semiautomático (cripto 5–20 min, SBP hasta 24h)</b></blockquote>\n\n"
+            "<blockquote>⭐ Stars - <b>Entrega automática (1–3 min)</b>\n"
+            "💎 Premium - <b>Semiautomático (cripto 5–20 min, SBP hasta 24h)</b></blockquote>\n\n"
             "Elige una categoría 👇"
         ),
         "stars_menu_edit": "<b>⭐ Tienda Telegram Stars & Premium</b>\n\nElige una categoría 👇",
@@ -906,7 +906,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
-            "<blockquote>⏳ <b>Semiautomático (5–20 min)</b> · Solo datos · Global (199 países) — solo cripto\n"
+            "<blockquote>⏳ <b>Semiautomático (5–20 min)</b> · Solo datos · Global (199 países) - solo cripto\n"
             "📱 Verifica soporte eSIM en tu teléfono (<code>*#06#</code> → debe mostrar <b>EID</b>)</blockquote>\n\n"
             "Elige destino 👇"
         ),
@@ -915,7 +915,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "esim_all_countries": "🔙 Todos los países eSIM",
         "esim_note_crypto": "⚠️ <b>Solo cripto</b> (CryptoBot / xRocket / USDT / GRAM).",
         "esim_note_all": "💳 Pago con SBP (bancos RU) y criptomonedas.",
-        "esim_country_plans": "{name} — planes eSIM",
+        "esim_country_plans": "{name} - planes eSIM",
         "esim_choose_plan": "Elige un paquete 👇",
 
         "subs_section_text": (
@@ -949,12 +949,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_recipient": "👤 <b>Destinatario:</b>",
         "lbl_details": "📝 <b>Datos:</b>",
         "gateways_unavailable": "<i>Pasarelas de pago temporalmente no disponibles.</i>",
-        "pay_btn_sbp": "🇷🇺 SBP (RU) — {amt} ₽ (+{pct}%)",
-        "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
-        "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
-        "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
-        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} GRAM (+7%)",
+        "pay_btn_sbp": "🇷🇺 SBP (RU) - {amt} ₽ (+{pct}%)",
+        "pay_btn_cbot": "💎 CryptoBot - {amt:.2f} USDT (+{pct}%)",
+        "pay_btn_xrocket": "🚀 xRocket Pay - {amt:.2f} USDT (+{pct}%)",
+        "pay_btn_usdt": "🟢 USDT (TON) - {amt:.2f} USDT (0%)",
+        "pay_btn_ton": "💎 GRAM (TON) - ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) - ~{amt} GRAM (+7%)",
         "method_sbp": "🇷🇺 SBP",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
@@ -978,15 +978,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_chk_cbot": "🔄 Verificar CryptoBot",
         "checkout_pay_xr": "🚀 Pagar con xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Verificar xRocket",
-        "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_ton": "💎 GRAM (TON) — {amt} GRAM (QR)",
-        "checkout_ton_gram": "💎 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_usdt": "🟢 USDT (TON) - {amt} USDT (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) - {amt} GRAM (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) - {amt} GRAM (QR)",
         "btn_switch_pay": "💳 Otro método de pago",
         "btn_cancel_order": "❌ Cancelar pedido",
 
         "ton_menu_title": "<b>👛 Pago directo en red TON (Pedido <code>#{order_id}</code>)</b>\n\nElige moneda 👇",
         "ton_stale": "❌ Datos expirados, crea un pedido nuevo.",
-        "ton_coin_btn": "🪙 {coin} (TON) — {amt} {coin}",
+        "ton_coin_btn": "🪙 {coin} (TON) - {amt} {coin}",
         "ton_qr_caption": (
             "⚡ <b>Pago del pedido <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
             "📸 <b>Escanea este QR con tu wallet:</b> el importe y el MEMO se rellenarán solos.\n\n"
@@ -1023,7 +1023,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_prem_crypto_eta": "⏳ El admin activará Telegram Premium (5–20 min con cripto, hasta 24h con SBP).",
         "paid_order_accepted": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🎯 <b>Destinatario:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 ¡Pago recibido! ¡Tu VPN está listo!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🔑 <b>Clave de acceso (toca para copiar):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
-        "paid_vpn_manual": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Tu clave VPN llegará en 1–5 min — instala la app con esta guía.</blockquote>\n\n{guide}",
+        "paid_vpn_manual": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Tu clave VPN llegará en 1–5 min - instala la app con esta guía.</blockquote>\n\n{guide}",
         "paid_esim_eta": "⏳ Un admin enviará tu código QR eSIM en 5–20 minutos.\n💡 Escanea el QR con Wi-Fi y activa «Itinerancia de datos» al llegar.",
         "paid_yt_eta": "⏳ La invitación se envía en 15–60 min (09:00–19:00 MSK / UTC+3, máx. 12h).\n🌅 Los pedidos fuera de horario se atienden por la mañana.",
         "paid_sub_eta": "⏳ El admin activará tu suscripción (1–15 min, máx. 4h) y te escribirá.",
@@ -1127,7 +1127,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "support_text": (
             "<b>🛟 Soporte y documentos GumStars</b>\n\n"
-            "<blockquote>Describe tu problema o número de pedido aquí — tu mensaje llegará al administrador.\n\n"
+            "<blockquote>Describe tu problema o número de pedido aquí - tu mensaje llegará al administrador.\n\n"
             "👤 <b>Telegram:</b> @bull9bull\n"
             "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
@@ -1135,7 +1135,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>⚙️ Documentos y contacto GumStars</b>\n\n"
             "<blockquote>👤 Telegram: @bull9bull\n📧 Email: <code>gumsupport@gmail.com</code></blockquote>"
         ),
-        "docs_title": "📑 <b>Oferta pública, documentos y reembolsos — GumStars</b>",
+        "docs_title": "📑 <b>Oferta pública, documentos y reembolsos - GumStars</b>",
         "support_sent": "✅ ¡Mensaje enviado a soporte!",
 
         "api_open_from_bot": "Abre la tienda desde /start en el bot de Telegram",
@@ -1223,8 +1223,8 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "stars_section_text": (
             "<b>⭐ Telegram Stars & Premium</b>\n\n"
-            "<blockquote>⭐ Stars — <b>Автовидача (1–3 хв)</b>\n"
-            "💎 Premium — <b>Напівавтомат (СБП до 24 год, крипта 5–20 хв)</b></blockquote>\n\n"
+            "<blockquote>⭐ Stars - <b>Автовидача (1–3 хв)</b>\n"
+            "💎 Premium - <b>Напівавтомат (СБП до 24 год, крипта 5–20 хв)</b></blockquote>\n\n"
             "Оберіть категорію 👇"
         ),
         "stars_menu_edit": "<b>⭐ Магазин Telegram Stars & Premium</b>\n\nОберіть категорію 👇",
@@ -1239,7 +1239,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_pack_btn": "⭐ {qty} зірок",
         "prem_pack_title": (
             "<b>💎 Оберіть термін Telegram Premium</b>\n\n"
-            "<blockquote>⏳ <b>Напівавтомат:</b> при оплаті СБП видача протягом <b>24 годин</b>, криптою — 5–20 хв.</blockquote>"
+            "<blockquote>⏳ <b>Напівавтомат:</b> при оплаті СБП видача протягом <b>24 годин</b>, криптою - 5–20 хв.</blockquote>"
         ),
         "prem_pack_btn": "💎 {months} міс.",
 
@@ -1254,7 +1254,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
-            "<blockquote>⏳ <b>Напівавтомат (5–20 хв)</b> · Лише інтернет · Global (199 країн) — лише крипта\n"
+            "<blockquote>⏳ <b>Напівавтомат (5–20 хв)</b> · Лише інтернет · Global (199 країн) - лише крипта\n"
             "📱 Перевірте підтримку eSIM перед замовленням (<code>*#06#</code> → має бути <b>EID</b>)</blockquote>\n\n"
             "Оберіть напрямок 👇"
         ),
@@ -1263,13 +1263,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "esim_all_countries": "🔙 Усі країни eSIM",
         "esim_note_crypto": "⚠️ <b>Лише крипта</b> (CryptoBot / xRocket / USDT / GRAM).",
         "esim_note_all": "💳 Доступна оплата СБП та криптовалютою.",
-        "esim_country_plans": "{name} — тарифи eSIM",
+        "esim_country_plans": "{name} - тарифи eSIM",
         "esim_choose_plan": "Оберіть пакет 👇",
 
         "subs_section_text": (
             "<b>🎬 Підписки (1 місяць)</b>\n\n"
             "<blockquote>⏳ Напівавтомат · Оплата СБП та криптою\n"
-            "📖 Детальні умови, графік і гайд підключення — у картці кожного сервісу.</blockquote>\n\n"
+            "📖 Детальні умови, графік і гайд підключення - у картці кожного сервісу.</blockquote>\n\n"
             "Оберіть сервіс 👇"
         ),
         "sub_yt_btn": "▶️ YouTube",
@@ -1297,12 +1297,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_recipient": "👤 <b>Отримувач:</b>",
         "lbl_details": "📝 <b>Дані:</b>",
         "gateways_unavailable": "<i>Платіжні шлюзи тимчасово недоступні.</i>",
-        "pay_btn_sbp": "🇷🇺 СБП — {amt} ₽ (+{pct}%)",
-        "pay_btn_cbot": "💎 CryptoBot — {amt:.2f} USDT (+{pct}%)",
-        "pay_btn_xrocket": "🚀 xRocket Pay — {amt:.2f} USDT (+{pct}%)",
-        "pay_btn_usdt": "🟢 USDT (TON) — {amt:.2f} USDT (0%)",
-        "pay_btn_ton": "💎 GRAM (TON) — ~{amt:.2f} GRAM (+7%)",
-        "pay_btn_gram": "💎 GRAM (TON) — ~{amt} GRAM (+7%)",
+        "pay_btn_sbp": "🇷🇺 СБП - {amt} ₽ (+{pct}%)",
+        "pay_btn_cbot": "💎 CryptoBot - {amt:.2f} USDT (+{pct}%)",
+        "pay_btn_xrocket": "🚀 xRocket Pay - {amt:.2f} USDT (+{pct}%)",
+        "pay_btn_usdt": "🟢 USDT (TON) - {amt:.2f} USDT (0%)",
+        "pay_btn_ton": "💎 GRAM (TON) - ~{amt:.2f} GRAM (+7%)",
+        "pay_btn_gram": "💎 GRAM (TON) - ~{amt} GRAM (+7%)",
         "method_sbp": "🇷🇺 СБП",
         "method_cbot": "💎 CryptoBot (+{pct}%)",
         "method_xr": "🚀 xRocket Pay (+{pct}%)",
@@ -1312,7 +1312,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "method_default": "Оплата",
 
         "verify_human_title": "🛡 <b>Перевірка на людину</b>",
-        "verify_human_desc": "Натисніть кнопку нижче — відкриється міні-вікно, яке автоматично перевірить вас за 2 секунди і надішле рахунок.",
+        "verify_human_desc": "Натисніть кнопку нижче - відкриється міні-вікно, яке автоматично перевірить вас за 2 секунди і надішле рахунок.",
         "verify_human_btn": "🛡 Пройти перевірку (авто · 2 сек)",
         "verify_back_methods": "⬅️ Назад до способів оплати",
         "verify_auto_toast": "🛡 Виконується авто-перевірка...",
@@ -1326,15 +1326,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "checkout_chk_cbot": "🔄 Перевірити CryptoBot",
         "checkout_pay_xr": "🚀 Сплатити через xRocket ({amt} USDT)",
         "checkout_chk_xr": "🔄 Перевірити xRocket",
-        "checkout_ton_usdt": "🟢 USDT (TON) — {amt} USDT (QR)",
-        "checkout_ton_ton": "💎 GRAM (TON) — {amt} GRAM (QR)",
-        "checkout_ton_gram": "💎 GRAM (TON) — {amt} GRAM (QR)",
+        "checkout_ton_usdt": "🟢 USDT (TON) - {amt} USDT (QR)",
+        "checkout_ton_ton": "💎 GRAM (TON) - {amt} GRAM (QR)",
+        "checkout_ton_gram": "💎 GRAM (TON) - {amt} GRAM (QR)",
         "btn_switch_pay": "💳 Інший спосіб оплати",
         "btn_cancel_order": "❌ Скасувати замовлення",
 
         "ton_menu_title": "<b>👛 Пряма оплата в мережі TON (Замовлення <code>#{order_id}</code>)</b>\n\nОберіть монету 👇",
         "ton_stale": "❌ Реквізити застаріли, створіть замовлення заново.",
-        "ton_coin_btn": "🪙 {coin} (TON) — {amt} {coin}",
+        "ton_coin_btn": "🪙 {coin} (TON) - {amt} {coin}",
         "ton_qr_caption": (
             "⚡ <b>Оплата замовлення <code>#{order_id}</code> · {coin} (TON)</b>\n\n"
             "📸 <b>Відскануйте індивідуальний QR-код гаманцем:</b> сума та коментар підставляться самі.\n\n"
@@ -1368,10 +1368,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_stars_ok": "<b>🎉 Оплату отримано! Зірки доставлено! ⭐</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Отримувач:</b> <code>{target}</code></blockquote>",
         "paid_stars_manual": "<b>✅ Оплату отримано!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Зірки будуть доставлені адміністратором найближчим часом.</blockquote>",
         "paid_prem_sbp_eta": "⏳ Протягом 24 годин вам надішлють та активують Telegram Premium.",
-        "paid_prem_crypto_eta": "⏳ Адміністратор активує Telegram Premium (криптою 5–20 хв, при оплаті СБП — до 24 годин).",
+        "paid_prem_crypto_eta": "⏳ Адміністратор активує Telegram Premium (криптою 5–20 хв, при оплаті СБП - до 24 годин).",
         "paid_order_accepted": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Отримувач:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Оплату отримано! Ваш VPN готовий!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🔑 <b>Ключ доступу (натисніть, щоб скопіювати):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
-        "paid_vpn_manual": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ VPN буде надіслано за 1–5 хв — поки встановіть додаток за інструкцією нижче.</blockquote>\n\n{guide}",
+        "paid_vpn_manual": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ VPN буде надіслано за 1–5 хв - поки встановіть додаток за інструкцією нижче.</blockquote>\n\n{guide}",
         "paid_esim_eta": "⏳ Адміністратор надішле вам QR-код eSIM протягом 5–20 хвилин.\n💡 Скануйте QR по Wi-Fi; після прильоту увімкніть «Роумінг даних».",
         "paid_yt_eta": "⏳ Запрошення надішлемо за 15–60 хв у робочий час (09:00–19:00 МСК / UTC+3, до 12 год макс.).\n🌅 Замовлення поза графіком оформлюються вранці.",
         "paid_sub_eta": "⏳ Адміністратор активує підписку (зазвичай 1–15 хв, до 4 годин) та напише вам.",
@@ -1408,7 +1408,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "sell_bad_wallet": "❌ Невірний формат адреси TON.\nАдреса має починатися з <code>UQ</code> або <code>EQ</code> (48 символів).",
         "sell_share_contact_btn": "📱 Поділитися контактом для перевірки",
-        "sell_share_contact_text": "<b>🛡 Перевірка безпеки</b>\n\n<blockquote>Натисніть кнопку «📱 Поділитися контактом» нижче — номер потрібен для захисту від фрода перед відправкою інвойсу.</blockquote>",
+        "sell_share_contact_text": "<b>🛡 Перевірка безпеки</b>\n\n<blockquote>Натисніть кнопку «📱 Поділитися контактом» нижче - номер потрібен для захисту від фрода перед відправкою інвойсу.</blockquote>",
         "sell_bad_contact": "❌ Потрібно поділитися саме своїм контактом через кнопку!",
         "sell_invoice_sent": "✅ Контакт підтверджено! Надсилаю рахунок для списання зірок 👇",
         "sell_invoice_title": "Продаж {qty} Telegram Stars",
@@ -1475,7 +1475,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "support_text": (
             "<b>🛟 Підтримка та документи GumStars</b>\n\n"
-            "<blockquote>Опишіть вашу проблему або номер замовлення прямо в цей чат — повідомлення потрапить адміністратору.\n\n"
+            "<blockquote>Опишіть вашу проблему або номер замовлення прямо в цей чат - повідомлення потрапить адміністратору.\n\n"
             "👤 <b>Telegram:</b> @bull9bull\n"
             "📧 <b>Пошта:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),

@@ -69,10 +69,14 @@ from config import (
     WEBAPP_URL,
     calc_gateway_rub,
     calc_gateway_usdt,
+    clear_price_override,
     get_live_pricing_config,
     get_market_rates_cache,
+    get_price_overrides,
     is_test_prices_active,
+    replace_price_overrides,
     set_live_pricing_config,
+    set_price_override,
     set_runtime_test_mode,
 )
 from db import BotDB
@@ -165,15 +169,38 @@ def sync_live_pricing_from_db():
         logger.debug("sync_live_pricing_from_db skipped: %s", e)
 
 
+def sync_price_overrides_from_db():
+    """Загружает сохранённые админом цены пакетов и разделов из БД."""
+    try:
+        raw = bot_db.get_setting("price_overrides_json", "").strip()
+        if raw:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                replace_price_overrides(parsed)
+    except Exception as e:
+        logger.debug("sync_price_overrides_from_db skipped: %s", e)
+
+
+def _save_price_overrides_to_db():
+    try:
+        bot_db.set_setting(
+            "price_overrides_json",
+            json.dumps(get_price_overrides(), ensure_ascii=False),
+        )
+    except Exception as e:
+        logger.warning("save_price_overrides error: %s", e)
+
+
 sync_live_pricing_from_db()
+sync_price_overrides_from_db()
 
 OFERTA_URL = os.getenv(
     "OFERTA_URL",
-    "https://telegra.ph/Publichnaya-oferta-i-Politika-vozvrata-GumStars-11-30",
+    "https://telegra.ph/Publichnaya-oferta-i-Politika-vozvrata-GumStars-12-05",
 ).strip()
 DOCS_URL = os.getenv(
     "DOCS_URL",
-    "https://telegra.ph/Dokumenty-servisa-i-Politika-konfidencialnosti-GumStars-11-30",
+    "https://telegra.ph/Dokumenty-servisa-i-Politika-konfidencialnosti-GumStars-12-05",
 ).strip()
 
 
@@ -581,7 +608,7 @@ async def set_banner_handler(message: Message):
 
     if len(parts) < 2:
         sections_list = "\n".join(
-            [f"• <code>/banner {k} [ru|en|es|uk]</code> — {v}" for k, v in SECTION_NAMES_RU.items()]
+            [f"• <code>/banner {k} [ru|en|es|uk]</code> - {v}" for k, v in SECTION_NAMES_RU.items()]
         )
         await message.answer(
             "🖼 <b>Установка баннеров разделов из Telegram</b>\n\n"
@@ -658,10 +685,10 @@ async def cmd_set_channel(message: Message, command: CommandObject = None):
             "📢 <b>Обязательная подписка на канал</b>\n\n"
             f"<blockquote>Текущий статус: {cur_status}</blockquote>\n\n"
             "Команды:\n"
-            "• <code>/setchannel @ваш_канал</code> — включить проверку\n"
-            "• <code>/setchannel -1001234567890 https://t.me/+invite</code> — для канала по ID\n"
-            "• <code>/setchannel off</code> — отключить проверку\n"
-            "• <code>/channel</code> — проверить права бота в канале",
+            "• <code>/setchannel @ваш_канал</code> - включить проверку\n"
+            "• <code>/setchannel -1001234567890 https://t.me/+invite</code> - для канала по ID\n"
+            "• <code>/setchannel off</code> - отключить проверку\n"
+            "• <code>/channel</code> - проверить права бота в канале",
             parse_mode="HTML",
         )
         return
@@ -730,7 +757,7 @@ async def cmd_channel_status(message: Message):
     await message.answer(
         "📢 <b>Статус проверки подписки</b>\n\n"
         f"<blockquote>• Канал: <code>{html.escape(ch_id)}</code>\n"
-        f"• Ссылка: {html.escape(ch_url or '—')}\n"
+        f"• Ссылка: {html.escape(ch_url or '-')}\n"
         f"• Права бота: {perm_txt}</blockquote>",
         parse_mode="HTML",
     )
@@ -797,11 +824,17 @@ def _format_live_rates_report() -> str:
     pack_lines = []
     for qty in (50, 100, 150, 250, 500, 1000, 2500):
         q = compute_live_stars_quote(qty)
-        sbp_tot = calc_gateway_rub(q["amount"], "coinso")
-        cbot_tot = calc_gateway_usdt(q["usdt"], "cryptobot")
+        pinfo = get_product_info(f"prod_stars_{qty}", "ru") or q
+        eff_rub = int(round(float(pinfo.get("amount") or q["amount"])))
+        eff_usdt = float(pinfo.get("usdt") or q["usdt"])
+        eff_gram = float(pinfo.get("gram_est") or q["gram_est"])
+        eff_profit = round(eff_rub - float(q["cost_rub"]), 2)
+        man_tag = " [фикс]" if pinfo.get("is_manual_price") else ""
+        sbp_tot = calc_gateway_rub(eff_rub, "coinso")
+        cbot_tot = calc_gateway_usdt(eff_usdt, "cryptobot")
         pack_lines.append(
-            f"• <b>{qty} ⭐</b>: <b>{q['amount']} ₽</b> ({q['usdt']:.2f}$ / ~{_fmt_gram(q['gram_est'])} GRAM) | "
-            f"+<b>{q['profit_rub']:.1f} ₽</b> чистыми | СБП {sbp_tot} ₽ / CB {cbot_tot:.2f}$"
+            f"• <b>{qty} ⭐</b>: <b>{eff_rub} ₽</b>{man_tag} ({eff_usdt:.2f}$ / ~{_fmt_gram(eff_gram)} GRAM) | "
+            f"+<b>{eff_profit:.1f} ₽</b> чистыми | СБП {sbp_tot} ₽ / CB {cbot_tot:.2f}$"
         )
 
     svc_lines = []
@@ -895,6 +928,333 @@ async def cmd_margin_config(message: Message, command: CommandObject = None):
             return
 
     await message.answer("✅ <b>Настройки маржи обновлены!</b>\n\n" + _format_live_rates_report(), parse_mode="HTML")
+
+
+_PRICE_SECTIONS = {
+    "stars": ("⭐ Telegram Stars", "stars"),
+    "premium": ("💎 Telegram Premium", "premium"),
+    "vpn": ("🛡 VPN (Нидерланды)", "vpn"),
+    "subs": ("🎬 Подписки", "subscription"),
+    "esim": ("🌍 eSIM", "esim"),
+}
+
+_SECTION_ALIASES = {
+    "stars": "stars", "star": "stars", "звезды": "stars", "звёзды": "stars", "звезда": "stars",
+    "prem": "premium", "premium": "premium", "прем": "premium", "премиум": "premium",
+    "vpn": "vpn", "впн": "vpn",
+    "sub": "subs", "subs": "subs", "subscription": "subs", "subscriptions": "subs", "подписка": "subs", "подписки": "subs",
+    "esim": "esim", "sim": "esim", "есим": "esim", "сим": "esim",
+}
+
+_ESIM_COUNTRY_ALIASES = {
+    "turkey": "turkey", "tr": "turkey", "турция": "turkey",
+    "china": "china", "cn": "china", "китай": "china",
+    "thailand": "thailand", "th": "thailand", "тай": "thailand", "таиланд": "thailand",
+    "georgia": "georgia", "ge": "georgia", "грузия": "georgia",
+    "vietnam": "vietnam", "vn": "vietnam", "вьетнам": "vietnam",
+    "europe": "europe", "eu": "europe", "европа": "europe",
+    "global": "global", "gl": "global", "глобал": "global",
+}
+
+
+def _short_price_cmd_hint(prod_key: str, meta: dict) -> str:
+    ptype = meta.get("type")
+    if ptype == "stars":
+        return f"stars {meta.get('quantity')}"
+    if ptype == "premium":
+        return f"prem {meta.get('months')}"
+    if ptype == "vpn":
+        return f"vpn {meta.get('months')}"
+    if ptype == "subscription":
+        svc = meta.get("service")
+        return {"youtube": "yt", "spotify": "sp", "netflix": "nf"}.get(svc, prod_key)
+    if ptype == "esim":
+        country = meta.get("country", "")
+        parts = prod_key.split("_")
+        dur = next((p for p in parts if p.endswith("d") and p[:-1].isdigit()), "")
+        return f"esim {country} {dur}".strip()
+    return prod_key
+
+
+def _section_products(sec_key: str) -> list[tuple[str, dict]]:
+    _, target_type = _PRICE_SECTIONS[sec_key]
+    return [(k, v) for k, v in PRICES.items() if v.get("type") == target_type]
+
+
+def _prices_section_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="⭐ Stars", callback_data="prices_sec_stars"),
+                InlineKeyboardButton(text="💎 Premium", callback_data="prices_sec_premium"),
+            ],
+            [
+                InlineKeyboardButton(text="🛡 VPN", callback_data="prices_sec_vpn"),
+                InlineKeyboardButton(text="🎬 Подписки", callback_data="prices_sec_subs"),
+                InlineKeyboardButton(text="🌍 eSIM", callback_data="prices_sec_esim"),
+            ],
+            [InlineKeyboardButton(text="🔄 Сбросить все ручные цены", callback_data="prices_reset_all")],
+        ]
+    )
+
+
+def _format_prices_section_text(sec_key: str | None = None) -> str:
+    overrides = get_price_overrides()
+    if not sec_key or sec_key not in _PRICE_SECTIONS:
+        lines = [
+            "<b>💰 Управление ценами разделов и пакетов</b>\n",
+            f"<blockquote>• Ручных правок активно: <b>{len(overrides)}</b>\n"
+            "• <b>Цена пакета (₽):</b> <code>/price vpn 1 199</code>\n"
+            "• <b>Цена в $:</b> <code>/price esim global 7d 7.5$</code>\n"
+            "• <b>Подписки:</b> <code>/price yt 349</code>, <code>/price sp 450</code>, <code>/price nf 490</code>\n"
+            "• <b>Весь раздел в %:</b> <code>/price vpn +10%</code> или <code>/price esim -5%</code>\n"
+            "• <b>Сброс:</b> <code>/price reset vpn 1</code> | <code>/price reset vpn</code> | <code>/price reset all</code></blockquote>\n\n"
+            "Выберите раздел ниже или введите <code>/prices &lt;раздел&gt;</code>:",
+        ]
+        return "\n".join(lines)
+
+    title, _ = _PRICE_SECTIONS[sec_key]
+    items = _section_products(sec_key)
+    lines = [f"<b>{title} - текущие цены</b>\n"]
+    block = []
+    for k, meta in items:
+        info = get_product_info(k, "ru") or dict(meta)
+        mark = " 🔒[фикс]" if k in overrides else ""
+        if info.get("crypto_only"):
+            price_str = f"<b>${float(info.get('usdt') or 0):.2f}</b>"
+        else:
+            price_str = f"<b>{int(round(float(info.get('amount') or 0)))} ₽</b> (${float(info.get('usdt') or 0):.2f})"
+        hint = _short_price_cmd_hint(k, meta)
+        block.append(f"• {html.escape(info['title'])}: {price_str}{mark}\n  └ <code>/price {hint} НОВАЯ_ЦЕНА</code>")
+    lines.append("<blockquote>" + "\n".join(block) + "</blockquote>")
+    lines.append(f"\n<i>Весь раздел: <code>/price {sec_key} +10%</code> | Сброс: <code>/price reset {sec_key}</code></i>")
+    return "\n".join(lines)
+
+
+def _resolve_product_from_tokens(tokens: list[str]) -> tuple[str | None, list[str]]:
+    if not tokens:
+        return None, []
+    t0 = tokens[0].strip().lower()
+    if t0 in PRICES:
+        return t0, tokens[1:]
+    if t0 in ("yt", "youtube", "ютуб"):
+        return "prod_sub_yt_1", tokens[1:]
+    if t0 in ("sp", "spotify", "спотифай"):
+        return "prod_sub_sp_1", tokens[1:]
+    if t0 in ("nf", "netflix", "нетфликс"):
+        return "prod_sub_nf_1", tokens[1:]
+
+    m_compact = re.fullmatch(r"(stars|star|prem|premium|vpn)(\d+)", t0)
+    if m_compact:
+        pref, num = m_compact.group(1), m_compact.group(2)
+        if pref.startswith("star") and f"prod_stars_{num}" in PRICES:
+            return f"prod_stars_{num}", tokens[1:]
+        if pref.startswith("prem") and f"prod_prem_{num}" in PRICES:
+            return f"prod_prem_{num}", tokens[1:]
+        if pref == "vpn" and f"prod_vpn_{num}" in PRICES:
+            return f"prod_vpn_{num}", tokens[1:]
+
+    sec = _SECTION_ALIASES.get(t0)
+    if sec == "stars" and len(tokens) >= 2 and tokens[1].isdigit():
+        k = f"prod_stars_{tokens[1]}"
+        if k in PRICES:
+            return k, tokens[2:]
+    if sec == "premium" and len(tokens) >= 2 and tokens[1].isdigit():
+        k = f"prod_prem_{tokens[1]}"
+        if k in PRICES:
+            return k, tokens[2:]
+    if sec == "vpn" and len(tokens) >= 2 and tokens[1].isdigit():
+        k = f"prod_vpn_{tokens[1]}"
+        if k in PRICES:
+            return k, tokens[2:]
+    if sec == "subs" and len(tokens) >= 2:
+        sub_tok = tokens[1].lower()
+        if sub_tok in ("yt", "youtube", "ютуб"):
+            return "prod_sub_yt_1", tokens[2:]
+        if sub_tok in ("sp", "spotify", "спотифай"):
+            return "prod_sub_sp_1", tokens[2:]
+        if sub_tok in ("nf", "netflix", "нетфликс"):
+            return "prod_sub_nf_1", tokens[2:]
+    if sec == "esim" and len(tokens) >= 3:
+        c_code = _ESIM_COUNTRY_ALIASES.get(tokens[1].lower())
+        d_raw = tokens[2].lower().rstrip("дd")
+        if c_code and d_raw.isdigit():
+            dur_tag = f"_{d_raw}d_"
+            for k, v in PRICES.items():
+                if v.get("type") == "esim" and v.get("country") == c_code and dur_tag in k:
+                    return k, tokens[3:]
+
+    return None, tokens
+
+
+@rt.message(Command("prices"))
+async def cmd_prices_overview(message: Message, command: CommandObject = None):
+    if not is_admin(message.from_user.id):
+        return
+    await refresh_market_rates()
+    arg = ((command.args or "") if command else "").strip().lower()
+    sec_key = _SECTION_ALIASES.get(arg) if arg else None
+    await message.answer(
+        _format_prices_section_text(sec_key),
+        reply_markup=_prices_section_kb(),
+        parse_mode="HTML",
+    )
+
+
+@rt.callback_query(F.data.startswith("prices_sec_"))
+async def cb_prices_section(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Только для администратора.", show_alert=True)
+        return
+    sec_key = callback.data.replace("prices_sec_", "", 1)
+    await refresh_market_rates()
+    await safe_edit(callback, _format_prices_section_text(sec_key), _prices_section_kb())
+    await callback.answer()
+
+
+@rt.callback_query(F.data == "prices_reset_all")
+async def cb_prices_reset_all(callback: CallbackQuery):
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Только для администратора.", show_alert=True)
+        return
+    clear_price_override(None)
+    _save_price_overrides_to_db()
+    await safe_edit(
+        callback,
+        "✅ <b>Все ручные цены сброшены!</b>\n\n" + _format_prices_section_text(None),
+        _prices_section_kb(),
+    )
+    await callback.answer("Сброшено!")
+
+
+@rt.message(Command("price"))
+async def cmd_set_price(message: Message, command: CommandObject = None):
+    if not is_admin(message.from_user.id):
+        return
+    await refresh_market_rates()
+    raw = (command.args or "").strip() if command else ""
+    parts = raw.split()
+    if not parts:
+        await message.answer(
+            _format_prices_section_text(None),
+            reply_markup=_prices_section_kb(),
+            parse_mode="HTML",
+        )
+        return
+
+    # 1) Сброс цен: /price reset <all|раздел|товар> или /price <товар|раздел> reset
+    if parts[0].lower() in ("reset", "сброс") or parts[-1].lower() in ("reset", "сброс"):
+        target_tokens = parts[1:] if parts[0].lower() in ("reset", "сброс") else parts[:-1]
+        if not target_tokens or target_tokens[0].lower() in ("all", "всё", "все"):
+            clear_price_override(None)
+            _save_price_overrides_to_db()
+            await message.answer("✅ <b>Все ручные цены сброшены к базовому каталогу и лайв-курсу.</b>", parse_mode="HTML")
+            return
+        sec_reset = _SECTION_ALIASES.get(target_tokens[0].lower()) if len(target_tokens) == 1 else None
+        if sec_reset:
+            for k, _ in _section_products(sec_reset):
+                clear_price_override(k)
+            _save_price_overrides_to_db()
+            await message.answer(
+                f"✅ <b>Цены раздела «{_PRICE_SECTIONS[sec_reset][0]}» сброшены к значениям по умолчанию.</b>",
+                parse_mode="HTML",
+            )
+            return
+        prod_k, _ = _resolve_product_from_tokens(target_tokens)
+        if prod_k:
+            clear_price_override(prod_k)
+            _save_price_overrides_to_db()
+            info = get_product_info(prod_k, "ru") or PRICES[prod_k]
+            await message.answer(
+                f"✅ <b>Цена сброшена:</b> {html.escape(info['title'])} "
+                f"(теперь <b>{int(round(float(info.get('amount') or 0)))} ₽</b> / ${float(info.get('usdt') or 0):.2f})",
+                parse_mode="HTML",
+            )
+            return
+        await message.answer("❌ Не найден пакет или раздел для сброса. Посмотрите ключи через <code>/prices</code>.", parse_mode="HTML")
+        return
+
+    # 2) Массовое изменение раздела в %: /price [section] <раздел> <+10% | -5%>
+    sec_tokens = parts[1:] if parts[0].lower() in ("section", "раздел") else parts
+    sec_key = _SECTION_ALIASES.get(sec_tokens[0].lower()) if len(sec_tokens) >= 2 else None
+    if sec_key and sec_tokens[1].endswith("%"):
+        try:
+            pct = float(sec_tokens[1].rstrip("%").replace(",", "."))
+        except ValueError:
+            await message.answer("❌ Укажите процент, например: <code>/price vpn +10%</code> или <code>/price esim -5%</code>", parse_mode="HTML")
+            return
+        factor = 1.0 + pct / 100.0
+        if factor <= 0.05:
+            await message.answer("❌ Слишком большая скидка (ниже -95%).")
+            return
+        updated_lines = []
+        for k, meta in _section_products(sec_key):
+            cur = get_product_info(k, "ru") or dict(meta)
+            if cur.get("crypto_only"):
+                new_usdt = round(max(0.1, float(cur.get("usdt") or 1.0) * factor), 2)
+                set_price_override(k, usdt=new_usdt)
+                updated_lines.append(f"• {html.escape(cur['title'])}: <b>${new_usdt:.2f}</b>")
+            else:
+                new_rub = max(1, int(round(float(cur.get("amount") or 10) * factor)))
+                set_price_override(k, rub=new_rub)
+                updated_lines.append(f"• {html.escape(cur['title'])}: <b>{new_rub} ₽</b>")
+        _save_price_overrides_to_db()
+        await message.answer(
+            f"✅ <b>Цены раздела «{_PRICE_SECTIONS[sec_key][0]}» изменены на {pct:+g}%:</b>\n\n"
+            "<blockquote>" + "\n".join(updated_lines[:20]) + "</blockquote>",
+            parse_mode="HTML",
+        )
+        return
+
+    # 3) Точечная цена конкретного пакета: /price <товар> <цена>
+    prod_key, val_tokens = _resolve_product_from_tokens(parts)
+    if not prod_key or not val_tokens:
+        await message.answer(
+            "❌ Не понял товар или цену.\n\n"
+            "<b>Примеры:</b>\n"
+            "• <code>/price stars 50 85</code>\n"
+            "• <code>/price prem 3 1250</code>\n"
+            "• <code>/price vpn 1 199</code>\n"
+            "• <code>/price yt 349</code> | <code>/price sp 450</code> | <code>/price nf 490</code>\n"
+            "• <code>/price esim turkey 7d 180</code>\n"
+            "• <code>/price esim global 7d 7.5$</code>\n"
+            "• <code>/price vpn +10%</code> (весь раздел)\n"
+            "• <code>/prices</code> (посмотреть все ключи)",
+            parse_mode="HTML",
+        )
+        return
+
+    val_raw = val_tokens[0].strip().lower()
+    is_usd = val_raw.endswith(("$", "usd", "usdt"))
+    num_str = val_raw.rstrip("$usdtrubр ").replace(",", ".")
+    try:
+        num_val = float(num_str)
+    except ValueError:
+        await message.answer("❌ Укажите число, например: <code>199</code> или <code>7.5$</code>", parse_mode="HTML")
+        return
+    if num_val <= 0:
+        await message.answer("❌ Цена должна быть больше 0.")
+        return
+
+    meta = PRICES[prod_key]
+    if meta.get("crypto_only") or is_usd:
+        set_price_override(prod_key, usdt=round(num_val, 2))
+    else:
+        set_price_override(prod_key, rub=int(round(num_val)))
+    _save_price_overrides_to_db()
+
+    updated = get_product_info(prod_key, "ru") or meta
+    if updated.get("crypto_only"):
+        p_txt = f"<b>${float(updated.get('usdt') or 0):.2f}</b>"
+    else:
+        p_txt = f"<b>{int(round(float(updated.get('amount') or 0)))} ₽</b> (${float(updated.get('usdt') or 0):.2f})"
+    await message.answer(
+        f"✅ <b>Цена обновлена!</b>\n\n"
+        f"<blockquote>📦 <b>{html.escape(updated['title'])}</b>\n"
+        f"💰 Новая цена: {p_txt}\n"
+        f"🔄 Сброс: <code>/price reset {prod_key}</code></blockquote>",
+        parse_mode="HTML",
+    )
 
 
 async def send_section(
@@ -1144,7 +1504,7 @@ async def publish_to_reviews_channel(order_id, product_title, buyer, target_user
         f"<b>📦 ЗАКАЗ #{html.escape(str(order_id))}</b>\n\n"
         f"<blockquote>"
         f"📊 <b>Статус:</b> ✅ Оформлен\n"
-        f"👤 <b>Покупатель:</b> {buyer_label} (ID: <code>{getattr(buyer, 'id', '—')}</code>)\n"
+        f"👤 <b>Покупатель:</b> {buyer_label} (ID: <code>{getattr(buyer, 'id', '-')}</code>)\n"
         f"🛍 <b>Товар:</b> {html.escape(str(product_title))}\n"
         f"💰 <b>Сумма:</b> <b>{amount_rub}</b>\n"
         f"🎯 <b>Получатель:</b> <code>{html.escape(str(target_user))}</code>\n"
@@ -1301,7 +1661,7 @@ async def cmd_admin_add_vpn(message: Message, command: CommandObject = None):
             "🛡 <b>Загрузка ключей VPN для автовыдачи</b>\n\n"
             "<blockquote>Формат: <code>/addvpn &lt;1|3|6&gt; vless://...</code>\n"
             "Можно вставить сразу несколько ключей с новой строки.</blockquote>\n\n"
-            f"📦 <b>Текущий остаток:</b> 1 мес — <b>{stock[1]}</b> шт. | 3 мес — <b>{stock[3]}</b> шт. | 6 мес — <b>{stock[6]}</b> шт.",
+            f"📦 <b>Текущий остаток:</b> 1 мес - <b>{stock[1]}</b> шт. | 3 мес - <b>{stock[3]}</b> шт. | 6 мес - <b>{stock[6]}</b> шт.",
             parse_mode="HTML",
         )
         return
@@ -1374,7 +1734,7 @@ async def cmd_admin_testpay(message: Message):
     mode_label = "🧪 Тест-цены ВКЛ" if is_test_prices_active() else "🚀 Боевые цены"
     await message.answer(
         f"<b>🧪 Тест экрана после оплаты ({mode_label})</b>\n\n"
-        "<blockquote>Нажмите любую кнопку ниже — бот симулирует успешную оплату и пришлёт вам оба сообщения как в бою: "
+        "<blockquote>Нажмите любую кнопку ниже - бот симулирует успешную оплату и пришлёт вам оба сообщения как в бою: "
         "уведомление покупателю и карточку администратора (без списания баланса и без публикации в канал отзывов).</blockquote>",
         reply_markup=kb,
         parse_mode="HTML",
@@ -2659,7 +3019,7 @@ async def pick_payment_method_callback(callback: CallbackQuery):
         await _send_or_edit_checkout_ui(callback, callback.from_user, text, kb)
         return
 
-    # Если WEBAPP_URL не задан — выполняем автоматическую задержку-проверку прямо в чате
+    # Если WEBAPP_URL не задан - выполняем автоматическую задержку-проверку прямо в чате
     try:
         await callback.answer(t(lang, "verify_auto_toast"))
     except Exception:
@@ -2690,7 +3050,7 @@ async def complete_draft_verification(
     method_override: str = "",
     lang: str | None = None,
 ) -> dict:
-    """Вызывается Mini App после автоматической 2-секундной проверки — удаляет экран выбора оплаты и присылает счёт в чат."""
+    """Вызывается Mini App после автоматической 2-секундной проверки - удаляет экран выбора оплаты и присылает счёт в чат."""
     eff_lang = normalize_lang(lang or get_effective_lang(int(user_id)), "ru")
     draft = PENDING_DRAFTS.get(draft_id)
     if not draft or int(draft.get("buyer_id") or 0) != int(user_id):
@@ -2813,7 +3173,7 @@ async def present_payment_checkout(
     options = checkout["options"]
     ton_options = checkout["ton_options"]
 
-    # Если выбран USDT (TON) или GRAM (TON) — сразу выдаём индивидуальный QR-код
+    # Если выбран USDT (TON) или GRAM (TON) - сразу выдаём индивидуальный QR-код
     if preferred_method in ("usdt", "ton", "gram"):
         coin = "GRAM" if preferred_method in ("ton", "gram") else "USDT"
         info = ton_options.get(coin) or (ton_options.get("TON") if coin == "GRAM" else None)
@@ -3122,7 +3482,7 @@ async def ton_manual_notify_callback(callback: CallbackQuery):
     pending = PENDING_ORDERS.get(order_id) or {}
     info = (pending.get("ton_options") or {}).get(coin) or {}
     amt = info.get("amount") or meta.get("coin_amount") or "?"
-    memo = info.get("memo") or meta.get("memo_code") or "—"
+    memo = info.get("memo") or meta.get("memo_code") or "-"
     prod_key = pending.get("prod_key") or meta.get("prod_key") or ""
     pinfo = PRICES.get(prod_key, {"title": prod_key})
 
@@ -3139,8 +3499,8 @@ async def ton_manual_notify_callback(callback: CallbackQuery):
         buyer=callback.from_user,
         amount_str=f"{amt} {coin}",
         method=f"Direct {coin} (TON)",
-        status="⏳ Клиент нажал «Я перевёл» — проверьте кошелёк",
-        extra=f"MEMO: {memo} | Данные: {meta.get('details') or pending.get('details') or '—'}",
+        status="⏳ Клиент нажал «Я перевёл» - проверьте кошелёк",
+        extra=f"MEMO: {memo} | Данные: {meta.get('details') or pending.get('details') or '-'}",
         order_id=order_id,
     )
 
@@ -3330,7 +3690,7 @@ async def process_successful_gateway_payment(
                 if is_fulfilled
                 else t(buyer_lang, "paid_stars_manual", title=html.escape(pinfo["title"]))
             )
-        # 2. Telegram Premium (Полуавтомат — админ оформляет вручную, до 24 ч при СБП)
+        # 2. Telegram Premium (Полуавтомат - админ оформляет вручную, до 24 ч при СБП)
         elif ptype == "premium":
             is_fulfilled = False
             is_sbp = ("сбп" in str(provider_display or "").lower()) or ("coinso" in str(provider_display or "").lower())
@@ -3412,7 +3772,7 @@ async def process_successful_gateway_payment(
             if is_fulfilled:
                 extra_str += f" | Автовыдача ключа + гайд (остаток {m_cnt} мес: {rem} шт.)"
             else:
-                extra_str += f" | Гайд отправлен, склад пуст ({m_cnt} мес: 0 шт. — /addvpn)"
+                extra_str += f" | Гайд отправлен, склад пуст ({m_cnt} мес: 0 шт. - /addvpn)"
         amount_display = f"${pinfo.get('usdt', 0):.2f}" if float(pinfo.get("usdt") or 0) > 0 and is_test_order else (
             f"{int(rub_price)} ₽" if rub_price > 0 else f"${pinfo.get('usdt', 0):.2f}"
         )
@@ -3515,7 +3875,7 @@ async def handle_xrocket_webhook(bot_obj: Bot, raw_body: bytes, headers: dict) -
     status = str(data.get("status") or body.get("status") or "").strip().lower()
     is_paid = status in ("paid", "completed", "success")
 
-    # Если секрет вебхука не настроен или не совпал — обязательно перепроверяем статус счёта напрямую по API xRocket!
+    # Если секрет вебхука не настроен или не совпал - обязательно перепроверяем статус счёта напрямую по API xRocket!
     if not sig_ok:
         if not inv_id:
             return 403, {"error": "Invalid signature"}
@@ -3696,8 +4056,8 @@ async def successful_payment_handler(message: Message):
         req = bot_db.get_sell_request(req_id) or {}
         stars_amt = req.get("stars_amount") or payment_info.total_amount
         payout_usdt = req.get("payout_usdt") or round(stars_amt * SELL_STARS_RATE_USDT, 2)
-        wallet = req.get("ton_wallet") or "—"
-        phone = req.get("phone") or "—"
+        wallet = req.get("ton_wallet") or "-"
+        phone = req.get("phone") or "-"
 
         bot_db.add_transaction(
             order_id=req_id,
@@ -3775,7 +4135,7 @@ async def text_orders(message: Message, state: FSMContext):
         for o in orders_list[:8]:
             oid, amt, prov, st = o[0], o[1], o[2], str(o[3]).lower()
             icon = "🟢" if st in ("completed", "paid", "success") else ("🔵" if st in ("in_progress", "pending") else "🔴")
-            items.append(f"• {icon} <b>#{html.escape(str(oid))}</b> — {amt} ({html.escape(str(prov))})")
+            items.append(f"• {icon} <b>#{html.escape(str(oid))}</b> - {amt} ({html.escape(str(prov))})")
         orders_text = "\n".join(items)
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -3810,7 +4170,7 @@ async def my_orders_callback(callback: CallbackQuery):
         for o in orders_list[:10]:
             oid, amt, prov, st = o[0], o[1], o[2], str(o[3]).lower()
             icon = "🟢" if st in ("completed", "paid", "success") else ("🔵" if st in ("in_progress", "pending") else "🔴")
-            items.append(f"• {icon} <b>#{html.escape(str(oid))}</b> — {amt} ({html.escape(str(prov))})")
+            items.append(f"• {icon} <b>#{html.escape(str(oid))}</b> - {amt} ({html.escape(str(prov))})")
         orders_text = "\n".join(items)
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -3958,7 +4318,7 @@ async def ref_leaderboard_callback(callback: CallbackQuery):
             s = str(ref_id)
             masked = s[:4] + "***" if len(s) >= 6 else s
             you_tag = t(lang, "ref_top_you") if ref_id == uid else ""
-            lines.append(f"{idx}. <code>ID {masked}</code>{you_tag} — <b>{t(lang, 'ref_top_cnt', cnt=cnt)}</b>")
+            lines.append(f"{idx}. <code>ID {masked}</code>{you_tag} - <b>{t(lang, 'ref_top_cnt', cnt=cnt)}</b>")
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_back_arrow"), callback_data="ref")]])
     await safe_edit(callback, "\n".join(lines), kb)
     await callback.answer()
@@ -3972,7 +4332,7 @@ async def my_referrals_list_callback(callback: CallbackQuery):
     lines = [t(lang, "ref_list_title", n=len(ref_ids))]
     for idx, r_id in enumerate(ref_ids[:20], 1):
         st = f"✅ +{REFERRAL_BONUS} ⭐" if bot_db.has_received_bonus_for(r_id) else t(lang, "ref_list_wait")
-        lines.append(f"{idx}. <code>ID {str(r_id)[:4]}***</code> — {st}")
+        lines.append(f"{idx}. <code>ID {str(r_id)[:4]}***</code> - {st}")
     if not ref_ids:
         lines.append(t(lang, "ref_list_empty"))
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_back_arrow"), callback_data="ref")]])
