@@ -129,31 +129,32 @@ PRICES = {
 
     # === ПОДПИСКИ (1 месяц) ===
     "prod_sub_yt_1": {
-        "amount": 329, "crypto_rub": 329, "usdt": 3.65,
-        "title": "YouTube Premium · 1 месяц (Семейный инвайт)", "type": "subscription",
+        "amount": 499, "crypto_rub": 499, "usdt": 5.50,
+        "title": "YouTube Premium · 1 месяц (Индивидуальная ссылка)", "type": "subscription",
         "service": "youtube",
-        "eta_label": "15–60 мин (09:00–19:00 МСК)",
-        "input_prompt": "Введите почту Google (@gmail.com) и уточните: первая подписка или продление",
-        "note": "15–60 мин в рабочее время (09:00–19:00 МСК, до 12 ч макс.). Заказы вне графика выполняются утром.",
-        "card_summary": "Без рекламы + YouTube Music · На ваш @gmail.com",
+        "eta_label": "5–20 мин (06:00–21:00 МСК)",
+        "input_prompt": "Укажите ваш @username или email (ссылка придёт сюда в бот)",
+        "note": "5–20 мин (06:00–21:00 МСК). Ночные заказы выполняются утром. Без входа в аккаунт, по ссылке.",
+        "card_summary": "Индивидуальная · Без пароля (по ссылке) + YT Music",
         "card_guide": [
-            "🎬 YouTube без рекламы, фоновый режим, офлайн-скачивание + YouTube Music (работает в РФ и по всему миру).",
-            "⏰ Время выдачи: 15–60 мин в рабочее время (09:00–19:00 МСК, до 12 ч макс.). Заказы вне графика делаются следующим утром.",
-            "📧 Нужен @gmail.com. Для первой подписки - без другой семьи за последние 12 мес. Для продления - не выходите из текущей семьи до ответа!",
-            "🔌 Принятие инвайта: закройте старые платёжные профили (pay.google.com ➔ Настройки), включите VPN страны семьи и примите приглашение.",
-            "⚠️ Самостоятельный выход из семейной группы раньше срока аннулирует гарантию (30 дней).",
+            "🎬 YouTube без рекламы, фоновый режим, офлайн-скачивание + YouTube Music (работает по всему миру).",
+            "🔗 Индивидуальный план без пароля и входа в аккаунт: после оплаты отправим вам персональную ссылку активации.",
+            "⏰ График выдачи: 5–20 мин (06:00–21:00 МСК). Ночные заказы обрабатываются утром.",
+            "⚠️ На момент активации на аккаунте не должно быть активной подписки YouTube Premium.",
+            "⏱ Ссылка действует 2 часа после выдачи (если не успели нажать, напишите в @bull9bull для перевыпуска).",
         ],
     },
     "prod_sub_sp_1": {
         "amount": 439, "crypto_rub": 439, "usdt": 4.85,
         "title": "Spotify Premium · 1 месяц (Индивидуальная)", "type": "subscription",
         "service": "spotify",
-        "eta_label": "1–15 мин (до 4 ч)",
+        "eta_label": "5–20 мин (06:00–21:00 МСК)",
         "input_prompt": "Введите почту и пароль от Spotify",
-        "note": "Обычно 1–15 мин (до 4 часов). Подключение на ваш личный аккаунт.",
+        "note": "5–20 мин в рабочее время (06:00–21:00 МСК). Ночные заказы выполняются утром.",
         "card_summary": "Музыка без рекламы + офлайн · Личный аккаунт",
         "card_guide": [
             "🎧 Музыка без рекламы, офлайн-загрузка, подкасты и звук до 320 кбит/с на 30 дней.",
+            "⏰ График выдачи: 5–20 мин (06:00–21:00 МСК). Ночные заказы обрабатываются утром.",
             "🔐 Подключение напрямую на ваш личный аккаунт Spotify (понадобятся почта и пароль).",
             "⚡ Подписка видна в профиле сразу после активации; при входе из РФ может понадобиться VPN.",
         ],
@@ -162,12 +163,13 @@ PRICES = {
         "amount": 479, "crypto_rub": 479, "usdt": 5.30,
         "title": "Netflix Basic · 1 месяц (1 экран)", "type": "subscription",
         "service": "netflix",
-        "eta_label": "1–15 мин (до 4 ч)",
+        "eta_label": "5–20 мин (06:00–21:00 МСК)",
         "input_prompt": "Введите почту и пароль Netflix (или почту и желаемый пароль для нового)",
-        "note": "Обычно 1–15 мин (до 4 часов). На личный или новый аккаунт.",
+        "note": "5–20 мин в рабочее время (06:00–21:00 МСК). Ночные заказы выполняются утром.",
         "card_summary": "1 экран (720p) · Личный или новый аккаунт",
         "card_guide": [
             "🍿 Полный каталог Netflix на 30 дней (тариф Basic: 1 устройство, качество 720p).",
+            "⏰ График выдачи: 5–20 мин (06:00–21:00 МСК). Ночные заказы обрабатываются утром.",
             "🔐 Можно активировать на ваш личный аккаунт или создать новый по вашим данным.",
             "⚠️ Не меняйте почту/пароль и не добавляйте лишние устройства; для просмотра из РФ нужен VPN.",
         ],
@@ -243,13 +245,13 @@ PRICES = {
 # Готовые шаблоны ответов администратору для ручной выдачи
 DELIVERY_TEMPLATES = {
     "yt": {
-        "btn": "▶️ Шаблон YouTube (инвайт)",
+        "btn": "▶️ Шаблон YouTube (ссылка)",
         "text": (
-            "🎉 <b>YouTube Premium (1 месяц) - инструкция перед принятием приглашения:</b>\n\n"
-            "<blockquote>1. На аккаунте не должно быть активной подписки YouTube Premium и семейной группы за последние 12 месяцев.\n"
-            "2. Если ранее была другая страна - закройте старые платёжные профили (<code>pay.google.com</code> ➔ Настройки ➔ Закрыть профиль).\n"
-            "3. Включите VPN страны семейной группы (обычно <b>Bangladesh / Турция / Казахстан</b> - зависит от выданного инвайта) и примите приглашение с вашей почты.</blockquote>\n\n"
-            "<i>⚠️ Если вы сами выйдете из семейной группы раньше срока, гарантия аннулируется. Вопросы - @bull9bull.</i>"
+            "🎉 <b>YouTube Premium (1 месяц) — инструкция по активации:</b>\n\n"
+            "<blockquote>1. Войдите в ваш аккаунт Google в браузере (на аккаунте не должно быть действующей подписки YouTube Premium).\n"
+            "2. Откройте персональную ссылку активации, которую администратор отправит следующим сообщением, и подтвердите подключение.\n"
+            "3. Ссылка действует <b>2 часа</b> — активируйте сразу после получения.</blockquote>\n\n"
+            "<i>⚠️ Если ссылка истекла или возникла ошибка региона — напишите в @bull9bull для перевыпуска.</i>"
         ),
     },
     "sp": {
@@ -456,11 +458,11 @@ VPN_CARD_GUIDE_L10N = {
 DELIVERY_TEMPLATES_L10N = {
     "en": {
         "yt": (
-            "🎉 <b>YouTube Premium (1 month) - guide before accepting the invite:</b>\n\n"
-            "<blockquote>1. Your account must have no active YouTube Premium or other family group in the past 12 months.\n"
-            "2. If you previously used another region - close old payment profiles (<code>pay.google.com</code> ➔ Settings ➔ Close payments profile).\n"
-            "3. Connect VPN to the family country (usually <b>Bangladesh / Turkey / Kazakhstan</b>) and accept the invite via email.</blockquote>\n\n"
-            "<i>⚠️ Leaving the family group early voids the 30-day warranty. Support: @bull9bull.</i>"
+            "🎉 <b>YouTube Premium (1 month) - activation guide:</b>\n\n"
+            "<blockquote>1. Sign in to your Google account in your browser (make sure no active YouTube Premium is currently running).\n"
+            "2. Open the personal activation link sent by the admin and confirm activation.\n"
+            "3. The link is valid for <b>2 hours</b> - please activate right after receiving it.</blockquote>\n\n"
+            "<i>⚠️ If the link expires or you see a region issue, message @bull9bull for a reissue.</i>"
         ),
         "sp": (
             "🎧 <b>Spotify Premium (1 month) activated!</b>\n\n"
@@ -491,11 +493,11 @@ DELIVERY_TEMPLATES_L10N = {
     },
     "es": {
         "yt": (
-            "🎉 <b>YouTube Premium (1 mes) - instrucciones antes de aceptar:</b>\n\n"
-            "<blockquote>1. La cuenta no debe tener suscripción activa ni grupo familiar en los últimos 12 meses.\n"
-            "2. Si usaste otro país, cierra perfiles antiguos en <code>pay.google.com</code> ➔ Ajustes.\n"
-            "3. Activa una VPN del país del grupo familiar y acepta la invitación en tu correo.</blockquote>\n\n"
-            "<i>⚠️ Salir del grupo antes de tiempo anula la garantía de 30 días. Soporte: @bull9bull.</i>"
+            "🎉 <b>YouTube Premium (1 mes) - guía de activación:</b>\n\n"
+            "<blockquote>1. Inicia sesión en tu cuenta Google en el navegador (sin suscripción activa actual).\n"
+            "2. Abre el enlace personal de activación que enviará el administrador y confirma.\n"
+            "3. El enlace caduca en <b>2 horas</b> - actívalo en cuanto lo recibas.</blockquote>\n\n"
+            "<i>⚠️ Si caduca el enlace o hay error de región, escribe a @bull9bull para reemitirlo.</i>"
         ),
         "sp": (
             "🎧 <b>¡Spotify Premium (1 mes) activado!</b>\n\n"
@@ -526,11 +528,11 @@ DELIVERY_TEMPLATES_L10N = {
     },
     "uk": {
         "yt": (
-            "🎉 <b>YouTube Premium (1 місяць) - інструкція перед прийняттям запрошення:</b>\n\n"
-            "<blockquote>1. На акаунті не повинно бути активної підписки або іншої сімейної групи за останні 12 місяців.\n"
-            "2. Якщо раніше була інша країна - закрийте старі платіжні профілі (<code>pay.google.com</code> ➔ Налаштування).\n"
-            "3. Увімкніть VPN країни сімейної групи та прийміть запрошення з вашої пошти.</blockquote>\n\n"
-            "<i>⚠️ Самостійний вихід із сім'ї раніше терміну анулює гарантію (30 днів). Питання - @bull9bull.</i>"
+            "🎉 <b>YouTube Premium (1 місяць) - інструкція з активації:</b>\n\n"
+            "<blockquote>1. Увійдіть у ваш акаунт Google у браузері (на акаунті не повинно бути активної підписки зараз).\n"
+            "2. Відкрийте персональне посилання активації, яке надішле адміністратор, і підтвердіть підключення.\n"
+            "3. Посилання діє <b>2 години</b> - активуйте одразу після отримання.</blockquote>\n\n"
+            "<i>⚠️ Якщо посилання спливло або виникла помилка регіону - напишіть @bull9bull для перевипуску.</i>"
         ),
         "sp": (
             "🎧 <b>Spotify Premium (1 місяць) активовано!</b>\n\n"
@@ -570,39 +572,41 @@ PRODUCT_L10N = {
         "prod_vpn_3": {"title": "VPN Netherlands (Amsterdam) · 3 months", "note": "Up to 2 devices · unlimited traffic · Auto (1–5 min)"},
         "prod_vpn_6": {"title": "VPN Netherlands (Amsterdam) · 6 months", "note": "Up to 2 devices · unlimited traffic · Auto (1–5 min)"},
         "prod_sub_yt_1": {
-            "title": "YouTube Premium · 1 month (Family Invite)",
-            "eta_label": "15–60 min (09:00–19:00 MSK / UTC+3)",
-            "input_prompt": "Enter your Google email (@gmail.com) and specify: first time or renewal",
-            "note": "15–60 min during business hours (09:00–19:00 MSK / UTC+3, up to 12h max). Off-hours orders done next morning.",
-            "card_summary": "Ad-free + YouTube Music · On your @gmail.com",
+            "title": "YouTube Premium · 1 month (Individual Link)",
+            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
+            "input_prompt": "Enter your @username or email (we'll send the activation link here)",
+            "note": "5–20 min (06:00–21:00 MSK). Night orders are fulfilled next morning. No login required.",
+            "card_summary": "Individual · No password (via link) + YT Music",
             "card_guide": [
-                "🎬 Ad-free YouTube, background play, offline downloads + YouTube Music.",
-                "⏰ Delivery: 15–60 min during business hours (09:00–19:00 MSK / UTC+3, max 12h).",
-                "📧 Need @gmail.com. First-time: no other family group in past 12 months. Renewal: stay in current family until reply!",
-                "🔌 Accepting invite: close old payment profiles (pay.google.com), use family country VPN, and accept.",
-                "⚠️ Leaving the family group early voids the 30-day warranty.",
+                "🎬 Ad-free YouTube, background play, offline downloads + YouTube Music (worldwide).",
+                "🔗 Individual plan with no password or account login: you receive a personal activation link.",
+                "⏰ Delivery hours: 5–20 min (06:00–21:00 MSK / UTC+3). Night orders are processed next morning.",
+                "⚠️ You must have no active YouTube Premium subscription on your account when activating.",
+                "⏱ Activation link is valid for 2 hours after delivery (contact @bull9bull to reissue if needed).",
             ],
         },
         "prod_sub_sp_1": {
             "title": "Spotify Premium · 1 month (Individual)",
-            "eta_label": "1–15 min (up to 4h)",
+            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
             "input_prompt": "Enter your Spotify email and password",
-            "note": "Usually 1–15 min (up to 4h). Activated directly on your account.",
+            "note": "5–20 min (06:00–21:00 MSK). Night orders are fulfilled next morning.",
             "card_summary": "Ad-free music + offline · Personal account",
             "card_guide": [
                 "🎧 Ad-free music, offline downloads, podcasts, 320 kbps audio for 30 days.",
+                "⏰ Delivery hours: 5–20 min (06:00–21:00 MSK / UTC+3). Night orders are processed next morning.",
                 "🔐 Activated directly on your personal Spotify account (email & password required).",
                 "⚡ Shows up immediately after activation; VPN may be needed in restricted regions.",
             ],
         },
         "prod_sub_nf_1": {
             "title": "Netflix Basic · 1 month (1 screen)",
-            "eta_label": "1–15 min (up to 4h)",
+            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
             "input_prompt": "Enter Netflix email & password (or email & desired password for new)",
-            "note": "Usually 1–15 min (up to 4h). Personal or new account.",
+            "note": "5–20 min (06:00–21:00 MSK). Night orders are fulfilled next morning.",
             "card_summary": "1 screen (720p) · Personal or new account",
             "card_guide": [
                 "🍿 Full Netflix catalog for 30 days (Basic plan: 1 device, 720p).",
+                "⏰ Delivery hours: 5–20 min (06:00–21:00 MSK / UTC+3). Night orders are processed next morning.",
                 "🔐 Activate on your personal account or create a fresh one.",
                 "⚠️ Do not change email/password or add extra devices.",
             ],
@@ -632,39 +636,41 @@ PRODUCT_L10N = {
         "prod_vpn_3": {"title": "VPN Países Bajos (Ámsterdam) · 3 meses", "note": "Hasta 2 dispositivos · tráfico ilimitado · Auto (1–5 min)"},
         "prod_vpn_6": {"title": "VPN Países Bajos (Ámsterdam) · 6 meses", "note": "Hasta 2 dispositivos · tráfico ilimitado · Auto (1–5 min)"},
         "prod_sub_yt_1": {
-            "title": "YouTube Premium · 1 mes (Invitación familiar)",
-            "eta_label": "15–60 min (09:00–19:00 MSK / UTC+3)",
-            "input_prompt": "Escribe tu correo (@gmail.com) e indica: primera vez o renovación",
-            "note": "15–60 min en horario laboral (09:00–19:00 MSK / UTC+3).",
-            "card_summary": "Sin anuncios + YouTube Music · En tu @gmail.com",
+            "title": "YouTube Premium · 1 mes (Enlace individual)",
+            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
+            "input_prompt": "Escribe tu @username o correo (enviaremos el enlace aquí)",
+            "note": "5–20 min (06:00–21:00 MSK). Pedidos nocturnos se entregan por la mañana. Sin contraseña.",
+            "card_summary": "Individual · Sin contraseña (por enlace) + YT Music",
             "card_guide": [
                 "🎬 YouTube sin anuncios, reproducción en segundo plano, descargas + YouTube Music.",
-                "⏰ Entrega: 15–60 min en horario laboral (09:00–19:00 MSK / UTC+3, máx. 12h).",
-                "📧 Requiere @gmail.com. Primera vez: sin otro grupo familiar en los últimos 12 meses.",
-                "🔌 Al aceptar: cierra perfiles antiguos en pay.google.com y usa VPN del país de la familia.",
-                "⚠️ Salir del grupo antes de tiempo anula la garantía de 30 días.",
+                "🔗 Plan individual sin contraseña ni acceso a la cuenta: recibes tu enlace de activación.",
+                "⏰ Horario: 5–20 min (06:00–21:00 MSK / UTC+3). Los pedidos nocturnos se atienden por la mañana.",
+                "⚠️ No debes tener una suscripción activa de YouTube Premium al activar.",
+                "⏱ El enlace dura 2 horas tras enviarlo (escribe a @bull9bull si necesitas reemitirlo).",
             ],
         },
         "prod_sub_sp_1": {
             "title": "Spotify Premium · 1 mes (Individual)",
-            "eta_label": "1–15 min (hasta 4h)",
+            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
             "input_prompt": "Escribe tu correo y contraseña de Spotify",
-            "note": "Normalmente 1–15 min (hasta 4h). En tu cuenta personal.",
+            "note": "5–20 min (06:00–21:00 MSK). Pedidos nocturnos se atienden por la mañana.",
             "card_summary": "Música sin anuncios + offline · Cuenta personal",
             "card_guide": [
                 "🎧 Música sin anuncios, modo offline, podcasts y audio 320 kbps durante 30 días.",
+                "⏰ Horario: 5–20 min (06:00–21:00 MSK / UTC+3). Pedidos nocturnos se atienden por la mañana.",
                 "🔐 Activación directa en tu cuenta personal de Spotify.",
                 "⚡ Visible inmediatamente tras la activación.",
             ],
         },
         "prod_sub_nf_1": {
             "title": "Netflix Basic · 1 mes (1 pantalla)",
-            "eta_label": "1–15 min (hasta 4h)",
+            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
             "input_prompt": "Escribe correo y contraseña de Netflix (o deseada para cuenta nueva)",
-            "note": "Normalmente 1–15 min (hasta 4h). Cuenta personal o nueva.",
+            "note": "5–20 min (06:00–21:00 MSK). Pedidos nocturnos se atienden por la mañana.",
             "card_summary": "1 pantalla (720p) · Cuenta personal o nueva",
             "card_guide": [
                 "🍿 Catálogo completo de Netflix por 30 días (Plan Basic: 1 dispositivo, 720p).",
+                "⏰ Horario: 5–20 min (06:00–21:00 MSK / UTC+3). Pedidos nocturnos se atienden por la mañana.",
                 "🔐 Se activa en tu cuenta personal o creamos una nueva.",
                 "⚠️ No cambies correo/contraseña ni añadas dispositivos extra.",
             ],
@@ -694,39 +700,41 @@ PRODUCT_L10N = {
         "prod_vpn_3": {"title": "VPN Нідерланди (Амстердам) · 3 місяці", "note": "До 2 пристроїв · безліміт · Автомат (1–5 хв)"},
         "prod_vpn_6": {"title": "VPN Нідерланди (Амстердам) · 6 місяців", "note": "До 2 пристроїв · безліміт · Автомат (1–5 хв)"},
         "prod_sub_yt_1": {
-            "title": "YouTube Premium · 1 місяць (Сімейний інвайт)",
-            "eta_label": "15–60 хв (09:00–19:00 МСК)",
-            "input_prompt": "Введіть пошту Google (@gmail.com) та уточніть: перша підписка чи продовження",
-            "note": "15–60 хв у робочий час (09:00–19:00 МСК, до 12 год макс.).",
-            "card_summary": "Без реклами + YouTube Music · На ваш @gmail.com",
+            "title": "YouTube Premium · 1 місяць (Індивідуальне посилання)",
+            "eta_label": "5–20 хв (06:00–21:00 МСК)",
+            "input_prompt": "Вкажіть ваш @username або email (посилання надійде сюди в бот)",
+            "note": "5–20 хв (06:00–21:00 МСК). Нічні замовлення виконуються вранці. Без пароля.",
+            "card_summary": "Індивідуальна · Без пароля (за посиланням) + YT Music",
             "card_guide": [
-                "🎬 YouTube без реклами, фоновий режим, офлайн + YouTube Music.",
-                "⏰ Час видачі: 15–60 хв у робочий час (09:00–19:00 МСК, до 12 год).",
-                "📧 Потрібен @gmail.com. Для першої підписки - без іншої сім'ї за останні 12 міс.",
-                "🔌 Прийняття інвайту: закрийте старі платіжні профілі (pay.google.com) та увімкніть VPN країни сім'ї.",
-                "⚠️ Самостійний вихід із сімейної групи анулює гарантію (30 днів).",
+                "🎬 YouTube без реклами, фоновий режим, офлайн + YouTube Music (працює по всьому світу).",
+                "🔗 Індивідуальний план без пароля і входу в акаунт: отримуєте персональне посилання активації.",
+                "⏰ Графік видачі: 5–20 хв (06:00–21:00 МСК). Нічні замовлення оформлюються вранці.",
+                "⚠️ На момент активації на акаунті не повинно бути активної підписки YouTube Premium.",
+                "⏱ Посилання діє 2 години після видачі (для перевипуску напишіть @bull9bull).",
             ],
         },
         "prod_sub_sp_1": {
             "title": "Spotify Premium · 1 місяць (Індивідуальна)",
-            "eta_label": "1–15 хв (до 4 год)",
+            "eta_label": "5–20 хв (06:00–21:00 МСК)",
             "input_prompt": "Введіть пошту та пароль від Spotify",
-            "note": "Зазвичай 1–15 хв (до 4 годин). Підключення на ваш акаунт.",
+            "note": "5–20 хв у робочий час (06:00–21:00 МСК). Нічні замовлення виконуються вранці.",
             "card_summary": "Музика без реклами + офлайн · Особистий акаунт",
             "card_guide": [
                 "🎧 Музика без реклами, офлайн-завантаження, подкасти та звук 320 кбіт/с на 30 днів.",
+                "⏰ Графік видачі: 5–20 хв (06:00–21:00 МСК). Нічні замовлення оформлюються вранці.",
                 "🔐 Підключення напряму на ваш особистий акаунт Spotify (пошта та пароль).",
                 "⚡ Підписка з'являється одразу після активації.",
             ],
         },
         "prod_sub_nf_1": {
             "title": "Netflix Basic · 1 місяць (1 екран)",
-            "eta_label": "1–15 хв (до 4 год)",
+            "eta_label": "5–20 хв (06:00–21:00 МСК)",
             "input_prompt": "Введіть пошту та пароль Netflix (або бажаний пароль для нового)",
-            "note": "Зазвичай 1–15 хв (до 4 годин). На особистий або новий акаунт.",
+            "note": "5–20 хв у робочий час (06:00–21:00 МСК). Нічні замовлення виконуються вранці.",
             "card_summary": "1 екран (720p) · Особистий або новий акаунт",
             "card_guide": [
                 "🍿 Повний каталог Netflix на 30 днів (тариф Basic: 1 пристрій, якість 720p).",
+                "⏰ Графік видачі: 5–20 хв (06:00–21:00 МСК). Нічні замовлення оформлюються вранці.",
                 "🔐 Активація на ваш акаунт або створення нового за вашими даними.",
                 "⚠️ Не змінюйте пошту/пароль і не додавайте зайві пристрої.",
             ],

@@ -195,7 +195,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_pack_btn": "⭐ {qty} звёзд",
         "prem_pack_title": (
             "<b>💎 Выберите срок Telegram Premium</b>\n\n"
-            "<blockquote>⏳ <b>Полуавтомат:</b> при оплате СБП выдача в течение <b>24 часов</b>, криптой - 5–20 мин.</blockquote>"
+            "<blockquote>⏳ <b>Полуавтомат:</b> криптой 5–20 мин (06:00–21:00 МСК), ночные заказы утром; при оплате СБП - до 24 часов.</blockquote>"
         ),
         "prem_pack_btn": "💎 {months} мес.",
 
@@ -210,7 +210,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
-            "<blockquote>⏳ <b>Полуавтомат (5–20 мин)</b> · Только интернет · Global (199 стран) - только крипта\n"
+            "<blockquote>⏳ <b>Полуавтомат: 5–20 мин</b> (06:00–21:00 МСК, ночные заказы утром) · Global (199 стран) - только крипта\n"
             "📱 Проверьте поддержку eSIM на телефоне перед заказом (<code>*#06#</code> → должен быть <b>EID</b>)</blockquote>\n\n"
             "Выберите направление 👇"
         ),
@@ -224,8 +224,8 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "subs_section_text": (
             "<b>🎬 Подписки (1 месяц)</b>\n\n"
-            "<blockquote>⏳ Полуавтомат · Оплата СБП и криптой\n"
-            "📖 Подробные условия, график и гайд подключения - в карточке каждого сервиса.</blockquote>\n\n"
+            "<blockquote>⏳ Полуавтомат: 5–20 мин в рабочее время (06:00–21:00 МСК). Ночные заказы выполняются утром.\n"
+            "📖 Подробные условия и инструкция - в карточке каждого сервиса.</blockquote>\n\n"
             "Выберите сервис 👇"
         ),
         "sub_yt_btn": "▶️ YouTube",
@@ -324,14 +324,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_stars_ok": "<b>🎉 Оплата получена! Звёзды доставлены! ⭐</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Получатель:</b> <code>{target}</code></blockquote>",
         "paid_stars_manual": "<b>✅ Оплата получена!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Звёзды будут доставлены администратором в ближайшее время.</blockquote>",
         "paid_prem_sbp_eta": "⏳ В течение 24 часов вам отправят и активируют Telegram Premium.",
-        "paid_prem_crypto_eta": "⏳ Администратор активирует Telegram Premium (криптой 5–20 мин, при оплате СБП - в течение 24 часов).",
+        "paid_prem_crypto_eta": "⏳ Активируем Telegram Premium за 5–20 мин (06:00–21:00 МСК; при оплате СБП - до 24 часов). Ночные заказы выполняются утром.",
         "paid_order_accepted": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Получатель:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Оплата получена! Ваш VPN готов!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🔑 <b>Ключ доступа (нажмите, чтобы скопировать):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ доступа VPN будет отправлен в течение 1–5 минут - пока установите приложение по инструкции ниже.</blockquote>\n\n{guide}",
-        "paid_esim_eta": "⏳ Администратор отправит вам QR-код eSIM в течение 5–20 минут.\n💡 Сканируйте QR по Wi-Fi; по прилёте включите «Роуминг данных».",
-        "paid_yt_eta": "⏳ Приглашение отправим за 15–60 мин в рабочее время (09:00–19:00 МСК, до 12 ч макс.).\n🌅 Заказы, оплаченные в нерабочее время, оформляются утром.",
-        "paid_sub_eta": "⏳ Администратор активирует подписку (обычно 1–15 мин, до 4 часов) и напишет вам.",
-        "paid_other_eta": "⏳ Администратор обработает ваш заказ в течение 5–20 минут.",
+        "paid_esim_eta": "⏳ Администратор отправит вам QR-код eSIM за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы выполняются утром. Сканируйте QR по Wi-Fi.",
+        "paid_yt_eta": "⏳ Ссылку активации отправим за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы оформляются утром (ссылка действует 2 часа после выдачи).",
+        "paid_sub_eta": "⏳ Активируем подписку за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы выполняются утром.",
+        "paid_other_eta": "⏳ Обработаем заказ за 5–20 мин (06:00–21:00 МСК). Ночные заказы выполняются утром.",
         "paid_generic_accepted": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n{eta}</blockquote>",
 
         "buyer_order_completed": "🎉 <b>Ваш заказ <code>#{order_id}</code> выполнен!</b>\n\n<blockquote>Спасибо за покупку в <b>GumStars</b>! ✨</blockquote>",
@@ -543,7 +543,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_pack_btn": "⭐ {qty} Stars",
         "prem_pack_title": (
             "<b>💎 Choose Telegram Premium duration</b>\n\n"
-            "<blockquote>⏳ <b>Semi-auto:</b> 5–20 min via crypto, up to <b>24 hours</b> via SBP.</blockquote>"
+            "<blockquote>⏳ <b>Semi-auto:</b> 5–20 min via crypto (06:00–21:00 MSK / UTC+3), night orders next morning; up to <b>24 hours</b> via SBP.</blockquote>"
         ),
         "prem_pack_btn": "💎 {months} mo.",
 
@@ -558,7 +558,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
-            "<blockquote>⏳ <b>Semi-auto (5–20 min)</b> · Data only · Global (199 countries) - crypto only\n"
+            "<blockquote>⏳ <b>Semi-auto: 5–20 min</b> (06:00–21:00 MSK / UTC+3, night orders next morning) · Global (199 countries) - crypto only\n"
             "📱 Check eSIM support before ordering (dial <code>*#06#</code> → look for <b>EID</b>)</blockquote>\n\n"
             "Select a destination 👇"
         ),
@@ -572,7 +572,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "subs_section_text": (
             "<b>🎬 Subscriptions (1 month)</b>\n\n"
-            "<blockquote>⏳ Semi-auto · SBP & Crypto accepted\n"
+            "<blockquote>⏳ Semi-auto: 5–20 min (06:00–21:00 MSK / UTC+3). Night orders are fulfilled next morning.\n"
             "📖 Full terms, schedule, and setup guide inside each service card.</blockquote>\n\n"
             "Select a service 👇"
         ),
@@ -672,14 +672,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_stars_ok": "<b>🎉 Payment received! Stars delivered! ⭐</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🎯 <b>Recipient:</b> <code>{target}</code></blockquote>",
         "paid_stars_manual": "<b>✅ Payment received!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ An admin will deliver your Stars shortly.</blockquote>",
         "paid_prem_sbp_eta": "⏳ Your Telegram Premium will be sent and activated within 24 hours.",
-        "paid_prem_crypto_eta": "⏳ Admin will activate Telegram Premium (crypto 5–20 min, SBP within 24 hours).",
+        "paid_prem_crypto_eta": "⏳ Admin will activate Telegram Premium (crypto 5–20 min during 06:00–21:00 MSK; night orders next morning; SBP within 24 hours).",
         "paid_order_accepted": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🎯 <b>Recipient:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Payment received! Your VPN is ready!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🔑 <b>Access key (tap to copy):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ Your VPN key will arrive in 1–5 min - meanwhile install the app using the guide below.</blockquote>\n\n{guide}",
-        "paid_esim_eta": "⏳ An admin will send your eSIM QR code within 5–20 minutes.\n💡 Scan the QR on Wi-Fi and enable «Data Roaming» upon arrival.",
-        "paid_yt_eta": "⏳ Invite will be sent in 15–60 min during business hours (09:00–19:00 MSK / UTC+3, up to 12h max).\n🌅 Off-hours orders are fulfilled in the morning.",
-        "paid_sub_eta": "⏳ Admin will activate your subscription (usually 1–15 min, up to 4 hours) and message you.",
-        "paid_other_eta": "⏳ Admin will process your order within 5–20 minutes.",
+        "paid_esim_eta": "⏳ Admin will send your eSIM QR code within 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning. Scan QR on Wi-Fi.",
+        "paid_yt_eta": "⏳ Activation link will be sent in 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning (link stays valid for 2 hours).",
+        "paid_sub_eta": "⏳ Admin will activate your subscription in 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning.",
+        "paid_other_eta": "⏳ Admin will process your order within 5–20 min (06:00–21:00 MSK). Night orders are processed next morning.",
         "paid_generic_accepted": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n{eta}</blockquote>",
 
         "buyer_order_completed": "🎉 <b>Your order <code>#{order_id}</code> is completed!</b>\n\n<blockquote>Thank you for shopping at <b>GumStars</b>! ✨</blockquote>",
@@ -891,7 +891,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_pack_btn": "⭐ {qty} Stars",
         "prem_pack_title": (
             "<b>💎 Elige duración de Telegram Premium</b>\n\n"
-            "<blockquote>⏳ <b>Semiautomático:</b> 5–20 min con cripto, hasta <b>24 horas</b> por SBP.</blockquote>"
+            "<blockquote>⏳ <b>Semiautomático:</b> 5–20 min con cripto (06:00–21:00 MSK / UTC+3), pedidos nocturnos por la mañana; hasta <b>24 horas</b> por SBP.</blockquote>"
         ),
         "prem_pack_btn": "💎 {months} meses",
 
@@ -906,7 +906,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
-            "<blockquote>⏳ <b>Semiautomático (5–20 min)</b> · Solo datos · Global (199 países) - solo cripto\n"
+            "<blockquote>⏳ <b>Semiautomático: 5–20 min</b> (06:00–21:00 MSK / UTC+3, nocturnos por la mañana) · Global (199 países) - solo cripto\n"
             "📱 Verifica soporte eSIM en tu teléfono (<code>*#06#</code> → debe mostrar <b>EID</b>)</blockquote>\n\n"
             "Elige destino 👇"
         ),
@@ -920,7 +920,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "subs_section_text": (
             "<b>🎬 Suscripciones (1 mes)</b>\n\n"
-            "<blockquote>⏳ Semiautomático · Pago con SBP y cripto\n"
+            "<blockquote>⏳ Semiautomático: 5–20 min (06:00–21:00 MSK / UTC+3). Los pedidos nocturnos se atienden por la mañana.\n"
             "📖 Términos y guía de activación dentro de cada servicio.</blockquote>\n\n"
             "Elige servicio 👇"
         ),
@@ -1020,14 +1020,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_stars_ok": "<b>🎉 ¡Pago recibido! ¡Stars entregadas! ⭐</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🎯 <b>Destinatario:</b> <code>{target}</code></blockquote>",
         "paid_stars_manual": "<b>✅ ¡Pago recibido!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Un administrador entregará tus Stars pronto.</blockquote>",
         "paid_prem_sbp_eta": "⏳ Tu Telegram Premium se activará en un plazo de 24 horas.",
-        "paid_prem_crypto_eta": "⏳ El admin activará Telegram Premium (5–20 min con cripto, hasta 24h con SBP).",
+        "paid_prem_crypto_eta": "⏳ El admin activará Telegram Premium (5–20 min con cripto en horario 06:00–21:00 MSK; pedidos nocturnos por la mañana; hasta 24h con SBP).",
         "paid_order_accepted": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🎯 <b>Destinatario:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 ¡Pago recibido! ¡Tu VPN está listo!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🔑 <b>Clave de acceso (toca para copiar):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Tu clave VPN llegará en 1–5 min - instala la app con esta guía.</blockquote>\n\n{guide}",
-        "paid_esim_eta": "⏳ Un admin enviará tu código QR eSIM en 5–20 minutos.\n💡 Escanea el QR con Wi-Fi y activa «Itinerancia de datos» al llegar.",
-        "paid_yt_eta": "⏳ La invitación se envía en 15–60 min (09:00–19:00 MSK / UTC+3, máx. 12h).\n🌅 Los pedidos fuera de horario se atienden por la mañana.",
-        "paid_sub_eta": "⏳ El admin activará tu suscripción (1–15 min, máx. 4h) y te escribirá.",
-        "paid_other_eta": "⏳ Un admin procesará tu pedido en 5–20 minutos.",
+        "paid_esim_eta": "⏳ Un admin enviará tu código QR eSIM en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana. Escanea con Wi-Fi.",
+        "paid_yt_eta": "⏳ El enlace de activación se envía en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana (enlace válido 2 horas).",
+        "paid_sub_eta": "⏳ El admin activará tu suscripción en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana.",
+        "paid_other_eta": "⏳ Un admin procesará tu pedido en 5–20 min (06:00–21:00 MSK). Pedidos nocturnos por la mañana.",
         "paid_generic_accepted": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n{eta}</blockquote>",
 
         "buyer_order_completed": "🎉 <b>¡Tu pedido <code>#{order_id}</code> ha sido completado!</b>\n\n<blockquote>¡Gracias por comprar en <b>GumStars</b>! ✨</blockquote>",
@@ -1239,7 +1239,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_pack_btn": "⭐ {qty} зірок",
         "prem_pack_title": (
             "<b>💎 Оберіть термін Telegram Premium</b>\n\n"
-            "<blockquote>⏳ <b>Напівавтомат:</b> при оплаті СБП видача протягом <b>24 годин</b>, криптою - 5–20 хв.</blockquote>"
+            "<blockquote>⏳ <b>Напівавтомат:</b> криптою 5–20 хв (06:00–21:00 МСК), нічні замовлення вранці; при оплаті СБП - до 24 годин.</blockquote>"
         ),
         "prem_pack_btn": "💎 {months} міс.",
 
@@ -1254,7 +1254,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "esim_section_text": (
             "<b>🌍 eSIM</b>\n\n"
-            "<blockquote>⏳ <b>Напівавтомат (5–20 хв)</b> · Лише інтернет · Global (199 країн) - лише крипта\n"
+            "<blockquote>⏳ <b>Напівавтомат: 5–20 хв</b> (06:00–21:00 МСК, нічні замовлення вранці) · Global (199 країн) - лише крипта\n"
             "📱 Перевірте підтримку eSIM перед замовленням (<code>*#06#</code> → має бути <b>EID</b>)</blockquote>\n\n"
             "Оберіть напрямок 👇"
         ),
@@ -1268,8 +1268,8 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "subs_section_text": (
             "<b>🎬 Підписки (1 місяць)</b>\n\n"
-            "<blockquote>⏳ Напівавтомат · Оплата СБП та криптою\n"
-            "📖 Детальні умови, графік і гайд підключення - у картці кожного сервісу.</blockquote>\n\n"
+            "<blockquote>⏳ Напівавтомат: 5–20 хв у робочий час (06:00–21:00 МСК). Нічні замовлення виконуються вранці.\n"
+            "📖 Детальні умови та інструкція - у картці кожного сервісу.</blockquote>\n\n"
             "Оберіть сервіс 👇"
         ),
         "sub_yt_btn": "▶️ YouTube",
@@ -1368,14 +1368,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_stars_ok": "<b>🎉 Оплату отримано! Зірки доставлено! ⭐</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Отримувач:</b> <code>{target}</code></blockquote>",
         "paid_stars_manual": "<b>✅ Оплату отримано!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Зірки будуть доставлені адміністратором найближчим часом.</blockquote>",
         "paid_prem_sbp_eta": "⏳ Протягом 24 годин вам надішлють та активують Telegram Premium.",
-        "paid_prem_crypto_eta": "⏳ Адміністратор активує Telegram Premium (криптою 5–20 хв, при оплаті СБП - до 24 годин).",
+        "paid_prem_crypto_eta": "⏳ Адміністратор активує Telegram Premium за 5–20 хв (06:00–21:00 МСК; при оплаті СБП - до 24 годин). Нічні замовлення виконуються вранці.",
         "paid_order_accepted": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Отримувач:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Оплату отримано! Ваш VPN готовий!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🔑 <b>Ключ доступу (натисніть, щоб скопіювати):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ VPN буде надіслано за 1–5 хв - поки встановіть додаток за інструкцією нижче.</blockquote>\n\n{guide}",
-        "paid_esim_eta": "⏳ Адміністратор надішле вам QR-код eSIM протягом 5–20 хвилин.\n💡 Скануйте QR по Wi-Fi; після прильоту увімкніть «Роумінг даних».",
-        "paid_yt_eta": "⏳ Запрошення надішлемо за 15–60 хв у робочий час (09:00–19:00 МСК / UTC+3, до 12 год макс.).\n🌅 Замовлення поза графіком оформлюються вранці.",
-        "paid_sub_eta": "⏳ Адміністратор активує підписку (зазвичай 1–15 хв, до 4 годин) та напише вам.",
-        "paid_other_eta": "⏳ Адміністратор обробить ваше замовлення протягом 5–20 хвилин.",
+        "paid_esim_eta": "⏳ Адміністратор надішле вам QR-код eSIM за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення виконуються вранці. Скануйте QR по Wi-Fi.",
+        "paid_yt_eta": "⏳ Посилання активації надішлемо за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення оформлюються вранці (посилання діє 2 години після видачі).",
+        "paid_sub_eta": "⏳ Адміністратор активує підписку за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення виконуються вранці.",
+        "paid_other_eta": "⏳ Адміністратор обробить ваше замовлення за 5–20 хв (06:00–21:00 МСК). Нічні замовлення виконуються вранці.",
         "paid_generic_accepted": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n{eta}</blockquote>",
 
         "buyer_order_completed": "🎉 <b>Ваше замовлення <code>#{order_id}</code> виконано!</b>\n\n<blockquote>Дякуємо за покупку в <b>GumStars</b>! ✨</blockquote>",

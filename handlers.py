@@ -1752,7 +1752,7 @@ async def admin_testpay_callback(callback: CallbackQuery):
         "prem3": ("prod_prem_3", "Telegram Premium 3 мес [ТЕСТ]", 0, "premium", ""),
         "vpn1": ("prod_vpn_1", None, 0, "vpn", ""),
         "esim1": ("prod_esim_turkey_7d_1gb", None, 0, "esim", ""),
-        "yt1": ("prod_sub_yt_1", None, 0, "subscription", "test.buyer@gmail.com (первая подписка)"),
+        "yt1": ("prod_sub_yt_1", None, 0, "subscription", "@test_buyer (индивидуальная ссылка)"),
     }
     if kind not in sample_map:
         await callback.answer("❌ Неизвестный тест", show_alert=True)
