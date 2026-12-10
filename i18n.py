@@ -528,7 +528,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_section_text": (
             "<b>⭐ Telegram Stars & Premium</b>\n\n"
             "<blockquote>⭐ Stars - <b>Auto-delivery (1–3 min)</b>\n"
-            "💎 Premium - <b>Semi-auto (crypto 5–20 min, SBP up to 24h)</b></blockquote>\n\n"
+            "💎 Premium - <b>Semi-auto (5–20 min)</b></blockquote>\n\n"
             "Select a category 👇"
         ),
         "stars_menu_edit": "<b>⭐ Telegram Stars & Premium Shop</b>\n\nSelect a category 👇",
@@ -543,7 +543,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_pack_btn": "⭐ {qty} Stars",
         "prem_pack_title": (
             "<b>💎 Choose Telegram Premium duration</b>\n\n"
-            "<blockquote>⏳ <b>Semi-auto:</b> 5–20 min via crypto (06:00–21:00 MSK / UTC+3), night orders next morning; up to <b>24 hours</b> via SBP.</blockquote>"
+            "<blockquote>⏳ <b>Semi-auto:</b> 5–20 min (06:00–21:00 MSK / UTC+3), night orders next morning.</blockquote>"
         ),
         "prem_pack_btn": "💎 {months} mo.",
 
@@ -566,7 +566,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "esim_country_not_found": "❌ Country not found",
         "esim_all_countries": "🔙 All eSIM countries",
         "esim_note_crypto": "⚠️ <b>Crypto only</b> (CryptoBot / xRocket / USDT / GRAM).",
-        "esim_note_all": "💳 Russian SBP and crypto accepted.",
+        "esim_note_all": "💎 Crypto payments (CryptoBot / xRocket / USDT / GRAM).",
         "esim_country_plans": "{name} - eSIM plans",
         "esim_choose_plan": "Select a plan 👇",
 
@@ -672,7 +672,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_stars_ok": "<b>🎉 Payment received! Stars delivered! ⭐</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🎯 <b>Recipient:</b> <code>{target}</code></blockquote>",
         "paid_stars_manual": "<b>✅ Payment received!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ An admin will deliver your Stars shortly.</blockquote>",
         "paid_prem_sbp_eta": "⏳ Your Telegram Premium will be sent and activated within 24 hours.",
-        "paid_prem_crypto_eta": "⏳ Admin will activate Telegram Premium (crypto 5–20 min during 06:00–21:00 MSK; night orders next morning; SBP within 24 hours).",
+        "paid_prem_crypto_eta": "⏳ Admin will activate Telegram Premium (5–20 min during 06:00–21:00 MSK; night orders next morning).",
         "paid_order_accepted": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🎯 <b>Recipient:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Payment received! Your VPN is ready!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🔑 <b>Access key (tap to copy):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ Your VPN key will arrive in 1–5 min - meanwhile install the app using the guide below.</blockquote>\n\n{guide}",
@@ -876,7 +876,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_section_text": (
             "<b>⭐ Telegram Stars & Premium</b>\n\n"
             "<blockquote>⭐ Stars - <b>Entrega automática (1–3 min)</b>\n"
-            "💎 Premium - <b>Semiautomático (cripto 5–20 min, SBP hasta 24h)</b></blockquote>\n\n"
+            "💎 Premium - <b>Semiautomático (5–20 min)</b></blockquote>\n\n"
             "Elige una categoría 👇"
         ),
         "stars_menu_edit": "<b>⭐ Tienda Telegram Stars & Premium</b>\n\nElige una categoría 👇",
@@ -891,7 +891,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "stars_pack_btn": "⭐ {qty} Stars",
         "prem_pack_title": (
             "<b>💎 Elige duración de Telegram Premium</b>\n\n"
-            "<blockquote>⏳ <b>Semiautomático:</b> 5–20 min con cripto (06:00–21:00 MSK / UTC+3), pedidos nocturnos por la mañana; hasta <b>24 horas</b> por SBP.</blockquote>"
+            "<blockquote>⏳ <b>Semiautomático:</b> 5–20 min (06:00–21:00 MSK / UTC+3), pedidos nocturnos por la mañana.</blockquote>"
         ),
         "prem_pack_btn": "💎 {months} meses",
 
@@ -914,7 +914,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "esim_country_not_found": "❌ País no encontrado",
         "esim_all_countries": "🔙 Todos los países eSIM",
         "esim_note_crypto": "⚠️ <b>Solo cripto</b> (CryptoBot / xRocket / USDT / GRAM).",
-        "esim_note_all": "💳 Pago con SBP (bancos RU) y criptomonedas.",
+        "esim_note_all": "💎 Pago con criptomonedas (CryptoBot / xRocket / USDT / GRAM).",
         "esim_country_plans": "{name} - planes eSIM",
         "esim_choose_plan": "Elige un paquete 👇",
 
@@ -1020,7 +1020,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_stars_ok": "<b>🎉 ¡Pago recibido! ¡Stars entregadas! ⭐</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🎯 <b>Destinatario:</b> <code>{target}</code></blockquote>",
         "paid_stars_manual": "<b>✅ ¡Pago recibido!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Un administrador entregará tus Stars pronto.</blockquote>",
         "paid_prem_sbp_eta": "⏳ Tu Telegram Premium se activará en un plazo de 24 horas.",
-        "paid_prem_crypto_eta": "⏳ El admin activará Telegram Premium (5–20 min con cripto en horario 06:00–21:00 MSK; pedidos nocturnos por la mañana; hasta 24h con SBP).",
+        "paid_prem_crypto_eta": "⏳ El admin activará Telegram Premium (5–20 min en horario 06:00–21:00 MSK; pedidos nocturnos por la mañana).",
         "paid_order_accepted": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🎯 <b>Destinatario:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 ¡Pago recibido! ¡Tu VPN está listo!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🔑 <b>Clave de acceso (toca para copiar):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
         "paid_vpn_manual": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Tu clave VPN llegará en 1–5 min - instala la app con esta guía.</blockquote>\n\n{guide}",

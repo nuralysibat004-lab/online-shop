@@ -1717,7 +1717,8 @@
 
       let html = `<div class="tile-sub">${tr("step1PickPay")}</div><div class="pay-list">`;
 
-      if (!p.crypto_only && gw.coinso) {
+      const allowSbp = appLang !== "en" && appLang !== "es";
+      if (allowSbp && !p.crypto_only && gw.coinso) {
         if (Number(p.amount || 0) >= minSbp) {
           html += `
             <button type="button" class="pay-row-btn sbp" onclick="startCaptchaForMethod('coinso')">

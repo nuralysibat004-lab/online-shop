@@ -1398,7 +1398,7 @@ def get_other_inline_keyboard(lang: str = "ru"):
 def _format_menu_caption(user_name: str, balance: int, ref_link: str | None = None, lang: str = "ru") -> str:
     header = t(lang, "menu_header", user_name=user_name)
     methods_active = ["CryptoBot", "TON/USDT/GRAM"]
-    if is_coinso_configured():
+    if is_coinso_configured() and lang not in ("en", "es"):
         methods_active.insert(0, t(lang, "payment_sbp"))
     if is_xrocket_configured():
         methods_active.append("xRocket")
@@ -2692,7 +2692,7 @@ async def create_unified_checkout_data(
     async def _task_coinso():
         if pref and pref != "coinso":
             return None
-        if not crypto_only and is_coinso_configured() and rub_price >= MIN_COINSO_SBP_RUB:
+        if not crypto_only and is_coinso_configured() and rub_price >= MIN_COINSO_SBP_RUB and (pref == "coinso" or eff_lang not in ("en", "es")):
             res = await create_coinso_payment(
                 order_id=order_id,
                 amount=coinso_rub,
@@ -2935,7 +2935,7 @@ async def present_payment_method_picker(
 
     buttons = []
 
-    if not crypto_only and is_coinso_configured() and rub_price >= MIN_COINSO_SBP_RUB:
+    if not crypto_only and is_coinso_configured() and rub_price >= MIN_COINSO_SBP_RUB and eff_lang not in ("en", "es"):
         buttons.append([_pay_btn(t(eff_lang, "pay_btn_sbp", amt=coinso_rub, pct=f"{FEE_COINSO_PCT:g}"), "coinso")])
 
     if cryptopay is not None and cbot_usdt > 0:

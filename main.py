@@ -219,7 +219,7 @@ async def start_web_server(bot: Bot):
         rates_now = get_market_rates_cache()
         ton_rate = float(rates_now.get("ton_usd") or 0.99)
         cat["gateways"] = {
-            "coinso": is_coinso_configured(),
+            "coinso": is_coinso_configured() and req_lang not in ("en", "es"),
             "cryptobot": cryptopay is not None,
             "xrocket": is_xrocket_configured(),
             "ton_direct": is_ton_direct_configured(),
