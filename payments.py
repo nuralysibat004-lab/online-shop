@@ -6,6 +6,7 @@
 - Прямые переводы в сети TON (TON / USDT-TON / GRAM-TON + проверка через TonAPI)
 """
 
+import base64
 import hashlib
 import hmac
 import io
@@ -19,6 +20,7 @@ from config import (
     COINSO_API_URL,
     COINSO_PROJECT_ID,
     COINSO_SECRET_KEY,
+    CRYPTO_BOT_TOKEN,
     FALLBACK_USD_RUB,
     GRAM_VOLATILITY_BUFFER_PCT,
     MIN_COINSO_SBP_RUB,
@@ -40,6 +42,27 @@ USDT_TON_JETTON = "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs"
 GRAM_TON_JETTON = "EQC47093oX5Xhb0xuk2lCr2RhS8rj-vul61u4W2UH5ORmG_O"
 
 _RATE_CACHE: dict[str, tuple[float, float]] = {}
+
+
+def _ton_addr_to_raw(addr: str) -> str:
+    """Преобразует дружественный TON-адрес (EQ.../UQ...) в raw формат 'wc:hex' для надёжного сравнения с TonAPI."""
+    s = str(addr or "").strip()
+    if not s:
+        return ""
+    if ":" in s and len(s.split(":", 1)[1]) == 64:
+        return s.lower()
+    try:
+        padded = s + "=" * (-len(s) % 4)
+        raw = base64.urlsafe_b64decode(padded.encode("ascii"))
+        if len(raw) == 36:
+            wc = int.from_bytes(raw[1:2], "big", signed=True)
+            return f"{wc}:{raw[2:34].hex()}"
+    except Exception:
+        pass
+    return s.lower()
+
+
+USDT_TON_JETTON_RAW = _ton_addr_to_raw(USDT_TON_JETTON)
 
 
 def is_coinso_configured() -> bool:
@@ -352,11 +375,53 @@ async def create_xrocket_invoice(
     return {"ok": False, "error": " | ".join(errors)[:400] or "xRocket error"}
 
 
+async def check_cryptobot_invoice(invoice_id: str | int, cryptopay_client=None) -> dict:
+    """Проверяет статус счёта CryptoBot (через AioCryptoPay и прямой HTTP fallback)."""
+    inv_str = str(invoice_id or "").strip()
+    if not inv_str or not inv_str.isdigit():
+        return {"ok": False, "is_paid": False}
+    inv_int = int(inv_str)
+
+    if cryptopay_client is not None:
+        try:
+            res = await cryptopay_client.get_invoices(invoice_ids=inv_int)
+            inv = res[0] if isinstance(res, list) and res else (None if isinstance(res, list) else res)
+            if inv is not None:
+                raw_st = getattr(inv.status, "value", inv.status)
+                st = str(raw_st or "").strip().lower()
+                return {"ok": True, "is_paid": st == "paid", "status": st}
+        except Exception as e:
+            logger.warning("CryptoBot get_invoices(%s) error: %s", inv_int, e)
+
+    if not CRYPTO_BOT_TOKEN:
+        return {"ok": False, "is_paid": False}
+
+    headers = {"Crypto-Pay-API-Token": CRYPTO_BOT_TOKEN, "Accept": "application/json"}
+    for base_url in ("https://pay.crypt.bot/api/getInvoices", "https://testnet-pay.crypt.bot/api/getInvoices"):
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+                async with session.get(base_url, params={"invoice_ids": str(inv_int)}, headers=headers) as resp:
+                    if resp.status != 200:
+                        continue
+                    data = await resp.json(content_type=None)
+                    if not isinstance(data, dict) or not data.get("ok"):
+                        continue
+                    result = data.get("result") or {}
+                    items = result.get("items") if isinstance(result, dict) else result
+                    if isinstance(items, list) and items:
+                        st = str(items[0].get("status") or "").strip().lower()
+                        return {"ok": True, "is_paid": st == "paid", "status": st}
+        except Exception as e:
+            logger.warning("CryptoBot HTTP check (%s, %s) error: %s", base_url, inv_int, e)
+    return {"ok": False, "is_paid": False}
+
+
 async def check_xrocket_invoice(invoice_id: str) -> dict:
     """Проверяет статус инвойса xRocket Pay (v1 GET /invoice?invoiceId=... + fallback /tg-invoices/{id})"""
     if not is_xrocket_configured() or not invoice_id:
         return {"ok": False, "is_paid": False}
 
+    paid_statuses = ("paid", "completed", "success", "succeeded", "finished")
     v1_headers = {
         "Authorization": f"Bearer {XROCKET_API_KEY}",
         "Accept": "application/json",
@@ -380,14 +445,24 @@ async def check_xrocket_invoice(invoice_id: str) -> dict:
                         data1 = await resp1.json(content_type=None)
                         inner1 = _extract_xrocket_inner(data1)
                         st1 = str(inner1.get("status") or "").strip().lower()
-                        return {
-                            "ok": True,
-                            "is_paid": st1 in ("paid", "completed", "success"),
-                            "payload": str(inner1.get("clientInvoiceId") or inner1.get("payload") or ""),
-                            "data": inner1,
-                        }
-            except Exception:
-                pass
+                        if st1 or inner1.get("id") or inner1.get("invoiceId"):
+                            is_paid1 = st1 in paid_statuses
+                            if not is_paid1 and isinstance(inner1.get("payments"), list):
+                                is_paid1 = any(
+                                    str((p or {}).get("status") or "").strip().lower() in paid_statuses
+                                    or bool((p or {}).get("paid"))
+                                    for p in inner1["payments"]
+                                )
+                            return {
+                                "ok": True,
+                                "is_paid": is_paid1,
+                                "payload": str(inner1.get("clientInvoiceId") or inner1.get("payload") or ""),
+                                "data": inner1,
+                            }
+                    elif resp1.status not in (400, 404):
+                        logger.warning("xRocket v1 check (%s) HTTP %s", invoice_id, resp1.status)
+            except Exception as e1:
+                logger.warning("xRocket v1 check (%s) error: %s", invoice_id, e1)
 
             # 2. Fallback на /tg-invoices/{id}
             try:
@@ -399,14 +474,17 @@ async def check_xrocket_invoice(invoice_id: str) -> dict:
                         data2 = await resp2.json(content_type=None)
                         inner2 = _extract_xrocket_inner(data2)
                         st2 = str(inner2.get("status") or "").strip().lower()
-                        return {
-                            "ok": True,
-                            "is_paid": st2 in ("paid", "completed", "success"),
-                            "payload": str(inner2.get("payload") or inner2.get("clientInvoiceId") or ""),
-                            "data": inner2,
-                        }
-            except Exception:
-                pass
+                        if st2 or inner2.get("id") or inner2.get("invoiceId"):
+                            return {
+                                "ok": True,
+                                "is_paid": st2 in paid_statuses,
+                                "payload": str(inner2.get("payload") or inner2.get("clientInvoiceId") or ""),
+                                "data": inner2,
+                            }
+                    elif resp2.status not in (400, 404):
+                        logger.warning("xRocket tg check (%s) HTTP %s", invoice_id, resp2.status)
+            except Exception as e2:
+                logger.warning("xRocket tg check (%s) error: %s", invoice_id, e2)
     except Exception as e:
         logger.warning("xRocket check (%s) error: %s", invoice_id, e)
     return {"ok": False, "is_paid": False}
@@ -549,53 +627,130 @@ async def build_ton_direct_payment(
     }
 
 
-async def check_ton_direct_transfer(memo: str, expected_coin: str, expected_amount: float) -> dict:
+def _is_usdt_jetton(jetton_info: dict) -> bool:
+    jetton_sym = str(jetton_info.get("symbol") or "").strip().upper()
+    jetton_name = str(jetton_info.get("name") or "").strip().upper()
+    jetton_addr = str(jetton_info.get("address") or "").strip()
+    jetton_raw = _ton_addr_to_raw(jetton_addr)
+    if jetton_raw and USDT_TON_JETTON_RAW and jetton_raw == USDT_TON_JETTON_RAW:
+        return True
+    if USDT_TON_JETTON.lower() in jetton_addr.lower():
+        return True
+    # На TON официальный тикер Tether содержит знак тугрика: USD₮
+    if any(tok in jetton_sym for tok in ("USDT", "USD₮")) or "TETHER" in jetton_name:
+        return True
+    return not jetton_sym
+
+
+async def _check_toncenter_native(candidates: list[dict], wallet_norm: str) -> dict:
+    """Резервная проверка входящих TON/GRAM-переводов через Toncenter v2 при сбое/429 TonAPI."""
+    native_cands = [c for c in candidates if str(c.get("coin") or "").upper() in ("TON", "GRAM")]
+    if not native_cands:
+        return {"ok": False, "is_paid": False}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            async with session.get(
+                "https://toncenter.com/api/v2/getTransactions",
+                params={"address": wallet_norm, "limit": 20},
+                headers={"Accept": "application/json"},
+            ) as resp:
+                if resp.status != 200:
+                    return {"ok": False, "is_paid": False}
+                data = await resp.json(content_type=None)
+                if not isinstance(data, dict) or not data.get("ok"):
+                    return {"ok": False, "is_paid": False}
+                for tx in data.get("result") or []:
+                    in_msg = tx.get("in_msg") or {}
+                    msg_txt = str(in_msg.get("message") or "").strip().upper()
+                    if not msg_txt:
+                        continue
+                    amt = float(in_msg.get("value") or 0) / 1_000_000_000
+                    for cand in native_cands:
+                        exp_memo = str(cand.get("memo") or "").strip().upper()
+                        min_amt = float(cand.get("amount") or 0) * 0.98
+                        if exp_memo and msg_txt == exp_memo and amt >= min_amt:
+                            tx_id = str((tx.get("transaction_id") or {}).get("hash") or "")
+                            return {"ok": True, "is_paid": True, "coin": cand["coin"], "tx_hash": tx_id}
+                return {"ok": True, "is_paid": False}
+    except Exception as e:
+        logger.warning("Toncenter fallback check error: %s", e)
+        return {"ok": False, "is_paid": False}
+
+
+async def check_ton_direct_candidates(candidates: list[dict]) -> dict:
     """
-    Проверяет входящий перевод (TON/GRAM или USDT-TON) на TON_WALLET_ADDRESS с комментарием memo через TonAPI.
-    Допускает погрешность 2% на округление.
+    Проверяет список вариантов прямой оплаты [{'coin': 'USDT'|'GRAM'|'TON', 'memo': ..., 'amount': ...}]
+    за один запрос к TonAPI (чтобы не ловить HTTP 429 rate-limit).
     """
-    if not is_ton_direct_configured() or not memo:
+    clean_cands = [
+        {
+            "coin": str(c.get("coin") or "").upper(),
+            "memo": str(c.get("memo") or "").strip().upper(),
+            "amount": float(c.get("amount") or 0),
+        }
+        for c in (candidates or [])
+        if c and c.get("memo") and float(c.get("amount") or 0) > 0
+    ]
+    if not is_ton_direct_configured() or not clean_cands:
         return {"ok": False, "is_paid": False}
 
     headers = {"Accept": "application/json"}
     if TON_API_KEY:
         headers["Authorization"] = f"Bearer {TON_API_KEY}"
 
-    min_amt = float(expected_amount) * 0.98
-    coin_up = expected_coin.upper()
     wallet_norm = TON_WALLET_ADDRESS.strip()
+    wallet_raw = _ton_addr_to_raw(wallet_norm)
 
     try:
         url = f"{TON_API_URL}/accounts/{wallet_norm}/events"
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
-            async with session.get(url, params={"limit": 20}, headers=headers) as resp:
+            async with session.get(url, params={"limit": 25}, headers=headers) as resp:
                 if resp.status != 200:
-                    return {"ok": False, "is_paid": False}
+                    logger.warning("TonAPI events HTTP %s for wallet %s", resp.status, wallet_norm[:12])
+                    return await _check_toncenter_native(clean_cands, wallet_norm)
                 data = await resp.json(content_type=None)
                 for ev in data.get("events", []):
-                    if ev.get("in_progress"):
+                    if ev.get("in_progress") or ev.get("is_scam"):
                         continue
                     for act in ev.get("actions", []):
+                        if str(act.get("status") or "ok").lower() == "failed":
+                            continue
                         atype = act.get("type")
-                        if atype == "TonTransfer" and coin_up in ("TON", "GRAM"):
+                        if atype == "TonTransfer":
                             tt = act.get("TonTransfer", {})
-                            comment = str(tt.get("comment") or "").strip()
+                            rec_raw = _ton_addr_to_raw((tt.get("recipient") or {}).get("address") or "")
+                            if wallet_raw and rec_raw and rec_raw != wallet_raw:
+                                continue
+                            comment = str(tt.get("comment") or "").strip().upper()
                             amt = float(tt.get("amount") or 0) / 1_000_000_000
-                            if comment == memo and amt >= min_amt:
-                                return {"ok": True, "is_paid": True, "tx_hash": ev.get("event_id", "")}
-                        elif atype == "JettonTransfer" and coin_up == "USDT":
+                            for cand in clean_cands:
+                                if cand["coin"] in ("TON", "GRAM") and comment == cand["memo"] and amt >= cand["amount"] * 0.98:
+                                    return {"ok": True, "is_paid": True, "coin": cand["coin"], "tx_hash": ev.get("event_id", "")}
+                        elif atype == "JettonTransfer":
                             jt = act.get("JettonTransfer", {})
-                            comment = str(jt.get("comment") or "").strip()
+                            rec_raw = _ton_addr_to_raw((jt.get("recipient") or {}).get("address") or "")
+                            if wallet_raw and rec_raw and rec_raw != wallet_raw:
+                                continue
+                            comment = str(jt.get("comment") or "").strip().upper()
                             jetton_info = jt.get("jetton") or {}
-                            jetton_sym = str(jetton_info.get("symbol") or "").upper()
-                            jetton_addr = str(jetton_info.get("address") or "")
                             decimals = int(jetton_info.get("decimals") or 6)
                             amt = float(jt.get("amount") or 0) / (10 ** decimals)
-                            if comment == memo and amt >= min_amt and (
-                                "USDT" in jetton_sym or USDT_TON_JETTON.lower() in jetton_addr.lower() or not jetton_sym
-                            ):
-                                return {"ok": True, "is_paid": True, "tx_hash": ev.get("event_id", "")}
+                            if not _is_usdt_jetton(jetton_info):
+                                continue
+                            for cand in clean_cands:
+                                if cand["coin"] == "USDT" and comment == cand["memo"] and amt >= cand["amount"] * 0.98:
+                                    return {"ok": True, "is_paid": True, "coin": "USDT", "tx_hash": ev.get("event_id", "")}
+                return {"ok": True, "is_paid": False}
     except Exception as e:
-        logger.warning("TonAPI transfer check (%s) error: %s", memo, e)
+        logger.warning("TonAPI transfer check error: %s", e)
+        return await _check_toncenter_native(clean_cands, wallet_norm)
 
-    return {"ok": True, "is_paid": False}
+
+async def check_ton_direct_transfer(memo: str, expected_coin: str, expected_amount: float) -> dict:
+    """
+    Проверяет входящий перевод (TON/GRAM или USDT-TON) на TON_WALLET_ADDRESS с комментарием memo через TonAPI.
+    Допускает погрешность 2% на округление.
+    """
+    return await check_ton_direct_candidates([
+        {"coin": expected_coin, "memo": memo, "amount": expected_amount}
+    ])

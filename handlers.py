@@ -91,6 +91,7 @@ from i18n import (
 from payments import (
     build_ton_direct_payment,
     check_coinso_status,
+    check_cryptobot_invoice,
     check_ton_direct_transfer,
     check_xrocket_invoice,
     create_coinso_payment,
@@ -3457,9 +3458,12 @@ async def check_ton_direct_callback(callback: CallbackQuery):
     lang = _event_lang(callback)
     rest = callback.data.replace("chk_ton_", "", 1)
     coin, order_id = rest.split("_", 1)
+    meta = bot_db.get_order_meta(order_id) or {}
+    if meta.get("paid") or bot_db.get_transaction_status(order_id) == "completed":
+        await callback.answer(t(lang, "pay_already"), show_alert=True)
+        return
     pending = PENDING_ORDERS.get(order_id) or {}
     info = (pending.get("ton_options") or {}).get(coin)
-    meta = bot_db.get_order_meta(order_id) or {}
     memo = (info or {}).get("memo") or meta.get("memo_code", "")
     exp_amt = (info or {}).get("amount") or meta.get("coin_amount", 0)
     if not memo or not exp_amt:
@@ -3510,10 +3514,10 @@ async def ton_manual_notify_callback(callback: CallbackQuery):
 async def check_coinso_callback(callback: CallbackQuery):
     lang = _event_lang(callback)
     order_id = callback.data.replace("chk_coinso_", "", 1)
-    if bot_db.get_transaction_status(order_id) == "completed":
+    meta = bot_db.get_order_meta(order_id) or {}
+    if meta.get("paid") or bot_db.get_transaction_status(order_id) == "completed":
         await callback.answer(t(lang, "pay_already"), show_alert=True)
         return
-    meta = bot_db.get_order_meta(order_id) or {}
     pending = PENDING_ORDERS.get(order_id) or {}
     inv_uuid = (pending.get("options", {}).get("coinso", {}).get("invoice_id")) or meta.get("payment_id") or order_id
     res = await check_coinso_status(inv_uuid)
@@ -3531,18 +3535,17 @@ async def check_cbot_callback(callback: CallbackQuery):
         await callback.answer(t(lang, "pay_cbot_off"), show_alert=True)
         return
     order_id = callback.data.replace("chk_cbot_", "", 1)
-    if bot_db.get_transaction_status(order_id) == "completed":
+    meta = bot_db.get_order_meta(order_id) or {}
+    if meta.get("paid") or bot_db.get_transaction_status(order_id) == "completed":
         await callback.answer(t(lang, "pay_already"), show_alert=True)
         return
     pending = PENDING_ORDERS.get(order_id) or {}
-    meta = bot_db.get_order_meta(order_id) or {}
     cbot_id = (pending.get("options", {}).get("cryptobot", {}).get("invoice_id")) or meta.get("payment_id")
     if not cbot_id or not str(cbot_id).isdigit():
         await callback.answer(t(lang, "pay_cbot_missing"), show_alert=True)
         return
-    res = await cryptopay.get_invoices(invoice_ids=int(cbot_id))
-    inv = res[0] if isinstance(res, list) else res
-    if inv and inv.status == "paid":
+    res = await check_cryptobot_invoice(cbot_id, cryptopay_client=cryptopay)
+    if res.get("is_paid"):
         await process_successful_gateway_payment(callback.bot, order_id, "CryptoBot (USDT)", callback.from_user)
         await callback.answer(t(lang, "pay_cbot_ok"), show_alert=True)
     else:
@@ -3553,11 +3556,11 @@ async def check_cbot_callback(callback: CallbackQuery):
 async def check_xrocket_callback(callback: CallbackQuery):
     lang = _event_lang(callback)
     order_id = callback.data.replace("chk_xrocket_", "", 1)
-    if bot_db.get_transaction_status(order_id) == "completed":
+    meta = bot_db.get_order_meta(order_id) or {}
+    if meta.get("paid") or bot_db.get_transaction_status(order_id) == "completed":
         await callback.answer(t(lang, "pay_already"), show_alert=True)
         return
     pending = PENDING_ORDERS.get(order_id) or {}
-    meta = bot_db.get_order_meta(order_id) or {}
     xr_id = (pending.get("options", {}).get("xrocket", {}).get("invoice_id")) or meta.get("payment_id")
     res = await check_xrocket_invoice(str(xr_id or ""))
     if res.get("is_paid"):

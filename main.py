@@ -45,7 +45,8 @@ from handlers import (
 from i18n import normalize_lang, t
 from payments import (
     check_coinso_status,
-    check_ton_direct_transfer,
+    check_cryptobot_invoice,
+    check_ton_direct_candidates,
     check_xrocket_invoice,
     generate_ton_qr_png,
     get_ton_usd_rate,
@@ -323,8 +324,12 @@ async def start_web_server(bot: Bot):
         st = bot_db.get_transaction_status(order_id)
         if st == "completed":
             return web.json_response({"ok": True, "status": "completed"})
+        if meta.get("paid"):
+            return web.json_response({"ok": True, "status": "paid"})
 
         pending = PENDING_ORDERS.get(order_id) or {}
+        if pending.get("processed"):
+            return web.json_response({"ok": True, "status": "paid"})
         prov_hint = str(meta.get("payment_provider") or "").lower()
         # Проверяем шлюзы по запросу из Mini App
         coinso_id = pending.get("options", {}).get("coinso", {}).get("invoice_id") or (
@@ -339,15 +344,11 @@ async def start_web_server(bot: Bot):
         cbot_id = pending.get("options", {}).get("cryptobot", {}).get("invoice_id") or (
             meta.get("payment_id") if "cryptobot" in prov_hint else None
         )
-        if cbot_id and cryptopay is not None and str(cbot_id).isdigit():
-            try:
-                res = await cryptopay.get_invoices(invoice_ids=int(cbot_id))
-                inv = res[0] if isinstance(res, list) else res
-                if inv and inv.status == "paid":
-                    await process_successful_gateway_payment(bot, order_id, "CryptoBot (USDT)")
-                    return web.json_response({"ok": True, "status": "paid"})
-            except Exception:
-                pass
+        if cbot_id and str(cbot_id).isdigit():
+            cb_res = await check_cryptobot_invoice(cbot_id, cryptopay_client=cryptopay)
+            if cb_res.get("is_paid"):
+                await process_successful_gateway_payment(bot, order_id, "CryptoBot (USDT)")
+                return web.json_response({"ok": True, "status": "paid"})
 
         xr_id = pending.get("options", {}).get("xrocket", {}).get("invoice_id") or (
             meta.get("payment_id") if "xrocket" in prov_hint else None
@@ -358,15 +359,35 @@ async def start_web_server(bot: Bot):
                 await process_successful_gateway_payment(bot, order_id, "xRocket (USDT)")
                 return web.json_response({"ok": True, "status": "paid"})
 
-        memo = pending.get("ton_options", {}).get("USDT", {}).get("memo") or meta.get("memo_code")
-        if memo:
-            for coin in ("USDT", "GRAM", "TON"):
-                info = (pending.get("ton_options") or {}).get(coin)
-                if info:
-                    t_res = await check_ton_direct_transfer(memo, coin, float(info["amount"]))
-                    if t_res.get("is_paid"):
-                        await process_successful_gateway_payment(bot, order_id, f"{coin} (TON)")
-                        return web.json_response({"ok": True, "status": "paid"})
+        ton_opts = pending.get("ton_options") or {}
+        ton_candidates = []
+        seen_cands = set()
+        pref = str(pending.get("preferred_method") or "").lower()
+        coin_order = (
+            ("GRAM", "TON", "USDT")
+            if pref in ("gram", "ton")
+            else ("USDT", "GRAM", "TON")
+        )
+        for coin in coin_order:
+            info = ton_opts.get(coin)
+            if info and info.get("memo") and float(info.get("amount") or 0) > 0:
+                sig = (coin, str(info["memo"]).upper())
+                if sig not in seen_cands:
+                    seen_cands.add(sig)
+                    ton_candidates.append({"coin": coin, "memo": info["memo"], "amount": float(info["amount"])})
+        if meta.get("memo_code") and float(meta.get("coin_amount") or 0) > 0:
+            m_coin = str(meta.get("coin") or ("GRAM" if "gram" in prov_hint else "USDT")).upper()
+            sig = (m_coin, str(meta["memo_code"]).upper())
+            if sig not in seen_cands:
+                seen_cands.add(sig)
+                ton_candidates.append({"coin": m_coin, "memo": meta["memo_code"], "amount": float(meta["coin_amount"])})
+
+        if ton_candidates:
+            t_res = await check_ton_direct_candidates(ton_candidates)
+            if t_res.get("is_paid"):
+                paid_coin = str(t_res.get("coin") or ton_candidates[0]["coin"])
+                await process_successful_gateway_payment(bot, order_id, f"{paid_coin} (TON)")
+                return web.json_response({"ok": True, "status": "paid"})
 
         return web.json_response({"ok": True, "status": st or "in_progress"})
 
@@ -507,10 +528,9 @@ async def auto_poll_pending_orders(bot: Bot):
                         continue
 
                 cbot_id = opts.get("cryptobot", {}).get("invoice_id")
-                if cbot_id and cryptopay is not None and str(cbot_id).isdigit():
-                    res = await cryptopay.get_invoices(invoice_ids=int(cbot_id))
-                    inv = res[0] if isinstance(res, list) else res
-                    if inv and inv.status == "paid":
+                if cbot_id and str(cbot_id).isdigit():
+                    cb_res = await check_cryptobot_invoice(cbot_id, cryptopay_client=cryptopay)
+                    if cb_res.get("is_paid"):
                         await process_successful_gateway_payment(bot, order_id, "CryptoBot (USDT)")
                         continue
 
@@ -527,13 +547,17 @@ async def auto_poll_pending_orders(bot: Bot):
                     else ["USDT"] if pref == "usdt"
                     else ["USDT", "GRAM", "TON"]
                 )
+                ton_cands = []
                 for coin in coins_to_check:
                     info = ton_opts.get(coin)
-                    if info and info.get("memo"):
-                        t_res = await check_ton_direct_transfer(info["memo"], coin, float(info["amount"]))
-                        if t_res.get("is_paid"):
-                            await process_successful_gateway_payment(bot, order_id, f"{coin} (TON)")
-                            break
+                    if info and info.get("memo") and float(info.get("amount") or 0) > 0:
+                        ton_cands.append({"coin": coin, "memo": info["memo"], "amount": float(info["amount"])})
+                if ton_cands:
+                    t_res = await check_ton_direct_candidates(ton_cands)
+                    if t_res.get("is_paid"):
+                        paid_coin = str(t_res.get("coin") or ton_cands[0]["coin"])
+                        await process_successful_gateway_payment(bot, order_id, f"{paid_coin} (TON)")
+                        continue
             except Exception as e:
                 logger.warning("Auto-poller error for %s: %s", order_id, e)
             await asyncio.sleep(0.25)
