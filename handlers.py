@@ -4236,7 +4236,7 @@ async def text_reviews(message: Message, state: FSMContext):
     await state.clear()
     lang = _event_lang(message)
     raw_ch = REVIEW_CHANNEL_ID.strip()
-    channel_url = f"https://t.me/{raw_ch.lstrip('@')}" if raw_ch and not raw_ch.startswith("-") else "https://t.me/GumNyam1"
+    channel_url = f"https://t.me/{raw_ch.lstrip('@')}" if raw_ch and not raw_ch.startswith("-") else "https://t.me/GumStars"
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=t(lang, "btn_reviews_channel"), url=channel_url)],

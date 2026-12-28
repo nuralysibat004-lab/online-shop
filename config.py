@@ -87,7 +87,7 @@ def set_runtime_test_mode(enabled: bool | None) -> bool:
 
 
 # Канал отзывов и публичный URL сервиса на Render (для Mini App и вебхуков)
-REVIEW_CHANNEL_ID = os.getenv("REVIEW_CHANNEL_ID", "@GumNyam1").strip()
+REVIEW_CHANNEL_ID = os.getenv("REVIEW_CHANNEL_ID", "@GumStars").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip().rstrip("/")
 
 # Обязательная подписка на публичный канал при старте бота (можно также менять через /setchannel)

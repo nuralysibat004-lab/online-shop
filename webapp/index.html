@@ -761,8 +761,9 @@
         subsGuideTitle: "Важно и как подключить",
         subLblYt: "Telegram (@username) или email для связи",
         subLblSp: "Почта и пароль от Spotify",
-        subLblNf: "Почта и пароль Netflix (или желаемые)",
+        subLblNf: "Устройство (ТВ / телефон) и @username",
         subPhYt: "@username или name@gmail.com",
+        subPhNf: "Smart TV / телефон и @username",
         subPhEmailPass: "email : password",
         btnProceedPay: "Перейти к оплате",
         errFillDetails: "Заполните данные для оформления",
@@ -865,8 +866,9 @@
         subsGuideTitle: "Important & Setup",
         subLblYt: "Telegram @username or contact email",
         subLblSp: "Spotify email and password",
-        subLblNf: "Netflix email & password (or desired)",
+        subLblNf: "Device (TV / phone) & @username",
         subPhYt: "@username or name@gmail.com",
+        subPhNf: "Smart TV / phone & @username",
         subPhEmailPass: "email : password",
         btnProceedPay: "Proceed to payment",
         errFillDetails: "Please fill in the required details",
@@ -969,8 +971,9 @@
         subsGuideTitle: "Importante y cómo activar",
         subLblYt: "Telegram (@username) o correo de contacto",
         subLblSp: "Correo y contraseña de Spotify",
-        subLblNf: "Correo y contraseña de Netflix (o deseados)",
+        subLblNf: "Dispositivo (TV / móvil) y @username",
         subPhYt: "@username o name@gmail.com",
+        subPhNf: "Smart TV / móvil y @username",
         subPhEmailPass: "email : password",
         btnProceedPay: "Ir al pago",
         errFillDetails: "Completa los datos para continuar",
@@ -1073,8 +1076,9 @@
         subsGuideTitle: "Важливо та як підключити",
         subLblYt: "Telegram (@username) або email для зв'язку",
         subLblSp: "Пошта та пароль від Spotify",
-        subLblNf: "Пошта та пароль Netflix (або бажані)",
+        subLblNf: "Пристрій (ТБ / телефон) і @username",
         subPhYt: "@username або name@gmail.com",
+        subPhNf: "Smart TV / телефон і @username",
         subPhEmailPass: "email : password",
         btnProceedPay: "Перейти до оплати",
         errFillDetails: "Заповніть дані для оформлення",
@@ -1488,7 +1492,7 @@
             ${items.map(p => {
               const isYt = p.service === "youtube";
               const isSp = p.service === "spotify";
-              const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Basic";
+              const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Premium 4K";
               return `
                 <button class="sub-banner" style="${subBannerStyle(p.service)}" onclick="selectedSubKey='${p.key}';render();">
                   <div>
@@ -1503,8 +1507,8 @@
           const isYt = p.service === "youtube";
           const isSp = p.service === "spotify";
           const lbl = isYt ? tr("subLblYt") : isSp ? tr("subLblSp") : tr("subLblNf");
-          const ph = isYt ? tr("subPhYt") : tr("subPhEmailPass");
-          const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Basic";
+          const ph = isYt ? tr("subPhYt") : isSp ? tr("subPhEmailPass") : tr("subPhNf");
+          const shortTitle = isYt ? "YouTube Premium" : isSp ? "Spotify Premium" : "Netflix Premium 4K";
           const subGuide = Array.isArray(p.card_guide) ? p.card_guide : [];
           root.innerHTML = `
             <button class="back-bar" onclick="selectedSubKey=null;render();">

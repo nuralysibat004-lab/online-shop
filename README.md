@@ -6,7 +6,7 @@ Telegram-бот и Mini App витрина на **aiogram 3 + aiohttp + PostgreS
 - ⭐ **Telegram Stars & Premium** - автовыдача Stars через Gramix/Fragment API, Premium на 3/6/12 мес.
 - 🛡 **VPN (Нидерланды · Амстердам)** - VLESS Reality (1, 3, 6 мес, лимит 2 устройства).
 - 🌍 **eSIM** - Турция, Китай, Таиланд, Грузия, Вьетнам, Европа+UK, Global (199 стран, только крипта).
-- 🎬 **Подписки (1 месяц)** - YouTube Premium, Spotify Premium, Netflix Basic.
+- 🎬 **Подписки (1 месяц)** - YouTube Premium, Spotify Premium, Netflix Premium 4K.
 - 💸 **Продать звёзды (полуавтомат)** - приём ⭐ в бота + заявка на выплату USDT на TON-кошелёк.
 
 ## Оплата и вебхуки

@@ -161,17 +161,17 @@ PRICES = {
     },
     "prod_sub_nf_1": {
         "amount": 479, "crypto_rub": 479, "usdt": 5.30,
-        "title": "Netflix Basic · 1 месяц (1 экран)", "type": "subscription",
+        "title": "Netflix Premium 4K · 1 месяц (1 устройство)", "type": "subscription",
         "service": "netflix",
-        "eta_label": "5–20 мин (06:00–21:00 МСК)",
-        "input_prompt": "Введите почту и пароль Netflix (или почту и желаемый пароль для нового)",
-        "note": "5–20 мин в рабочее время (06:00–21:00 МСК). Ночные заказы выполняются утром.",
-        "card_summary": "1 экран (720p) · Личный или новый аккаунт",
+        "eta_label": "5–20 мин (10:00–00:00 МСК)",
+        "input_prompt": "Укажите устройство (Smart TV / телефон / ПК) и @username для выдачи",
+        "note": "5–20 мин (10:00–00:00 МСК). Ночные заказы выполняются утром. Готовый профиль 4K Ultra HD.",
+        "card_summary": "4K Ultra HD · 1 устройство · Готовый профиль",
         "card_guide": [
-            "🍿 Полный каталог Netflix на 30 дней (тариф Basic: 1 устройство, качество 720p).",
-            "⏰ График выдачи: 5–20 мин (06:00–21:00 МСК). Ночные заказы обрабатываются утром.",
-            "🔐 Можно активировать на ваш личный аккаунт или создать новый по вашим данным.",
-            "⚠️ Не меняйте почту/пароль и не добавляйте лишние устройства; для просмотра из РФ нужен VPN.",
+            "🍿 Полный каталог Netflix на 30 дней в максимальном качестве Ultra HD (4K) на 1 устройство.",
+            "⏰ График выдачи: 5–20 мин (10:00–00:00 МСК). Ночные заказы обрабатываются утром.",
+            "🔑 Выдаём готовый настроенный профиль с активной подпиской (для Smart TV поможем с кодом входа).",
+            "⚠️ Не меняйте почту/пароль, не трогайте чужие профили и не входите с 2+ устройств; из РФ нужен VPN.",
         ],
     },
 
@@ -189,7 +189,7 @@ PRICES = {
         "title": "eSIM Турция · 30 дней · 3 ГБ", "type": "esim", "country": "turkey", "crypto_only": False,
     },
     "prod_esim_china_7d_1gb": {
-        "amount": 175, "crypto_rub": 175, "usdt": 1.85,
+        "amount": 165, "crypto_rub": 165, "usdt": 1.70,
         "title": "eSIM Китай · 7 дней · 1 ГБ", "type": "esim", "country": "china", "crypto_only": False,
     },
     "prod_esim_china_15d_3gb": {
@@ -197,7 +197,7 @@ PRICES = {
         "title": "eSIM Китай · 15 дней · 3 ГБ", "type": "esim", "country": "china", "crypto_only": False,
     },
     "prod_esim_thailand_7d_1gb": {
-        "amount": 165, "crypto_rub": 165, "usdt": 1.70,
+        "amount": 179, "crypto_rub": 179, "usdt": 1.85,
         "title": "eSIM Таиланд · 7 дней · 1 ГБ", "type": "esim", "country": "thailand", "crypto_only": False,
     },
     "prod_esim_thailand_30d_3gb": {
@@ -217,7 +217,7 @@ PRICES = {
         "title": "eSIM Вьетнам · 7 дней · 1 ГБ", "type": "esim", "country": "vietnam", "crypto_only": False,
     },
     "prod_esim_vietnam_15d_3gb": {
-        "amount": 440, "crypto_rub": 440, "usdt": 4.60,
+        "amount": 319, "crypto_rub": 319, "usdt": 3.35,
         "title": "eSIM Вьетнам · 15 дней · 3 ГБ", "type": "esim", "country": "vietnam", "crypto_only": False,
     },
     "prod_esim_europe_7d_1gb": {
@@ -263,10 +263,10 @@ DELIVERY_TEMPLATES = {
         ),
     },
     "nf": {
-        "btn": "🍿 Шаблон Netflix (Basic 1 мес)",
+        "btn": "🍿 Шаблон Netflix (4K, 1 мес)",
         "text": (
-            "🍿 <b>Netflix Basic (1 месяц) готов к выдаче!</b>\n\n"
-            "<blockquote>Не меняйте пароль/почту и не добавляйте лишние устройства (тариф Basic - 1 экран, 720p).</blockquote>\n\n"
+            "🍿 <b>Netflix Premium 4K (1 месяц) готов к выдаче!</b>\n\n"
+            "<blockquote>Не меняйте пароль/почту, не трогайте чужие профили и используйте только на 1 устройстве (тариф Premium 4K Ultra HD).</blockquote>\n\n"
             "<i>Администратор приложит данные входа следующим сообщением (или используйте команду /reply).</i>"
         ),
     },
@@ -470,8 +470,8 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>If it doesn't show right away, contact @bull9bull.</i>"
         ),
         "nf": (
-            "🍿 <b>Netflix Basic (1 month) is ready!</b>\n\n"
-            "<blockquote>Do not change the password/email or add extra devices (Basic plan - 1 screen, 720p).</blockquote>\n\n"
+            "🍿 <b>Netflix Premium 4K (1 month) is ready!</b>\n\n"
+            "<blockquote>Do not change the password/email, do not edit other profiles, and use on 1 device only (Premium 4K Ultra HD).</blockquote>\n\n"
             "<i>An admin will send your login details next.</i>"
         ),
         "vpn": (
@@ -505,8 +505,8 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>¿Dudas? Escribe a @bull9bull.</i>"
         ),
         "nf": (
-            "🍿 <b>¡Netflix Basic (1 mes) listo!</b>\n\n"
-            "<blockquote>No cambies contraseña/correo ni añadas dispositivos extra (plan Basic - 1 pantalla, 720p).</blockquote>\n\n"
+            "🍿 <b>¡Netflix Premium 4K (1 mes) listo!</b>\n\n"
+            "<blockquote>No cambies contraseña/correo ni toques otros perfiles; úsalo solo en 1 dispositivo (Ultra HD 4K).</blockquote>\n\n"
             "<i>El administrador te enviará los datos de acceso a continuación.</i>"
         ),
         "vpn": (
@@ -540,8 +540,8 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>Якщо не відобразилась одразу - напишіть @bull9bull.</i>"
         ),
         "nf": (
-            "🍿 <b>Netflix Basic (1 місяць) готовий до видачі!</b>\n\n"
-            "<blockquote>Не змінюйте пароль/пошту і не додавайте зайві пристрої (тариф Basic - 1 екран, 720p).</blockquote>\n\n"
+            "🍿 <b>Netflix Premium 4K (1 місяць) готовий до видачі!</b>\n\n"
+            "<blockquote>Не змінюйте пароль/пошту, не чіпайте чужі профілі та використовуйте лише на 1 пристрої (Ultra HD 4K).</blockquote>\n\n"
             "<i>Адміністратор надішле дані входу наступним повідомленням.</i>"
         ),
         "vpn": (
@@ -599,16 +599,16 @@ PRODUCT_L10N = {
             ],
         },
         "prod_sub_nf_1": {
-            "title": "Netflix Basic · 1 month (1 screen)",
-            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
-            "input_prompt": "Enter Netflix email & password (or email & desired password for new)",
-            "note": "5–20 min (06:00–21:00 MSK). Night orders are fulfilled next morning.",
-            "card_summary": "1 screen (720p) · Personal or new account",
+            "title": "Netflix Premium 4K · 1 month (1 device)",
+            "eta_label": "5–20 min (10:00–00:00 MSK / UTC+3)",
+            "input_prompt": "Enter your device (Smart TV / phone / PC) & @username",
+            "note": "5–20 min (10:00–00:00 MSK). Night orders are fulfilled next morning. Ready 4K profile.",
+            "card_summary": "4K Ultra HD · 1 device · Ready profile",
             "card_guide": [
-                "🍿 Full Netflix catalog for 30 days (Basic plan: 1 device, 720p).",
-                "⏰ Delivery hours: 5–20 min (06:00–21:00 MSK / UTC+3). Night orders are processed next morning.",
-                "🔐 Activate on your personal account or create a fresh one.",
-                "⚠️ Do not change email/password or add extra devices.",
+                "🍿 Full Netflix catalog for 30 days in Ultra HD (4K) on 1 device.",
+                "⏰ Delivery hours: 5–20 min (10:00–00:00 MSK / UTC+3). Night orders are processed next morning.",
+                "🔑 You receive a ready-made profile with an active subscription (we assist with Smart TV login codes).",
+                "⚠️ Do not change email/password, touch other profiles, or log in on 2+ devices.",
             ],
         },
         "prod_esim_turkey_7d_1gb": {"title": "eSIM Turkey · 7 days · 1 GB"},
@@ -663,16 +663,16 @@ PRODUCT_L10N = {
             ],
         },
         "prod_sub_nf_1": {
-            "title": "Netflix Basic · 1 mes (1 pantalla)",
-            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
-            "input_prompt": "Escribe correo y contraseña de Netflix (o deseada para cuenta nueva)",
-            "note": "5–20 min (06:00–21:00 MSK). Pedidos nocturnos se atienden por la mañana.",
-            "card_summary": "1 pantalla (720p) · Cuenta personal o nueva",
+            "title": "Netflix Premium 4K · 1 mes (1 dispositivo)",
+            "eta_label": "5–20 min (10:00–00:00 MSK / UTC+3)",
+            "input_prompt": "Indica tu dispositivo (Smart TV / móvil / PC) y @username",
+            "note": "5–20 min (10:00–00:00 MSK). Pedidos nocturnos se entregan por la mañana. Perfil 4K listo.",
+            "card_summary": "4K Ultra HD · 1 dispositivo · Perfil listo",
             "card_guide": [
-                "🍿 Catálogo completo de Netflix por 30 días (Plan Basic: 1 dispositivo, 720p).",
-                "⏰ Horario: 5–20 min (06:00–21:00 MSK / UTC+3). Pedidos nocturnos se atienden por la mañana.",
-                "🔐 Se activa en tu cuenta personal o creamos una nueva.",
-                "⚠️ No cambies correo/contraseña ni añadas dispositivos extra.",
+                "🍿 Catálogo completo de Netflix por 30 días en Ultra HD (4K) para 1 dispositivo.",
+                "⏰ Horario: 5–20 min (10:00–00:00 MSK / UTC+3). Pedidos nocturnos se atienden por la mañana.",
+                "🔑 Recibes un perfil listo con suscripción activa (ayudamos con el código en Smart TV).",
+                "⚠️ No cambies correo/contraseña, otros perfiles ni entres desde 2+ dispositivos.",
             ],
         },
         "prod_esim_turkey_7d_1gb": {"title": "eSIM Turquía · 7 días · 1 GB"},
@@ -727,16 +727,16 @@ PRODUCT_L10N = {
             ],
         },
         "prod_sub_nf_1": {
-            "title": "Netflix Basic · 1 місяць (1 екран)",
-            "eta_label": "5–20 хв (06:00–21:00 МСК)",
-            "input_prompt": "Введіть пошту та пароль Netflix (або бажаний пароль для нового)",
-            "note": "5–20 хв у робочий час (06:00–21:00 МСК). Нічні замовлення виконуються вранці.",
-            "card_summary": "1 екран (720p) · Особистий або новий акаунт",
+            "title": "Netflix Premium 4K · 1 місяць (1 пристрій)",
+            "eta_label": "5–20 хв (10:00–00:00 МСК)",
+            "input_prompt": "Вкажіть пристрій (Smart TV / телефон / ПК) та @username",
+            "note": "5–20 хв (10:00–00:00 МСК). Нічні замовлення виконуються вранці. Готовий 4K профіль.",
+            "card_summary": "4K Ultra HD · 1 пристрій · Готовий профіль",
             "card_guide": [
-                "🍿 Повний каталог Netflix на 30 днів (тариф Basic: 1 пристрій, якість 720p).",
-                "⏰ Графік видачі: 5–20 хв (06:00–21:00 МСК). Нічні замовлення оформлюються вранці.",
-                "🔐 Активація на ваш акаунт або створення нового за вашими даними.",
-                "⚠️ Не змінюйте пошту/пароль і не додавайте зайві пристрої.",
+                "🍿 Повний каталог Netflix на 30 днів у якості Ultra HD (4K) на 1 пристрій.",
+                "⏰ Графік видачі: 5–20 хв (10:00–00:00 МСК). Нічні замовлення оформлюються вранці.",
+                "🔑 Видаємо готовий профіль з активною підпискою (допоможемо з кодом для Smart TV).",
+                "⚠️ Не змінюйте пошту/пароль, не чіпайте чужі профілі та не входьте з 2+ пристроїв.",
             ],
         },
         "prod_esim_turkey_7d_1gb": {"title": "eSIM Туреччина · 7 днів · 1 ГБ"},
