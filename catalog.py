@@ -60,8 +60,8 @@ ESIM_CARD_GUIDE = [
 ]
 
 VPN_CARD_GUIDE = [
-    "📲 Скачайте приложение: iOS - V2Box или Streisand · Android - v2rayNG или Hiddify · Windows / Mac - Hiddify или Nekoray.",
-    "🔑 Сразу после оплаты бот пришлёт ключ доступа (vless://) вместе с инструкцией - скопируйте его и нажмите в приложении «Добавить из буфера».",
+    "📲 Приложения: iOS — V2Box · Android и Windows — Hiddify (ссылки и пошаговые скриншоты бот выдаст после оплаты).",
+    "🔑 После оплаты выберите своё устройство (iOS / Android / Windows) — бот пришлёт фотоинструкцию, ссылку на скачивание и ваш ключ (vless://).",
     "🛡 Сервер: Нидерланды (Амстердам) · Безлимитный трафик · Лимит: до 2 устройств одновременно.",
 ]
 
@@ -273,12 +273,12 @@ DELIVERY_TEMPLATES = {
     "vpn": {
         "btn": "🛡 Шаблон VPN (гайд подключения)",
         "text": (
-            "🛡 <b>Ваш VPN (Нидерланды · Амстердам) - инструкция по подключению:</b>\n\n"
-            "<blockquote>1. Скачайте приложение:\n"
-            "• iOS: <b>V2Box</b> или <b>Streisand</b>\n"
-            "• Android: <b>v2rayNG</b> или <b>Hiddify</b>\n"
-            "• Windows / Mac: <b>Hiddify</b> или <b>Nekoray</b>\n"
-            "2. Скопируйте ключ доступа (указан выше или придёт отдельным сообщением) и нажмите «Добавить из буфера».\n"
+            "🛡 <b>Ваш VPN (Нидерланды · Амстердам) — инструкция по подключению:</b>\n\n"
+            "<blockquote>1. Скачайте приложение для вашего устройства:\n"
+            "• <b>iOS (V2Box):</b> https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690?l=ru\n"
+            "• <b>Android (Hiddify):</b> https://play.google.com/store/apps/details?id=app.hiddify.com\n"
+            "• <b>Windows (Hiddify):</b> https://hiddify.com\n"
+            "2. Скопируйте выданный ключ (vless://), откройте приложение, нажмите <b>«+» → «Clipboard»</b> (в V2Box — раздел <b>Configs → Clipboard</b>) и подключитесь.\n"
             "3. Лимит: <b>до 2 устройств</b> одновременно.</blockquote>"
         ),
     },
@@ -439,18 +439,18 @@ ESIM_CARD_GUIDE_L10N = {
 
 VPN_CARD_GUIDE_L10N = {
     "en": [
-        "📲 Download app: iOS - V2Box or Streisand · Android - v2rayNG or Hiddify · Windows / Mac - Hiddify or Nekoray.",
-        "🔑 Right after payment the bot sends your access key (vless://) with instructions - copy it and tap «Import from clipboard».",
+        "📲 Apps: iOS — V2Box · Android & Windows — Hiddify (download links and step-by-step screenshots sent after payment).",
+        "🔑 After payment choose your OS (iOS / Android / Windows) — the bot sends photo steps, download link, and your key (vless://).",
         "🛡 Server: Netherlands (Amsterdam) · Unlimited traffic · Up to 2 devices simultaneously.",
     ],
     "es": [
-        "📲 Descarga la app: iOS - V2Box o Streisand · Android - v2rayNG o Hiddify · Windows / Mac - Hiddify o Nekoray.",
-        "🔑 Tras pagar, el bot envía tu clave (vless://) e instrucciones - cópiala y pulsa «Importar desde portapapeles».",
+        "📲 Apps: iOS — V2Box · Android y Windows — Hiddify (el bot envía enlaces y capturas paso a paso tras el pago).",
+        "🔑 Tras pagar elige tu sistema (iOS / Android / Windows) y recibirás guía con fotos, enlace y clave (vless://).",
         "🛡 Servidor: Países Bajos (Ámsterdam) · Tráfico ilimitado · Hasta 2 dispositivos a la vez.",
     ],
     "uk": [
-        "📲 Завантажте додаток: iOS - V2Box або Streisand · Android - v2rayNG або Hiddify · Windows / Mac - Hiddify або Nekoray.",
-        "🔑 Одразу після оплати бот надішле ключ доступу (vless://) з інструкцією - скопіюйте та натисніть «Додати з буфера».",
+        "📲 Додатки: iOS — V2Box · Android і Windows — Hiddify (посилання та фотоінструкцію бот надішле після оплати).",
+        "🔑 Після оплати оберіть пристрій (iOS / Android / Windows) — бот надішле фото-кроки, посилання та ключ (vless://).",
         "🛡 Сервер: Нідерланди (Амстердам) · Безлімітний трафік · Ліміт: до 2 пристроїв одночасно.",
     ],
 }
@@ -475,12 +475,12 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>An admin will send your login details next.</i>"
         ),
         "vpn": (
-            "🛡 <b>Your VPN (Netherlands · Amsterdam) - setup guide:</b>\n\n"
-            "<blockquote>1. Download the app:\n"
-            "• iOS: <b>V2Box</b> or <b>Streisand</b>\n"
-            "• Android: <b>v2rayNG</b> or <b>Hiddify</b>\n"
-            "• Windows / Mac: <b>Hiddify</b> or <b>Nekoray</b>\n"
-            "2. Copy the access key (above or in the next message) and tap «Import from clipboard».\n"
+            "🛡 <b>Your VPN (Netherlands · Amsterdam) — setup guide:</b>\n\n"
+            "<blockquote>1. Download the app for your device:\n"
+            "• <b>iOS (V2Box):</b> https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690?l=ru\n"
+            "• <b>Android (Hiddify):</b> https://play.google.com/store/apps/details?id=app.hiddify.com\n"
+            "• <b>Windows (Hiddify):</b> https://hiddify.com\n"
+            "2. Copy the key (vless://), open the app, tap <b>«+» → «Clipboard»</b> (in V2Box: <b>Configs → Clipboard</b>) and connect.\n"
             "3. Limit: <b>up to 2 devices</b> simultaneously.</blockquote>"
         ),
         "esim": (
@@ -510,12 +510,12 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>El administrador te enviará los datos de acceso a continuación.</i>"
         ),
         "vpn": (
-            "🛡 <b>Tu VPN (Países Bajos · Ámsterdam) - guía rápida:</b>\n\n"
-            "<blockquote>1. Descarga la app:\n"
-            "• iOS: <b>V2Box</b> o <b>Streisand</b>\n"
-            "• Android: <b>v2rayNG</b> o <b>Hiddify</b>\n"
-            "• Windows / Mac: <b>Hiddify</b> o <b>Nekoray</b>\n"
-            "2. Copia la clave de acceso y pulsa «Importar desde portapapeles».\n"
+            "🛡 <b>Tu VPN (Países Bajos · Ámsterdam) — guía rápida:</b>\n\n"
+            "<blockquote>1. Descarga la app para tu dispositivo:\n"
+            "• <b>iOS (V2Box):</b> https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690?l=ru\n"
+            "• <b>Android (Hiddify):</b> https://play.google.com/store/apps/details?id=app.hiddify.com\n"
+            "• <b>Windows (Hiddify):</b> https://hiddify.com\n"
+            "2. Copia tu clave (vless://), abre la app, pulsa <b>«+» → «Clipboard»</b> (en V2Box: <b>Configs → Clipboard</b>) y conéctate.\n"
             "3. Límite: <b>hasta 2 dispositivos</b> a la vez.</blockquote>"
         ),
         "esim": (
@@ -545,12 +545,12 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>Адміністратор надішле дані входу наступним повідомленням.</i>"
         ),
         "vpn": (
-            "🛡 <b>Ваш VPN (Нідерланди · Амстердам) - інструкція з підключення:</b>\n\n"
-            "<blockquote>1. Завантажте додаток:\n"
-            "• iOS: <b>V2Box</b> або <b>Streisand</b>\n"
-            "• Android: <b>v2rayNG</b> або <b>Hiddify</b>\n"
-            "• Windows / Mac: <b>Hiddify</b> або <b>Nekoray</b>\n"
-            "2. Скопіюйте ключ доступу (вище або в наступному повідомленні) та натисніть «Додати з буфера».\n"
+            "🛡 <b>Ваш VPN (Нідерланди · Амстердам) — інструкція з підключення:</b>\n\n"
+            "<blockquote>1. Завантажте додаток для вашого пристрою:\n"
+            "• <b>iOS (V2Box):</b> https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690?l=ru\n"
+            "• <b>Android (Hiddify):</b> https://play.google.com/store/apps/details?id=app.hiddify.com\n"
+            "• <b>Windows (Hiddify):</b> https://hiddify.com\n"
+            "2. Скопіюйте ключ (vless://), відкрийте додаток, натисніть <b>«+» → «Clipboard»</b> (у V2Box — <b>Configs → Clipboard</b>) та підключіться.\n"
             "3. Ліміт: <b>до 2 пристроїв</b> одночасно.</blockquote>"
         ),
         "esim": (
@@ -786,6 +786,138 @@ def get_delivery_template(tpl_key: str, lang: str = "ru") -> dict:
     base = DELIVERY_TEMPLATES.get(tpl_key, {"btn": tpl_key, "text": ""})
     loc_text = DELIVERY_TEMPLATES_L10N.get(l, {}).get(tpl_key)
     return {"btn": base.get("btn", tpl_key), "text": loc_text or base.get("text", "")}
+
+
+VPN_PLATFORM_GUIDES = {
+    "ios": {
+        "app": "V2Box",
+        "url": "https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690?l=ru",
+        "photos": ["ios_1.png", "ios_2.png", "ios_3.png", "ios_4.png"],
+        "label": {"ru": "🍎 iOS (V2Box)", "en": "🍎 iOS (V2Box)", "es": "🍎 iOS (V2Box)", "uk": "🍎 iOS (V2Box)"},
+        "caption": {
+            "ru": (
+                "🍎 <b>Инструкция для iOS (V2Box)</b>\n\n"
+                "1️⃣ Скачайте <b>V2Box</b> по ссылке из следующего сообщения (Install).\n"
+                "2️⃣ Откройте V2Box и нажмите на строку с ключом (переход в <b>Configs</b>).\n"
+                "3️⃣ Скопируйте ваш VPN-ключ из следующего сообщения и нажмите <b>Clipboard</b>.\n"
+                "4️⃣ Нажмите на кнопку включения справа внизу — готово!"
+            ),
+            "en": (
+                "🍎 <b>iOS Setup Guide (V2Box)</b>\n\n"
+                "1️⃣ Install <b>V2Box</b> using the link in the next message.\n"
+                "2️⃣ Open V2Box and tap the key selector row to open <b>Configs</b>.\n"
+                "3️⃣ Copy your VPN key from the next message and tap <b>Clipboard</b>.\n"
+                "4️⃣ Tap the Power button at the bottom right to connect!"
+            ),
+            "es": (
+                "🍎 <b>Guía para iOS (V2Box)</b>\n\n"
+                "1️⃣ Descarga <b>V2Box</b> con el enlace del siguiente mensaje.\n"
+                "2️⃣ Abre V2Box y toca la fila de la llave para ir a <b>Configs</b>.\n"
+                "3️⃣ Copia tu clave VPN del siguiente mensaje y pulsa <b>Clipboard</b>.\n"
+                "4️⃣ Pulsa el botón de encendido abajo a la derecha ¡y listo!"
+            ),
+            "uk": (
+                "🍎 <b>Інструкція для iOS (V2Box)</b>\n\n"
+                "1️⃣ Завантажте <b>V2Box</b> за посиланням у наступному повідомленні.\n"
+                "2️⃣ Відкрийте V2Box і натисніть рядок із ключем (перехід у <b>Configs</b>).\n"
+                "3️⃣ Скопіюйте ваш VPN-ключ із наступного повідомлення та натисніть <b>Clipboard</b>.\n"
+                "4️⃣ Натисніть кнопку увімкнення праворуч знизу — готово!"
+            ),
+        },
+    },
+    "android": {
+        "app": "Hiddify",
+        "url": "https://play.google.com/store/apps/details?id=app.hiddify.com",
+        "photos": ["android_1.png", "android_2.png", "android_3.png", "android_4.png"],
+        "label": {"ru": "🤖 Android (Hiddify)", "en": "🤖 Android (Hiddify)", "es": "🤖 Android (Hiddify)", "uk": "🤖 Android (Hiddify)"},
+        "caption": {
+            "ru": (
+                "🤖 <b>Инструкция для Android (Hiddify)</b>\n\n"
+                "1️⃣ Скачайте <b>Hiddify</b> в Google Play (ссылка в следующем сообщении).\n"
+                "2️⃣ Откройте Hiddify и нажмите <b>«+»</b> в правом верхнем углу.\n"
+                "3️⃣ Скопируйте ваш VPN-ключ из следующего сообщения и нажмите <b>Clipboard</b>.\n"
+                "4️⃣ Нажмите <b>Tap to connect</b> — VPN включится!"
+            ),
+            "en": (
+                "🤖 <b>Android Setup Guide (Hiddify)</b>\n\n"
+                "1️⃣ Install <b>Hiddify</b> from Google Play (link in the next message).\n"
+                "2️⃣ Open Hiddify and tap <b>«+»</b> in the top-right corner.\n"
+                "3️⃣ Copy your VPN key from the next message and tap <b>Clipboard</b>.\n"
+                "4️⃣ Tap <b>Tap to connect</b> to enable VPN!"
+            ),
+            "es": (
+                "🤖 <b>Guía para Android (Hiddify)</b>\n\n"
+                "1️⃣ Descarga <b>Hiddify</b> en Google Play (enlace en el siguiente mensaje).\n"
+                "2️⃣ Abre Hiddify y pulsa <b>«+»</b> arriba a la derecha.\n"
+                "3️⃣ Copia tu clave VPN del siguiente mensaje y pulsa <b>Clipboard</b>.\n"
+                "4️⃣ Pulsa <b>Tap to connect</b> ¡y listo!"
+            ),
+            "uk": (
+                "🤖 <b>Інструкція для Android (Hiddify)</b>\n\n"
+                "1️⃣ Завантажте <b>Hiddify</b> у Google Play (посилання в наступному повідомленні).\n"
+                "2️⃣ Відкрийте Hiddify та натисніть <b>«+»</b> у правому верхньому куті.\n"
+                "3️⃣ Скопіюйте ваш VPN-ключ із наступного повідомлення та натисніть <b>Clipboard</b>.\n"
+                "4️⃣ Натисніть <b>Tap to connect</b> — VPN підключено!"
+            ),
+        },
+    },
+    "windows": {
+        "app": "Hiddify",
+        "url": "https://hiddify.com",
+        "photos": ["windows_1.png", "windows_2.png", "windows_3.png", "windows_4.png", "windows_5.png"],
+        "label": {"ru": "💻 Windows (Hiddify)", "en": "💻 Windows (Hiddify)", "es": "💻 Windows (Hiddify)", "uk": "💻 Windows (Hiddify)"},
+        "caption": {
+            "ru": (
+                "💻 <b>Инструкция для Windows (Hiddify)</b>\n\n"
+                "1️⃣ Откройте <b>hiddify.com</b> (ссылка ниже) и нажмите <b>Get</b>.\n"
+                "2️⃣ Выберите <b>Windows</b> и установите программу.\n"
+                "3️⃣ Откройте Hiddify на ПК и нажмите <b>«+»</b> в правом верхнем углу.\n"
+                "4️⃣ Скопируйте ваш VPN-ключ из следующего сообщения и нажмите <b>Clipboard</b>.\n"
+                "5️⃣ Нажмите <b>Tap to connect</b> — готово!"
+            ),
+            "en": (
+                "💻 <b>Windows Setup Guide (Hiddify)</b>\n\n"
+                "1️⃣ Open <b>hiddify.com</b> (link below) and click <b>Get</b>.\n"
+                "2️⃣ Click <b>Windows</b> and install the app.\n"
+                "3️⃣ Open Hiddify on your PC and click <b>«+»</b> in the top right.\n"
+                "4️⃣ Copy your VPN key from the next message and click <b>Clipboard</b>.\n"
+                "5️⃣ Click <b>Tap to connect</b> to connect!"
+            ),
+            "es": (
+                "💻 <b>Guía para Windows (Hiddify)</b>\n\n"
+                "1️⃣ Abre <b>hiddify.com</b> (enlace abajo) y pulsa <b>Get</b>.\n"
+                "2️⃣ Elige <b>Windows</b> e instala el programa.\n"
+                "3️⃣ Abre Hiddify en tu PC y pulsa <b>«+»</b> arriba a la derecha.\n"
+                "4️⃣ Copia tu clave VPN del siguiente mensaje y pulsa <b>Clipboard</b>.\n"
+                "5️⃣ Pulsa <b>Tap to connect</b> ¡y listo!"
+            ),
+            "uk": (
+                "💻 <b>Інструкція для Windows (Hiddify)</b>\n\n"
+                "1️⃣ Відкрийте <b>hiddify.com</b> (посилання нижче) і натисніть <b>Get</b>.\n"
+                "2️⃣ Оберіть <b>Windows</b> і встановіть програму.\n"
+                "3️⃣ Відкрийте Hiddify на ПК і натисніть <b>«+»</b> у правому верхньому куті.\n"
+                "4️⃣ Скопіюйте ваш VPN-ключ із наступного повідомлення та натисніть <b>Clipboard</b>.\n"
+                "5️⃣ Натисніть <b>Tap to connect</b> — готово!"
+            ),
+        },
+    },
+}
+
+
+def get_vpn_platform_guide(os_key: str, lang: str = "ru") -> dict:
+    l = _norm_lang(lang)
+    k = str(os_key or "ios").strip().lower()
+    if k not in VPN_PLATFORM_GUIDES:
+        k = "ios"
+    raw = VPN_PLATFORM_GUIDES[k]
+    return {
+        "os": k,
+        "app": raw["app"],
+        "url": raw["url"],
+        "photos": list(raw["photos"]),
+        "label": raw["label"].get(l) or raw["label"]["ru"],
+        "caption": raw["caption"].get(l) or raw["caption"]["ru"],
+    }
 
 
 def _calc_crypto_estimates(usdt_val: float, rates: dict | None = None) -> tuple[float, float]:

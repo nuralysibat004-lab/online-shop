@@ -1031,3 +1031,19 @@ class BotDB:
             logger.warning(f"get_vpn_stock_counts error: {e}")
         return counts
 
+    def get_vpn_key_by_order(self, order_id: str) -> str:
+        oid = str(order_id or "").strip()
+        if not oid:
+            return ""
+        try:
+            q = (
+                "SELECT key_value FROM vpn_keys WHERE order_id = %s ORDER BY id DESC LIMIT 1"
+                if self.is_postgres
+                else "SELECT key_value FROM vpn_keys WHERE order_id = ? ORDER BY id DESC LIMIT 1"
+            )
+            row = self._run(q, (oid,), fetch="one")
+            return str(row[0]) if row and row[0] else ""
+        except Exception as e:
+            logger.warning(f"get_vpn_key_by_order error: {e}")
+            return ""
+

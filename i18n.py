@@ -201,7 +201,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "vpn_section_text": (
             "<b>🛡 VPN · Нидерланды (Амстердам)</b>\n\n"
-            "<blockquote>⚡ <b>Автомат (1–5 мин)</b> · До 2 устройств · iOS, Android, PC</blockquote>\n\n"
+            "<blockquote>⚡ <b>Автомат (1–5 мин)</b> · До 2 устройств · iOS (V2Box) · Android / Windows (Hiddify)</blockquote>\n\n"
             "Выберите срок 👇"
         ),
         "vpn_1m": "🛡 1 мес",
@@ -327,7 +327,29 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_prem_crypto_eta": "⏳ Активируем Telegram Premium за 5–20 мин (06:00–21:00 МСК; при оплате СБП - до 24 часов). Ночные заказы выполняются утром.",
         "paid_order_accepted": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Получатель:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Оплата получена! Ваш VPN готов!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🔑 <b>Ключ доступа (нажмите, чтобы скопировать):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
-        "paid_vpn_manual": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ доступа VPN будет отправлен в течение 1–5 минут - пока установите приложение по инструкции ниже.</blockquote>\n\n{guide}",
+        "paid_vpn_manual": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ доступа VPN будет отправлен в течение 1–5 минут — пока установите приложение по инструкции ниже.</blockquote>\n\n{guide}",
+        "paid_vpn_choose_os": (
+            "<b>🎉 Оплата получена! Ваш VPN готов!</b>\n\n"
+            "<blockquote>📦 <b>Товар:</b> {title}\n"
+            "📱 <b>Выберите ваше устройство</b> — отправлю фотоинструкцию, ссылку на скачивание и ваш VPN-ключ:</blockquote>"
+        ),
+        "paid_vpn_choose_os_manual": (
+            "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n"
+            "<blockquote>📦 <b>Товар:</b> {title}\n"
+            "⏳ Ключ будет отправлен администратором за 1–5 минут.\n"
+            "📱 <b>Выберите ваше устройство</b> — отправлю фотоинструкцию и ссылку на приложение:</blockquote>"
+        ),
+        "vpn_download_app_btn": "📲 Скачать {app}",
+        "vpn_os_key_msg": (
+            "🔗 <b>Ссылка на {app}:</b>\n{url}\n\n"
+            "🔑 <b>Ваш VPN-ключ (нажмите, чтобы скопировать):</b>\n<code>{vpn_key}</code>\n\n"
+            "<i>Если подключаете второе устройство с другой ОС — нажмите кнопку ниже:</i>"
+        ),
+        "vpn_os_pending_key_msg": (
+            "🔗 <b>Ссылка на {app}:</b>\n{url}\n\n"
+            "⏳ <b>Ваш VPN-ключ уже готовится</b> и придёт отдельным сообщением в течение 1–5 минут.\n\n"
+            "<i>Если подключаете второе устройство с другой ОС — нажмите кнопку ниже:</i>"
+        ),
         "paid_esim_eta": "⏳ Администратор отправит вам QR-код eSIM за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы выполняются утром. Сканируйте QR по Wi-Fi.",
         "paid_yt_eta": "⏳ Ссылку активации отправим за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы оформляются утром (ссылка действует 2 часа после выдачи).",
         "paid_sub_eta": "⏳ Активируем подписку за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы выполняются утром.",
@@ -549,7 +571,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "vpn_section_text": (
             "<b>🛡 VPN · Netherlands (Amsterdam)</b>\n\n"
-            "<blockquote>⚡ <b>Auto-delivery (1–5 min)</b> · Up to 2 devices · iOS, Android, PC</blockquote>\n\n"
+            "<blockquote>⚡ <b>Auto-delivery (1–5 min)</b> · Up to 2 devices · iOS (V2Box) · Android / Windows (Hiddify)</blockquote>\n\n"
             "Select duration 👇"
         ),
         "vpn_1m": "🛡 1 mo",
@@ -675,7 +697,29 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_prem_crypto_eta": "⏳ Admin will activate Telegram Premium (5–20 min during 06:00–21:00 MSK; night orders next morning).",
         "paid_order_accepted": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🎯 <b>Recipient:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Payment received! Your VPN is ready!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n🔑 <b>Access key (tap to copy):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
-        "paid_vpn_manual": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ Your VPN key will arrive in 1–5 min - meanwhile install the app using the guide below.</blockquote>\n\n{guide}",
+        "paid_vpn_manual": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n⏳ Your VPN key will arrive in 1–5 min — meanwhile install the app using the guide below.</blockquote>\n\n{guide}",
+        "paid_vpn_choose_os": (
+            "<b>🎉 Payment received! Your VPN is ready!</b>\n\n"
+            "<blockquote>📦 <b>Product:</b> {title}\n"
+            "📱 <b>Choose your device</b> — I will send the photo guide, app download link, and your VPN key:</blockquote>"
+        ),
+        "paid_vpn_choose_os_manual": (
+            "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n"
+            "<blockquote>📦 <b>Product:</b> {title}\n"
+            "⏳ An admin will send your key within 1–5 min.\n"
+            "📱 <b>Choose your device</b> — I will send the photo guide and download link right now:</blockquote>"
+        ),
+        "vpn_download_app_btn": "📲 Download {app}",
+        "vpn_os_key_msg": (
+            "🔗 <b>Download {app}:</b>\n{url}\n\n"
+            "🔑 <b>Your VPN key (tap to copy):</b>\n<code>{vpn_key}</code>\n\n"
+            "<i>Setting up a second device on another OS? Tap below:</i>"
+        ),
+        "vpn_os_pending_key_msg": (
+            "🔗 <b>Download {app}:</b>\n{url}\n\n"
+            "⏳ <b>Your VPN key is on the way</b> and will arrive in a separate message within 1–5 min.\n\n"
+            "<i>Setting up a second device on another OS? Tap below:</i>"
+        ),
         "paid_esim_eta": "⏳ Admin will send your eSIM QR code within 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning. Scan QR on Wi-Fi.",
         "paid_yt_eta": "⏳ Activation link will be sent in 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning (link stays valid for 2 hours).",
         "paid_sub_eta": "⏳ Admin will activate your subscription in 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning.",
@@ -897,7 +941,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "vpn_section_text": (
             "<b>🛡 VPN · Países Bajos (Ámsterdam)</b>\n\n"
-            "<blockquote>⚡ <b>Automático (1–5 min)</b> · Hasta 2 dispositivos · iOS, Android, PC</blockquote>\n\n"
+            "<blockquote>⚡ <b>Automático (1–5 min)</b> · Hasta 2 dispositivos · iOS (V2Box) · Android / Windows (Hiddify)</blockquote>\n\n"
             "Elige el plazo 👇"
         ),
         "vpn_1m": "🛡 1 mes",
@@ -1023,7 +1067,29 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_prem_crypto_eta": "⏳ El admin activará Telegram Premium (5–20 min en horario 06:00–21:00 MSK; pedidos nocturnos por la mañana).",
         "paid_order_accepted": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🎯 <b>Destinatario:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 ¡Pago recibido! ¡Tu VPN está listo!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n🔑 <b>Clave de acceso (toca para copiar):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
-        "paid_vpn_manual": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Tu clave VPN llegará en 1–5 min - instala la app con esta guía.</blockquote>\n\n{guide}",
+        "paid_vpn_manual": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n⏳ Tu clave VPN llegará en 1–5 min — instala la app con esta guía.</blockquote>\n\n{guide}",
+        "paid_vpn_choose_os": (
+            "<b>🎉 ¡Pago recibido! ¡Tu VPN está listo!</b>\n\n"
+            "<blockquote>📦 <b>Producto:</b> {title}\n"
+            "📱 <b>Elige tu dispositivo</b> — te enviaré la guía con fotos, el enlace de descarga y tu clave VPN:</blockquote>"
+        ),
+        "paid_vpn_choose_os_manual": (
+            "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n"
+            "<blockquote>📦 <b>Producto:</b> {title}\n"
+            "⏳ Un admin enviará tu clave en 1–5 min.\n"
+            "📱 <b>Elige tu dispositivo</b> — te envío la guía con fotos y el enlace ahora mismo:</blockquote>"
+        ),
+        "vpn_download_app_btn": "📲 Descargar {app}",
+        "vpn_os_key_msg": (
+            "🔗 <b>Enlace para {app}:</b>\n{url}\n\n"
+            "🔑 <b>Tu clave VPN (toca para copiar):</b>\n<code>{vpn_key}</code>\n\n"
+            "<i>Si conectas un segundo dispositivo con otro sistema, elige abajo:</i>"
+        ),
+        "vpn_os_pending_key_msg": (
+            "🔗 <b>Enlace para {app}:</b>\n{url}\n\n"
+            "⏳ <b>Tu clave VPN está en camino</b> y llegará aparte en 1–5 min.\n\n"
+            "<i>Si conectas un segundo dispositivo con otro sistema, elige abajo:</i>"
+        ),
         "paid_esim_eta": "⏳ Un admin enviará tu código QR eSIM en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana. Escanea con Wi-Fi.",
         "paid_yt_eta": "⏳ El enlace de activación se envía en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana (enlace válido 2 horas).",
         "paid_sub_eta": "⏳ El admin activará tu suscripción en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana.",
@@ -1245,7 +1311,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "vpn_section_text": (
             "<b>🛡 VPN · Нідерланди (Амстердам)</b>\n\n"
-            "<blockquote>⚡ <b>Автомат (1–5 хв)</b> · До 2 пристроїв · iOS, Android, PC</blockquote>\n\n"
+            "<blockquote>⚡ <b>Автомат (1–5 хв)</b> · До 2 пристроїв · iOS (V2Box) · Android / Windows (Hiddify)</blockquote>\n\n"
             "Оберіть термін 👇"
         ),
         "vpn_1m": "🛡 1 міс",
@@ -1371,7 +1437,29 @@ STRINGS: dict[str, dict[str, str]] = {
         "paid_prem_crypto_eta": "⏳ Адміністратор активує Telegram Premium за 5–20 хв (06:00–21:00 МСК; при оплаті СБП - до 24 годин). Нічні замовлення виконуються вранці.",
         "paid_order_accepted": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🎯 <b>Отримувач:</b> <code>{target}</code>\n{eta}</blockquote>",
         "paid_vpn_auto": "<b>🎉 Оплату отримано! Ваш VPN готовий!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n🔑 <b>Ключ доступу (натисніть, щоб скопіювати):</b>\n<code>{vpn_key}</code></blockquote>\n\n{guide}",
-        "paid_vpn_manual": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ VPN буде надіслано за 1–5 хв - поки встановіть додаток за інструкцією нижче.</blockquote>\n\n{guide}",
+        "paid_vpn_manual": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n⏳ Ключ VPN буде надіслано за 1–5 хв — поки встановіть додаток за інструкцією нижче.</blockquote>\n\n{guide}",
+        "paid_vpn_choose_os": (
+            "<b>🎉 Оплату отримано! Ваш VPN готовий!</b>\n\n"
+            "<blockquote>📦 <b>Товар:</b> {title}\n"
+            "📱 <b>Оберіть ваш пристрій</b> — надішлю фотоінструкцію, посилання на завантаження та ваш VPN-ключ:</blockquote>"
+        ),
+        "paid_vpn_choose_os_manual": (
+            "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n"
+            "<blockquote>📦 <b>Товар:</b> {title}\n"
+            "⏳ Ключ надішле адміністратор за 1–5 хв.\n"
+            "📱 <b>Оберіть ваш пристрій</b> — надішлю фотоінструкцію та посилання на додаток:</blockquote>"
+        ),
+        "vpn_download_app_btn": "📲 Завантажити {app}",
+        "vpn_os_key_msg": (
+            "🔗 <b>Посилання на {app}:</b>\n{url}\n\n"
+            "🔑 <b>Ваш VPN-ключ (натисніть, щоб скопіювати):</b>\n<code>{vpn_key}</code>\n\n"
+            "<i>Якщо підключаєте другий пристрій з іншою ОС — натисніть кнопку нижче:</i>"
+        ),
+        "vpn_os_pending_key_msg": (
+            "🔗 <b>Посилання на {app}:</b>\n{url}\n\n"
+            "⏳ <b>Ваш VPN-ключ уже готується</b> і прийде окремим повідомленням за 1–5 хв.\n\n"
+            "<i>Якщо підключаєте другий пристрій з іншою ОС — натисніть кнопку нижче:</i>"
+        ),
         "paid_esim_eta": "⏳ Адміністратор надішле вам QR-код eSIM за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення виконуються вранці. Скануйте QR по Wi-Fi.",
         "paid_yt_eta": "⏳ Посилання активації надішлемо за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення оформлюються вранці (посилання діє 2 години після видачі).",
         "paid_sub_eta": "⏳ Адміністратор активує підписку за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення виконуються вранці.",

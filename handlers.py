@@ -25,6 +25,7 @@ from aiogram.types import (
     FSInputFile,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputMediaPhoto,
     KeyboardButton,
     LabeledPrice,
     Message,
@@ -38,12 +39,14 @@ from catalog import (
     ESIM_CARD_GUIDE,
     ESIM_COUNTRIES,
     PRICES,
+    VPN_PLATFORM_GUIDES,
     compute_live_stars_quote,
     get_delivery_template,
     get_esim_card_guide,
     get_esim_countries,
     get_esim_products_by_country,
     get_product_info,
+    get_vpn_platform_guide,
 )
 from config import (
     ADMIN_PASSWORD,
@@ -107,6 +110,70 @@ from payments import (
 )
 
 logger = logging.getLogger(__name__)
+
+VPN_GUIDES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vpn_guides")
+VPN_ISSUED_KEYS: dict[str, str] = {}
+
+
+def _store_vpn_order_key(order_id: str, vpn_key: str):
+    oid = str(order_id or "").strip()
+    val = str(vpn_key or "").strip()
+    if not oid or not val:
+        return
+    VPN_ISSUED_KEYS[oid] = val
+    try:
+        bot_db.set_setting(f"vpn_order_key_{oid}", val)
+    except Exception:
+        pass
+
+
+def _get_vpn_order_key(order_id: str) -> str:
+    oid = str(order_id or "").strip()
+    if not oid:
+        return ""
+    if VPN_ISSUED_KEYS.get(oid):
+        return VPN_ISSUED_KEYS[oid]
+    try:
+        val = bot_db.get_setting(f"vpn_order_key_{oid}", "")
+        if val:
+            VPN_ISSUED_KEYS[oid] = val
+            return val
+    except Exception:
+        pass
+    try:
+        val2 = bot_db.get_vpn_key_by_order(oid)
+        if val2:
+            VPN_ISSUED_KEYS[oid] = val2
+            return val2
+    except Exception:
+        pass
+    return ""
+
+
+def _vpn_os_picker_keyboard(
+    order_id: str,
+    lang: str = "ru",
+    exclude_os: str = "",
+    include_back: bool = True,
+) -> InlineKeyboardMarkup:
+    oid = str(order_id or "").strip()
+    rows: list[list[InlineKeyboardButton]] = []
+    other_btns: list[InlineKeyboardButton] = []
+    for os_key in ("ios", "android", "windows"):
+        if os_key == exclude_os:
+            continue
+        g = get_vpn_platform_guide(os_key, lang)
+        btn = InlineKeyboardButton(text=g["label"], callback_data=f"vpn_os_{os_key}_{oid}")
+        if exclude_os:
+            other_btns.append(btn)
+        else:
+            rows.append([btn])
+    if other_btns:
+        rows.append(other_btns)
+    if include_back:
+        rows.append([InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
 
 MIN_WITHDRAW = 50
 REFERRAL_BONUS = 50
@@ -1561,6 +1628,8 @@ async def _send_admin_reply_payload(message: Message, target_uid: int, text_body
                 parse_mode="HTML",
             )
     elif is_vpn_key:
+        man_oid = f"MAN_{uuid.uuid4().hex[:8].upper()}"
+        _store_vpn_order_key(man_oid, text_body)
         await message.bot.send_message(
             chat_id=target_uid,
             text=t(
@@ -1569,6 +1638,8 @@ async def _send_admin_reply_payload(message: Message, target_uid: int, text_body
                 vpn_key=html.escape(text_body),
                 guide=get_delivery_template("vpn", buyer_lang)["text"],
             ),
+            reply_markup=_vpn_os_picker_keyboard(man_oid, buyer_lang, include_back=True),
+            disable_web_page_preview=True,
             parse_mode="HTML",
         )
     else:
@@ -1896,6 +1967,9 @@ async def admin_reply_state_submit(message: Message, state: FSMContext):
             buyer_lang = get_effective_lang(int(buyer_id))
             vpn_prefixes = ("vless://", "vmess://", "trojan://", "ss://", "hy2://", "hysteria2://")
             is_vpn_key = bool(text_val and any(p in text_val for p in vpn_prefixes))
+            key_oid = str(ord_id or f"MAN_{uuid.uuid4().hex[:8].upper()}")
+            if is_vpn_key:
+                _store_vpn_order_key(key_oid, text_val)
             await message.bot.send_message(
                 chat_id=int(buyer_id),
                 text=(
@@ -1914,6 +1988,8 @@ async def admin_reply_state_submit(message: Message, state: FSMContext):
                         body=html.escape(text_val),
                     )
                 ),
+                reply_markup=_vpn_os_picker_keyboard(key_oid, buyer_lang, include_back=True) if is_vpn_key else None,
+                disable_web_page_preview=is_vpn_key,
                 parse_mode="HTML",
             )
         if ord_id:
@@ -2504,6 +2580,74 @@ async def text_vpn(message: Message, state: FSMContext):
         t(lang, "vpn_section_text"),
         InlineKeyboardMarkup(inline_keyboard=rows),
         lang=lang,
+    )
+
+
+@rt.callback_query(F.data.startswith("vpn_os_"))
+async def vpn_os_guide_callback(callback: CallbackQuery):
+    lang = _event_lang(callback)
+    parts = callback.data.split("_", 3)
+    if len(parts) < 4:
+        await callback.answer("❌", show_alert=False)
+        return
+    os_key = parts[2].lower()
+    order_id = parts[3]
+    if os_key not in VPN_PLATFORM_GUIDES:
+        await callback.answer("❌", show_alert=False)
+        return
+
+    await callback.answer()
+    guide = get_vpn_platform_guide(os_key, lang)
+    media: list[InputMediaPhoto] = []
+    for idx, fname in enumerate(guide["photos"]):
+        fpath = os.path.join(VPN_GUIDES_DIR, fname)
+        if not os.path.isfile(fpath):
+            continue
+        media.append(
+            InputMediaPhoto(
+                media=FSInputFile(fpath),
+                caption=guide["caption"] if idx == 0 else None,
+                parse_mode="HTML" if idx == 0 else None,
+            )
+        )
+
+    if media:
+        try:
+            await callback.message.bot.send_media_group(
+                chat_id=callback.from_user.id,
+                media=media,
+            )
+        except Exception as e:
+            logger.warning("Failed to send VPN photo guide (%s): %s", os_key, e)
+
+    vpn_key = _get_vpn_order_key(order_id)
+    if vpn_key:
+        follow_text = t(
+            lang,
+            "vpn_os_key_msg",
+            app=html.escape(guide["app"]),
+            url=html.escape(guide["url"]),
+            vpn_key=html.escape(vpn_key),
+        )
+    else:
+        follow_text = t(
+            lang,
+            "vpn_os_pending_key_msg",
+            app=html.escape(guide["app"]),
+            url=html.escape(guide["url"]),
+        )
+
+    other_kb = _vpn_os_picker_keyboard(order_id, lang, exclude_os=os_key, include_back=True)
+    kb_rows = [
+        [InlineKeyboardButton(text=t(lang, "vpn_download_app_btn", app=guide["app"]), url=guide["url"])],
+        *other_kb.inline_keyboard,
+    ]
+    await callback.message.bot.send_message(
+        chat_id=callback.from_user.id,
+        text=follow_text,
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows),
+        disable_web_page_preview=True,
+        parse_mode="HTML",
     )
 
 
@@ -3680,6 +3824,7 @@ async def process_successful_gateway_payment(
         ptype = pinfo.get("type", "other")
         is_fulfilled = False
         tpl_hint = ""
+        user_reply_markup = back_keyboard(buyer_lang)
 
         # 1. Автодоставка Stars
         if ptype == "stars":
@@ -3706,7 +3851,7 @@ async def process_successful_gateway_payment(
                 target=html.escape(target_user),
                 eta=prem_eta,
             )
-        # 3. VPN (Автовыдача ключа + гайд сразу, или гайд сразу + ручной ключ при пустом складе)
+        # 3. VPN (Выдача ключа + выбор устройства для фотоинструкции и ссылки)
         elif ptype == "vpn":
             months = int(pinfo.get("months") or 1)
             if is_test_order:
@@ -3714,27 +3859,25 @@ async def process_successful_gateway_payment(
             else:
                 vpn_key = bot_db.pop_vpn_key(months, str(order_id), int(buyer_id or 0))
             stock_after = bot_db.get_vpn_stock_counts()
-            vpn_guide_txt = get_delivery_template("vpn", buyer_lang)["text"]
             if vpn_key:
+                _store_vpn_order_key(str(order_id), vpn_key)
                 is_fulfilled = True
                 tpl_hint = ""
                 user_msg = t(
                     buyer_lang,
-                    "paid_vpn_auto",
+                    "paid_vpn_choose_os",
                     title=html.escape(pinfo["title"]),
-                    vpn_key=html.escape(vpn_key),
-                    guide=vpn_guide_txt,
                 )
             else:
                 is_fulfilled = False
                 tpl_hint = "vpn"
                 user_msg = t(
                     buyer_lang,
-                    "paid_vpn_manual",
+                    "paid_vpn_choose_os_manual",
                     order_id=order_id,
                     title=html.escape(pinfo["title"]),
-                    guide=vpn_guide_txt,
                 )
+            user_reply_markup = _vpn_os_picker_keyboard(str(order_id), buyer_lang, include_back=True)
         # 4. eSIM / Подписки
         else:
             is_fulfilled = False
@@ -3760,7 +3903,7 @@ async def process_successful_gateway_payment(
                 await bot_obj.send_message(
                     chat_id=int(buyer_id),
                     text=user_msg,
-                    reply_markup=back_keyboard(buyer_lang),
+                    reply_markup=user_reply_markup,
                     parse_mode="HTML",
                 )
             except Exception as e:
