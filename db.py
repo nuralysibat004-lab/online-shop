@@ -193,11 +193,25 @@ class BotDB:
                     stars_amount INTEGER,
                     payout_usdt NUMERIC,
                     ton_wallet TEXT,
+                    payout_method TEXT DEFAULT 'usdt',
+                    payout_rub NUMERIC DEFAULT 0,
+                    bank_name TEXT DEFAULT '',
+                    card_number TEXT DEFAULT '',
                     status TEXT DEFAULT 'awaiting_stars',
                     telegram_charge_id TEXT DEFAULT '',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
+            for stmt in [
+                "ALTER TABLE sell_stars_requests ADD COLUMN IF NOT EXISTS payout_method TEXT DEFAULT 'usdt';",
+                "ALTER TABLE sell_stars_requests ADD COLUMN IF NOT EXISTS payout_rub NUMERIC DEFAULT 0;",
+                "ALTER TABLE sell_stars_requests ADD COLUMN IF NOT EXISTS bank_name TEXT DEFAULT '';",
+                "ALTER TABLE sell_stars_requests ADD COLUMN IF NOT EXISTS card_number TEXT DEFAULT '';",
+            ]:
+                try:
+                    self._run(stmt)
+                except Exception as ex:
+                    logger.warning(f"Sell migration notice: {ex}")
             self._run("""
                 CREATE TABLE IF NOT EXISTS vpn_keys (
                     id SERIAL PRIMARY KEY,
@@ -297,11 +311,27 @@ class BotDB:
                     stars_amount INTEGER,
                     payout_usdt REAL,
                     ton_wallet TEXT,
+                    payout_method TEXT DEFAULT 'usdt',
+                    payout_rub REAL DEFAULT 0,
+                    bank_name TEXT DEFAULT '',
+                    card_number TEXT DEFAULT '',
                     status TEXT DEFAULT 'awaiting_stars',
                     telegram_charge_id TEXT DEFAULT '',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
+            try:
+                scols = [r[1] for r in (self._run("PRAGMA table_info(sell_stars_requests);", fetch="all") or [])]
+                for col, decl in [
+                    ("payout_method", "TEXT DEFAULT 'usdt'"),
+                    ("payout_rub", "REAL DEFAULT 0"),
+                    ("bank_name", "TEXT DEFAULT ''"),
+                    ("card_number", "TEXT DEFAULT ''"),
+                ]:
+                    if col not in scols:
+                        self._run(f"ALTER TABLE sell_stars_requests ADD COLUMN {col} {decl};")
+            except Exception:
+                pass
             self._run("""
                 CREATE TABLE IF NOT EXISTS vpn_keys (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -869,18 +899,28 @@ class BotDB:
         stars_amount: int,
         payout_usdt: float,
         ton_wallet: str,
+        payout_method: str = "usdt",
+        payout_rub: float = 0.0,
+        bank_name: str = "",
+        card_number: str = "",
     ):
         try:
             if self.is_postgres:
                 q = """
-                    INSERT INTO sell_stars_requests (request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet, status)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, 'awaiting_stars')
+                    INSERT INTO sell_stars_requests (
+                        request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet,
+                        payout_method, payout_rub, bank_name, card_number, status
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'awaiting_stars')
                     ON CONFLICT (request_id) DO NOTHING;
                 """
             else:
                 q = """
-                    INSERT OR REPLACE INTO sell_stars_requests (request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'awaiting_stars')
+                    INSERT OR REPLACE INTO sell_stars_requests (
+                        request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet,
+                        payout_method, payout_rub, bank_name, card_number, status
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_stars')
                 """
             self._run(
                 q,
@@ -890,8 +930,12 @@ class BotDB:
                     str(username or ""),
                     str(phone or ""),
                     int(stars_amount),
-                    float(payout_usdt),
-                    str(ton_wallet),
+                    float(payout_usdt or 0),
+                    str(ton_wallet or ""),
+                    str(payout_method or "usdt"),
+                    float(payout_rub or 0),
+                    str(bank_name or ""),
+                    str(card_number or ""),
                 ),
             )
         except Exception as e:
@@ -900,9 +944,17 @@ class BotDB:
     def get_sell_request(self, request_id: str) -> dict | None:
         try:
             q = (
-                "SELECT request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet, status, telegram_charge_id FROM sell_stars_requests WHERE request_id = %s"
+                """
+                SELECT request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet,
+                       payout_method, payout_rub, bank_name, card_number, status, telegram_charge_id
+                FROM sell_stars_requests WHERE request_id = %s
+                """
                 if self.is_postgres
-                else "SELECT request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet, status, telegram_charge_id FROM sell_stars_requests WHERE request_id = ?"
+                else """
+                SELECT request_id, user_id, username, phone, stars_amount, payout_usdt, ton_wallet,
+                       payout_method, payout_rub, bank_name, card_number, status, telegram_charge_id
+                FROM sell_stars_requests WHERE request_id = ?
+                """
             )
             row = self._run(q, (str(request_id),), fetch="one")
             if not row:
@@ -913,10 +965,14 @@ class BotDB:
                 "username": row[2] or "",
                 "phone": row[3] or "",
                 "stars_amount": int(row[4]),
-                "payout_usdt": float(row[5]),
+                "payout_usdt": float(row[5] or 0),
                 "ton_wallet": row[6] or "",
-                "status": row[7] or "",
-                "telegram_charge_id": row[8] or "",
+                "payout_method": (row[7] or "usdt").lower(),
+                "payout_rub": float(row[8] or 0),
+                "bank_name": row[9] or "",
+                "card_number": row[10] or "",
+                "status": row[11] or "",
+                "telegram_charge_id": row[12] or "",
             }
         except Exception as e:
             logger.warning(f"get_sell_request error: {e}")

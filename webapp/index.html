@@ -388,6 +388,24 @@
     }
 
     .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 12px; }
+    .bank-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .bank-chip {
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--inset);
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+    .bank-chip.active {
+      border-color: var(--border-active);
+      color: #fff;
+      background: rgba(232, 92, 169, 0.16);
+    }
     .payout-strip {
       display: flex;
       align-items: center;
@@ -770,14 +788,25 @@
         sellStep1: "01. Количество звёзд",
         sellMeta1: "Полуавтомат · 5–20 мин",
         sellQtyLabel: "От {min} до {max} ⭐ (1 ⭐ = ${rate})",
+        sellQtyLabelSbp: "От {min} до {max} ⭐ (1 ⭐ = {rate} ₽)",
         sellPayoutLbl: "К выплате в USDT (TON)",
+        sellPayoutLblSbp: "К выплате на карту / СБП",
+        sellMethodSbp: "🇷🇺 СБП / Карта",
+        sellMethodUsdt: "💎 USDT (TON)",
         sellStep2: "02. Реквизиты для выплаты",
+        sellBankLbl: "Банк получателя (любой банк РФ / СНГ)",
+        sellBankPh: "Т-Банк, Сбербанк, Альфа-Банк...",
+        sellCardLbl: "Номер карты (16 цифр, необязательно для СБП)",
+        sellCardPh: "2200 1234 5678 9012",
+        sellPhoneSbpLbl: "Номер телефона для СБП",
+        sellPhoneSbpPh: "+7 999 123-45-67",
         sellWalletLbl: "TON-кошелёк (UQ / EQ, 48 символов)",
         sellPhoneLbl: "Телефон или @username",
         sellSubmitBtn: "Продать звёзды",
         sellCreating: "Создаём заявку...",
         sellErr: "Ошибка оформления",
         sellDone: "Готово! Ожидайте {usdt} USDT (5–20 мин).",
+        sellDoneSbp: "Готово! Ожидайте {rub} ₽ по СБП / на карту (5–20 мин).",
         qrHint: "Отсканируйте QR-код кошельком - сумма и MEMO подставятся автоматически",
         copyLblAmt: "Сумма ({coin})",
         copyLblWallet: "Кошелёк",
@@ -875,14 +904,25 @@
         sellStep1: "01. Stars amount",
         sellMeta1: "Semi-auto · 5–20 min",
         sellQtyLabel: "From {min} to {max} ⭐ (1 ⭐ = ${rate})",
+        sellQtyLabelSbp: "From {min} to {max} ⭐ (1 ⭐ = {rate} ₽)",
         sellPayoutLbl: "Payout in USDT (TON)",
+        sellPayoutLblSbp: "Payout via SBP / Bank Card",
+        sellMethodSbp: "🇷🇺 SBP / Card",
+        sellMethodUsdt: "💎 USDT (TON)",
         sellStep2: "02. Payout details",
+        sellBankLbl: "Bank name",
+        sellBankPh: "T-Bank, Sberbank, Alfa-Bank...",
+        sellCardLbl: "Card number (optional for SBP phone transfer)",
+        sellCardPh: "2200 1234 5678 9012",
+        sellPhoneSbpLbl: "Phone number (SBP)",
+        sellPhoneSbpPh: "+7 999 123-45-67",
         sellWalletLbl: "TON wallet (UQ / EQ, 48 chars)",
         sellPhoneLbl: "Phone or @username",
         sellSubmitBtn: "Sell Stars",
         sellCreating: "Creating request...",
         sellErr: "Submission error",
         sellDone: "Done! Expect {usdt} USDT within 5–20 min.",
+        sellDoneSbp: "Done! Expect {rub} ₽ via SBP / Card within 5–20 min.",
         qrHint: "Scan QR code with your wallet - amount & MEMO prefill automatically",
         copyLblAmt: "Amount ({coin})",
         copyLblWallet: "Wallet",
@@ -980,14 +1020,25 @@
         sellStep1: "01. Cantidad de estrellas",
         sellMeta1: "Semiautomático · 5–20 min",
         sellQtyLabel: "De {min} a {max} ⭐ (1 ⭐ = ${rate})",
+        sellQtyLabelSbp: "De {min} a {max} ⭐ (1 ⭐ = {rate} ₽)",
         sellPayoutLbl: "Pago en USDT (TON)",
+        sellPayoutLblSbp: "Pago por SBP / Tarjeta",
+        sellMethodSbp: "🇷🇺 SBP / Tarjeta",
+        sellMethodUsdt: "💎 USDT (TON)",
         sellStep2: "02. Datos de cobro",
+        sellBankLbl: "Nombre del banco",
+        sellBankPh: "T-Bank, Sberbank, Alfa-Bank...",
+        sellCardLbl: "Número de tarjeta (opcional para SBP)",
+        sellCardPh: "2200 1234 5678 9012",
+        sellPhoneSbpLbl: "Teléfono para SBP",
+        sellPhoneSbpPh: "+7 999 123-45-67",
         sellWalletLbl: "Billetera TON (UQ / EQ, 48 caracteres)",
         sellPhoneLbl: "Teléfono o @username",
         sellSubmitBtn: "Vender estrellas",
         sellCreating: "Creando solicitud...",
         sellErr: "Error al enviar",
         sellDone: "¡Listo! Espera {usdt} USDT (5–20 min).",
+        sellDoneSbp: "¡Listo! Espera {rub} ₽ por SBP / Tarjeta (5–20 min).",
         qrHint: "Escanea el QR con tu billetera - importe y MEMO se rellenan solos",
         copyLblAmt: "Importe ({coin})",
         copyLblWallet: "Billetera",
@@ -1085,14 +1136,25 @@
         sellStep1: "01. Кількість зірок",
         sellMeta1: "Напівавтомат · 5–20 хв",
         sellQtyLabel: "Від {min} до {max} ⭐ (1 ⭐ = ${rate})",
+        sellQtyLabelSbp: "Від {min} до {max} ⭐ (1 ⭐ = {rate} ₽)",
         sellPayoutLbl: "До виплати в USDT (TON)",
+        sellPayoutLblSbp: "До виплати на картку / СБП",
+        sellMethodSbp: "🇷🇺 СБП / Картка",
+        sellMethodUsdt: "💎 USDT (TON)",
         sellStep2: "02. Реквізити для виплати",
+        sellBankLbl: "Банк отримувача (будь-який банк)",
+        sellBankPh: "Т-Банк, Сбербанк, Альфа-Банк...",
+        sellCardLbl: "Номер картки (16 цифр, необов'язково для СБП)",
+        sellCardPh: "2200 1234 5678 9012",
+        sellPhoneSbpLbl: "Номер телефону для СБП",
+        sellPhoneSbpPh: "+7 999 123-45-67",
         sellWalletLbl: "TON-гаманець (UQ / EQ, 48 символів)",
         sellPhoneLbl: "Телефон або @username",
         sellSubmitBtn: "Продати зірки",
         sellCreating: "Створюємо заявку...",
         sellErr: "Помилка оформлення",
         sellDone: "Готово! Очікуйте {usdt} USDT (5–20 хв).",
+        sellDoneSbp: "Готово! Очікуйте {rub} ₽ по СБП / на картку (5–20 хв).",
         qrHint: "Відскануйте QR-код гаманцем - сума та MEMO підставляться автоматично",
         copyLblAmt: "Сума ({coin})",
         copyLblWallet: "Гаманець",
@@ -1538,7 +1600,13 @@
             </div>`;
         }
       } else if (currentTab === "sell") {
-        const s = catalog.sell_stars || { rate_usdt: 0.0108, min: 100, max: 2000 };
+        const s = catalog.sell_stars || { rate_usdt: 0.0108, rate_rub: 0.95, min: 100, max: 2000 };
+        const rateRub = Number(s.rate_rub || 0.95);
+        const rateUsdt = Number(s.rate_usdt || 0.0108);
+        const sellQtyVal = Math.min(Number(s.max || 2000), Math.max(Number(s.min || 100), Number(window._sellQtySaved || 250)));
+        if (!window._sellMethod) window._sellMethod = "sbp";
+        const isSbp = window._sellMethod === "sbp";
+        const banks = ["Т-Банк", "Сбербанк", "Альфа-Банк", "ВТБ", "Озон Банк", "Яндекс Пэй"];
         root.innerHTML = `
           <div class="section-head">
             <span class="section-kicker">${tr("sellStep1")}</span>
@@ -1546,33 +1614,70 @@
           </div>
           <div class="card">
             <div class="preset-row">
-              ${[100, 250, 500, 1000].map(q => `<button class="toggle-btn num" onclick="document.getElementById('sellQty').value=${q};updateSellCalc();">${q} ⭐</button>`).join("")}
+              ${[100, 250, 500, 1000].map(q => `<button type="button" class="toggle-btn num" onclick="window._sellQtySaved=${q};document.getElementById('sellQty').value=${q};updateSellCalc();">${q} ⭐</button>`).join("")}
             </div>
             <div class="field">
-              <label>${tr("sellQtyLabel", { min: s.min, max: s.max, rate: s.rate_usdt })}</label>
-              <input id="sellQty" class="num" type="number" min="${s.min}" max="${s.max}" value="250" oninput="updateSellCalc()" />
+              <label>${isSbp ? tr("sellQtyLabelSbp", { min: s.min, max: s.max, rate: rateRub }) : tr("sellQtyLabel", { min: s.min, max: s.max, rate: rateUsdt })}</label>
+              <input id="sellQty" class="num" type="number" min="${s.min}" max="${s.max}" value="${sellQtyVal}" oninput="window._sellQtySaved=this.value;updateSellCalc()" />
             </div>
             <div class="payout-strip">
-              <span style="font-size:12px;color:#d6d8e4;font-weight:700;">${tr("sellPayoutLbl")}</span>
-              <strong class="tile-price num" id="sellOutUsdt">$${(250 * s.rate_usdt).toFixed(2)}</strong>
+              <span style="font-size:12px;color:#d6d8e4;font-weight:700;">${isSbp ? tr("sellPayoutLblSbp") : tr("sellPayoutLbl")}</span>
+              <strong class="tile-price num" id="sellOutVal">${isSbp ? ((sellQtyVal * rateRub).toFixed(2) + " ₽") : ("$" + (sellQtyVal * rateUsdt).toFixed(2))}</strong>
             </div>
           </div>
           <div class="section-head">
             <span class="section-kicker">${tr("sellStep2")}</span>
           </div>
           <div class="card">
-            <div class="field">
-              <label>${tr("sellWalletLbl")}</label>
-              <input id="sellWallet" class="mono" placeholder="UQ..." />
+            <div class="toggle-row">
+              <button type="button" class="toggle-btn ${isSbp ? "active" : ""}" onclick="setSellMethod('sbp')">${tr("sellMethodSbp")}</button>
+              <button type="button" class="toggle-btn ${!isSbp ? "active" : ""}" onclick="setSellMethod('usdt')">${tr("sellMethodUsdt")}</button>
             </div>
-            <div class="field">
-              <label>${tr("sellPhoneLbl")}</label>
-              <input id="sellPhone" placeholder="+7..." />
-            </div>
-            <button class="btn primary-pink" style="width:100%;" onclick="submitSellStars()">${tr("sellSubmitBtn")}</button>
+            ${isSbp ? `
+              <div class="field">
+                <label>${tr("sellBankLbl")}</label>
+                <div class="bank-chips">
+                  ${banks.map(b => `<button type="button" class="bank-chip ${(window._sellBankSaved || "") === b ? "active" : ""}" onclick="pickSellBank('${b}', this)">${b}</button>`).join("")}
+                </div>
+                <input id="sellBank" placeholder="${tr("sellBankPh")}" value="${(window._sellBankSaved || "").replace(/"/g, "&quot;")}" oninput="window._sellBankSaved=this.value" />
+              </div>
+              <div class="field">
+                <label>${tr("sellCardLbl")}</label>
+                <input id="sellCard" class="mono" inputmode="numeric" placeholder="${tr("sellCardPh")}" value="${(window._sellCardSaved || "").replace(/"/g, "&quot;")}" oninput="window._sellCardSaved=this.value" />
+              </div>
+              <div class="field">
+                <label>${tr("sellPhoneSbpLbl")}</label>
+                <input id="sellPhoneSbp" type="tel" placeholder="${tr("sellPhoneSbpPh")}" value="${(window._sellPhoneSaved || "").replace(/"/g, "&quot;")}" oninput="window._sellPhoneSaved=this.value" />
+              </div>
+            ` : `
+              <div class="field">
+                <label>${tr("sellWalletLbl")}</label>
+                <input id="sellWallet" class="mono" placeholder="UQ..." value="${(window._sellWalletSaved || "").replace(/"/g, "&quot;")}" oninput="window._sellWalletSaved=this.value" />
+              </div>
+              <div class="field">
+                <label>${tr("sellPhoneLbl")}</label>
+                <input id="sellPhone" placeholder="+7..." value="${(window._sellPhoneSaved || "").replace(/"/g, "&quot;")}" oninput="window._sellPhoneSaved=this.value" />
+              </div>
+            `}
+            <button type="button" class="btn primary-pink" style="width:100%;" onclick="submitSellStars()">${tr("sellSubmitBtn")}</button>
             <div id="sellMsg" class="inline-msg"></div>
           </div>`;
       }
+    }
+
+    function setSellMethod(m) {
+      const qEl = document.getElementById("sellQty");
+      if (qEl && qEl.value) window._sellQtySaved = qEl.value;
+      window._sellMethod = m === "usdt" ? "usdt" : "sbp";
+      render();
+    }
+
+    function pickSellBank(bankName, btnEl) {
+      window._sellBankSaved = bankName;
+      const inp = document.getElementById("sellBank");
+      if (inp) inp.value = bankName;
+      document.querySelectorAll(".bank-chip").forEach(el => el.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
     }
 
     function submitSub(prodKey, service) {
@@ -1588,8 +1693,17 @@
 
     function updateSellCalc() {
       const qty = Number(document.getElementById("sellQty").value || 0);
-      const rate = (catalog.sell_stars && catalog.sell_stars.rate_usdt) || 0.0108;
-      document.getElementById("sellOutUsdt").textContent = "$" + (qty * rate).toFixed(2);
+      const isSbp = (window._sellMethod || "sbp") === "sbp";
+      const s = catalog.sell_stars || {};
+      const outEl = document.getElementById("sellOutVal");
+      if (!outEl) return;
+      if (isSbp) {
+        const rateRub = Number(s.rate_rub || 0.95);
+        outEl.textContent = (qty * rateRub).toFixed(2) + " ₽";
+      } else {
+        const rate = Number(s.rate_usdt || 0.0108);
+        outEl.textContent = "$" + (qty * rate).toFixed(2);
+      }
     }
 
     function openGatewayUrl(url) {
@@ -1943,8 +2057,13 @@
 
     async function submitSellStars() {
       const qty = Number(document.getElementById("sellQty").value || 0);
-      const wallet = document.getElementById("sellWallet").value.trim();
-      const phone = document.getElementById("sellPhone").value.trim();
+      const payoutMethod = window._sellMethod || "sbp";
+      const bankName = payoutMethod === "sbp" ? (document.getElementById("sellBank")?.value || "").trim() : "";
+      const cardNum = payoutMethod === "sbp" ? (document.getElementById("sellCard")?.value || "").trim() : "";
+      const wallet = payoutMethod === "usdt" ? (document.getElementById("sellWallet")?.value || "").trim() : "";
+      const phone = payoutMethod === "sbp"
+        ? (document.getElementById("sellPhoneSbp")?.value || "").trim()
+        : (document.getElementById("sellPhone")?.value || "").trim();
       const msgEl = document.getElementById("sellMsg");
       if (msgEl) {
         msgEl.className = "inline-msg";
@@ -1960,6 +2079,9 @@
           sig: fallbackAuth.sig,
           lang: appLang,
           stars_amount: qty,
+          payout_method: payoutMethod,
+          bank_name: bankName,
+          card_number: cardNum,
           ton_wallet: wallet,
           phone: phone,
         }),
@@ -1972,11 +2094,14 @@
         }
         return;
       }
+      const doneText = data.payout_method === "sbp"
+        ? tr("sellDoneSbp", { rub: data.payout_rub })
+        : tr("sellDone", { usdt: data.payout_usdt });
       if (tg && tg.openInvoice) {
         tg.openInvoice(data.invoice_link, function(status) {
           if (status === "paid" && msgEl) {
             msgEl.className = "inline-msg ok";
-            msgEl.textContent = tr("sellDone", { usdt: data.payout_usdt });
+            msgEl.textContent = doneText;
           }
         });
       } else {

@@ -431,7 +431,10 @@ class BuySteps(StatesGroup):
 
 class SellStarsSteps(StatesGroup):
     entering_amount = State()
+    choosing_method = State()
     entering_wallet = State()
+    entering_bank = State()
+    entering_card = State()
     sharing_phone = State()
 
 
@@ -2157,16 +2160,31 @@ async def admin_sell_paid_callback(callback: CallbackQuery):
     if req and req.get("user_id"):
         try:
             buyer_lang = get_effective_lang(int(req["user_id"]))
-            await callback.bot.send_message(
-                chat_id=req["user_id"],
-                text=t(
+            if req.get("payout_method") == "sbp":
+                card_disp = req.get("card_number") or "—"
+                phone_disp = req.get("phone") or "—"
+                msg_text = t(
+                    buyer_lang,
+                    "buyer_sell_paid_sbp",
+                    req_id=html.escape(req_id),
+                    stars=req["stars_amount"],
+                    rub=req.get("payout_rub") or round(req["stars_amount"] * SELL_STARS_RATE_RUB, 2),
+                    bank=html.escape(req.get("bank_name") or "—"),
+                    card=html.escape(card_disp),
+                    phone=html.escape(phone_disp),
+                )
+            else:
+                msg_text = t(
                     buyer_lang,
                     "buyer_sell_paid",
                     req_id=html.escape(req_id),
                     stars=req["stars_amount"],
                     usdt=req["payout_usdt"],
                     wallet=html.escape(req["ton_wallet"]),
-                ),
+                )
+            await callback.bot.send_message(
+                chat_id=req["user_id"],
+                text=msg_text,
                 parse_mode="HTML",
             )
         except Exception:
@@ -4101,6 +4119,9 @@ async def sell_stars_text_amount(message: Message, state: FSMContext):
     await _proceed_sell_amount(message, state, int(raw))
 
 
+SELL_POPULAR_BANKS = ["Т-Банк", "Сбербанк", "Альфа-Банк", "ВТБ", "Озон Банк", "Яндекс Пэй"]
+
+
 async def _proceed_sell_amount(event: Message | CallbackQuery, state: FSMContext, qty: int):
     lang = _event_lang(event)
     if qty < SELL_STARS_MIN or qty > SELL_STARS_MAX:
@@ -4112,24 +4133,98 @@ async def _proceed_sell_amount(event: Message | CallbackQuery, state: FSMContext
         return
 
     payout_usdt = round(qty * SELL_STARS_RATE_USDT, 2)
-    await state.update_data(sell_stars_qty=qty, sell_payout_usdt=payout_usdt)
-    await state.set_state(SellStarsSteps.entering_wallet)
-    text = t(lang, "sell_ask_wallet", qty=qty, usdt=payout_usdt)
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")]])
+    payout_rub = round(qty * SELL_STARS_RATE_RUB, 2)
+    await state.update_data(sell_stars_qty=qty, sell_payout_usdt=payout_usdt, sell_payout_rub=payout_rub)
+    await state.set_state(SellStarsSteps.choosing_method)
+    text = t(lang, "sell_choose_method", qty=qty, rub=payout_rub, usdt=payout_usdt)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=t(lang, "sell_method_sbp_btn", rub=payout_rub), callback_data="sell_method_sbp")],
+            [InlineKeyboardButton(text=t(lang, "sell_method_usdt_btn", usdt=payout_usdt), callback_data="sell_method_usdt")],
+            [InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")],
+        ]
+    )
     if isinstance(event, CallbackQuery):
         await safe_edit(event, text, kb)
     else:
         await event.answer(text, reply_markup=kb, parse_mode="HTML")
 
 
-@rt.message(SellStarsSteps.entering_wallet)
-async def sell_stars_wallet_input(message: Message, state: FSMContext):
-    lang = _event_lang(message)
-    wallet = (message.text or "").strip()
-    if not _is_valid_ton_address(wallet):
-        await message.answer(t(lang, "sell_bad_wallet"), parse_mode="HTML")
+@rt.callback_query(SellStarsSteps.choosing_method, F.data == "sell_method_usdt")
+async def sell_method_usdt_callback(callback: CallbackQuery, state: FSMContext):
+    lang = _event_lang(callback)
+    data = await state.get_data()
+    qty = int(data.get("sell_stars_qty", 100))
+    payout_usdt = float(data.get("sell_payout_usdt", round(qty * SELL_STARS_RATE_USDT, 2)))
+    await state.update_data(sell_payout_method="usdt", sell_bank="", sell_card="")
+    await state.set_state(SellStarsSteps.entering_wallet)
+    text = t(lang, "sell_ask_wallet", qty=qty, usdt=payout_usdt)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")]])
+    await safe_edit(callback, text, kb)
+    await callback.answer()
+
+
+@rt.callback_query(SellStarsSteps.choosing_method, F.data == "sell_method_sbp")
+async def sell_method_sbp_callback(callback: CallbackQuery, state: FSMContext):
+    lang = _event_lang(callback)
+    data = await state.get_data()
+    qty = int(data.get("sell_stars_qty", 100))
+    payout_rub = float(data.get("sell_payout_rub", round(qty * SELL_STARS_RATE_RUB, 2)))
+    await state.update_data(sell_payout_method="sbp", sell_wallet="")
+    await state.set_state(SellStarsSteps.entering_bank)
+    text = t(lang, "sell_ask_sbp_bank", qty=qty, rub=payout_rub)
+    bank_rows = []
+    for i in range(0, len(SELL_POPULAR_BANKS), 2):
+        row = [
+            InlineKeyboardButton(text=f"🏦 {b}", callback_data=f"sell_bank_{idx}")
+            for idx, b in enumerate(SELL_POPULAR_BANKS[i:i + 2], start=i)
+        ]
+        bank_rows.append(row)
+    bank_rows.append([InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")])
+    await safe_edit(callback, text, InlineKeyboardMarkup(inline_keyboard=bank_rows))
+    await callback.answer()
+
+
+async def _proceed_sell_bank(event: Message | CallbackQuery, state: FSMContext, bank_name: str):
+    lang = _event_lang(event)
+    await state.update_data(sell_bank=bank_name.strip())
+    await state.set_state(SellStarsSteps.entering_card)
+    text = t(lang, "sell_ask_sbp_card", bank=html.escape(bank_name.strip()))
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=t(lang, "sell_card_skip_btn"), callback_data="sell_card_skip")],
+            [InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data="back_to_menu")],
+        ]
+    )
+    if isinstance(event, CallbackQuery):
+        await safe_edit(event, text, kb)
+    else:
+        await event.answer(text, reply_markup=kb, parse_mode="HTML")
+
+
+@rt.callback_query(SellStarsSteps.entering_bank, F.data.startswith("sell_bank_"))
+async def sell_stars_bank_callback(callback: CallbackQuery, state: FSMContext):
+    try:
+        idx = int(callback.data.replace("sell_bank_", "", 1))
+        bank_name = SELL_POPULAR_BANKS[idx]
+    except Exception:
+        await callback.answer("❌", show_alert=False)
         return
-    await state.update_data(sell_wallet=wallet)
+    await _proceed_sell_bank(callback, state, bank_name)
+    await callback.answer()
+
+
+@rt.message(SellStarsSteps.entering_bank)
+async def sell_stars_bank_input(message: Message, state: FSMContext):
+    lang = _event_lang(message)
+    bank_name = (message.text or "").strip()
+    if len(bank_name) < 2:
+        await message.answer(t(lang, "api_sell_bad_sbp_bank"), parse_mode="HTML")
+        return
+    await _proceed_sell_bank(message, state, bank_name)
+
+
+async def _prompt_sell_phone(target_msg: Message, state: FSMContext, lang: str):
     await state.set_state(SellStarsSteps.sharing_phone)
     kb = ReplyKeyboardMarkup(
         keyboard=[
@@ -4139,7 +4234,94 @@ async def sell_stars_wallet_input(message: Message, state: FSMContext):
         resize_keyboard=True,
         one_time_keyboard=True,
     )
-    await message.answer(t(lang, "sell_share_contact_text"), reply_markup=kb, parse_mode="HTML")
+    await target_msg.answer(t(lang, "sell_share_contact_text"), reply_markup=kb, parse_mode="HTML")
+
+
+@rt.callback_query(SellStarsSteps.entering_card, F.data == "sell_card_skip")
+async def sell_stars_card_skip_callback(callback: CallbackQuery, state: FSMContext):
+    lang = _event_lang(callback)
+    await state.update_data(sell_card="")
+    await callback.answer()
+    await _prompt_sell_phone(callback.message, state, lang)
+
+
+@rt.message(SellStarsSteps.entering_card)
+async def sell_stars_card_input(message: Message, state: FSMContext):
+    lang = _event_lang(message)
+    raw = (message.text or "").strip()
+    digits = re.sub(r"[\s\-]+", "", raw)
+    if not digits.isdigit() or not (13 <= len(digits) <= 19):
+        await message.answer(t(lang, "sell_bad_card"), parse_mode="HTML")
+        return
+    await state.update_data(sell_card=digits)
+    await _prompt_sell_phone(message, state, lang)
+
+
+@rt.message(SellStarsSteps.entering_wallet)
+async def sell_stars_wallet_input(message: Message, state: FSMContext):
+    lang = _event_lang(message)
+    wallet = (message.text or "").strip()
+    if not _is_valid_ton_address(wallet):
+        await message.answer(t(lang, "sell_bad_wallet"), parse_mode="HTML")
+        return
+    await state.update_data(sell_wallet=wallet, sell_payout_method="usdt")
+    await _prompt_sell_phone(message, state, lang)
+
+
+async def _finalize_sell_request(message: Message, state: FSMContext, phone: str):
+    lang = _event_lang(message)
+    data = await state.get_data()
+    qty = int(data.get("sell_stars_qty", 100))
+    method = str(data.get("sell_payout_method") or "usdt").lower()
+    payout_usdt = float(data.get("sell_payout_usdt", round(qty * SELL_STARS_RATE_USDT, 2)))
+    payout_rub = float(data.get("sell_payout_rub", round(qty * SELL_STARS_RATE_RUB, 2)))
+    wallet = str(data.get("sell_wallet") or "")
+    bank_name = str(data.get("sell_bank") or "")
+    card_number = str(data.get("sell_card") or "")
+    await state.clear()
+
+    req_id = f"SELL_{uuid.uuid4().hex[:8].upper()}"
+    if method == "sbp":
+        bot_db.create_sell_request(
+            request_id=req_id,
+            user_id=message.from_user.id,
+            username=message.from_user.username or "",
+            phone=phone,
+            stars_amount=qty,
+            payout_usdt=0.0,
+            ton_wallet="",
+            payout_method="sbp",
+            payout_rub=payout_rub,
+            bank_name=bank_name,
+            card_number=card_number,
+        )
+        invoice_desc = t(lang, "sell_invoice_desc_sbp", rub=payout_rub, bank=bank_name[:18], req_id=req_id)
+    else:
+        bot_db.create_sell_request(
+            request_id=req_id,
+            user_id=message.from_user.id,
+            username=message.from_user.username or "",
+            phone=phone,
+            stars_amount=qty,
+            payout_usdt=payout_usdt,
+            ton_wallet=wallet,
+            payout_method="usdt",
+            payout_rub=0.0,
+        )
+        invoice_desc = t(lang, "sell_invoice_desc", usdt=payout_usdt, wallet=wallet[:12], req_id=req_id)
+
+    await message.answer(
+        t(lang, "sell_invoice_sent"),
+        reply_markup=get_main_reply_keyboard(message.from_user.id, message.from_user.username or "", lang=lang),
+    )
+    await message.bot.send_invoice(
+        chat_id=message.chat.id,
+        title=t(lang, "sell_invoice_title", qty=qty),
+        description=invoice_desc,
+        payload=f"sell_stars:{req_id}",
+        currency="XTR",
+        prices=[LabeledPrice(label=f"{qty} Telegram Stars", amount=qty)],
+    )
 
 
 @rt.message(SellStarsSteps.sharing_phone, F.contact)
@@ -4149,37 +4331,19 @@ async def sell_stars_contact_received(message: Message, state: FSMContext):
     if not contact or (contact.user_id and contact.user_id != message.from_user.id):
         await message.answer(t(lang, "sell_bad_contact"))
         return
+    await _finalize_sell_request(message, state, contact.phone_number or "")
 
-    data = await state.get_data()
-    qty = int(data.get("sell_stars_qty", 100))
-    payout_usdt = float(data.get("sell_payout_usdt", round(qty * SELL_STARS_RATE_USDT, 2)))
-    wallet = data.get("sell_wallet", "")
-    phone = contact.phone_number or ""
-    await state.clear()
 
-    req_id = f"SELL_{uuid.uuid4().hex[:8].upper()}"
-    bot_db.create_sell_request(
-        request_id=req_id,
-        user_id=message.from_user.id,
-        username=message.from_user.username or "",
-        phone=phone,
-        stars_amount=qty,
-        payout_usdt=payout_usdt,
-        ton_wallet=wallet,
-    )
-
-    await message.answer(
-        t(lang, "sell_invoice_sent"),
-        reply_markup=get_main_reply_keyboard(message.from_user.id, message.from_user.username or "", lang=lang),
-    )
-    await message.bot.send_invoice(
-        chat_id=message.chat.id,
-        title=t(lang, "sell_invoice_title", qty=qty),
-        description=t(lang, "sell_invoice_desc", usdt=payout_usdt, wallet=wallet[:12], req_id=req_id),
-        payload=f"sell_stars:{req_id}",
-        currency="XTR",
-        prices=[LabeledPrice(label=f"{qty} Telegram Stars", amount=qty)],
-    )
+@rt.message(SellStarsSteps.sharing_phone)
+async def sell_stars_phone_text_received(message: Message, state: FSMContext):
+    lang = _event_lang(message)
+    raw = (message.text or "").strip()
+    digits = re.sub(r"\D", "", raw)
+    if not (10 <= len(digits) <= 15):
+        await message.answer(t(lang, "sell_bad_phone"), parse_mode="HTML")
+        return
+    clean_phone = raw if raw.startswith("+") else f"+{digits}"
+    await _finalize_sell_request(message, state, clean_phone)
 
 
 # === ОПЛАТА XTR (TELEGRAM STARS) ===
@@ -4201,45 +4365,86 @@ async def successful_payment_handler(message: Message):
         bot_db.mark_sell_stars_received(req_id, charge_id)
         req = bot_db.get_sell_request(req_id) or {}
         stars_amt = req.get("stars_amount") or payment_info.total_amount
-        payout_usdt = req.get("payout_usdt") or round(stars_amt * SELL_STARS_RATE_USDT, 2)
-        wallet = req.get("ton_wallet") or "-"
+        payout_method = (req.get("payout_method") or "usdt").lower()
         phone = req.get("phone") or "-"
 
-        bot_db.add_transaction(
-            order_id=req_id,
-            user_id=buyer.id,
-            amount=stars_amt,
-            provider="Выкуп Stars -> USDT",
-            status="in_progress",
-        )
-        await message.answer(
-            t(
-                lang,
-                "sell_stars_received",
-                req_id=req_id,
-                stars=stars_amt,
-                usdt=payout_usdt,
-                wallet=html.escape(wallet),
-            ),
-            reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or "", lang=lang),
-            parse_mode="HTML",
-        )
-
         buyer_label = f"@{buyer.username}" if buyer.username else html.escape(buyer.first_name or "Клиент")
-        admin_text = (
-            f"<b>💸 [ВЫКУП ЗВЁЗД] ЗАЯВКА #{req_id}</b>\n\n"
-            f"<blockquote>"
-            f"👤 <b>Продавец:</b> {buyer_label} (ID: <code>{buyer.id}</code>)\n"
-            f"📱 <b>Телефон:</b> <code>{html.escape(phone)}</code>\n"
-            f"⭐ <b>Получено в бота:</b> <b>{stars_amt} ⭐</b>\n"
-            f"💰 <b>Выплатить:</b> <b>{payout_usdt} USDT</b>\n"
-            f"👛 <b>Кошелёк (TON):</b> <code>{html.escape(wallet)}</code>"
-            f"</blockquote>\n\n"
-            f"<i>После перевода USDT нажмите кнопку ниже:</i>"
-        )
+        if payout_method == "sbp":
+            payout_rub = req.get("payout_rub") or round(stars_amt * SELL_STARS_RATE_RUB, 2)
+            bank_name = req.get("bank_name") or "-"
+            card_num = req.get("card_number") or "—"
+            bot_db.add_transaction(
+                order_id=req_id,
+                user_id=buyer.id,
+                amount=stars_amt,
+                provider="Выкуп Stars -> СБП / Карта",
+                status="in_progress",
+            )
+            await message.answer(
+                t(
+                    lang,
+                    "sell_stars_received_sbp",
+                    req_id=req_id,
+                    stars=stars_amt,
+                    rub=payout_rub,
+                    bank=html.escape(bank_name),
+                    card=html.escape(card_num),
+                    phone=html.escape(phone),
+                ),
+                reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or "", lang=lang),
+                parse_mode="HTML",
+            )
+            admin_text = (
+                f"<b>💸 [ВЫКУП ЗВЁЗД · СБП/КАРТА] ЗАЯВКА #{req_id}</b>\n\n"
+                f"<blockquote>"
+                f"👤 <b>Продавец:</b> {buyer_label} (ID: <code>{buyer.id}</code>)\n"
+                f"⭐ <b>Получено в бота:</b> <b>{stars_amt} ⭐</b>\n"
+                f"💰 <b>Выплатить:</b> <b>{payout_rub} ₽</b>\n"
+                f"🏦 <b>Банк:</b> <b>{html.escape(bank_name)}</b>\n"
+                f"💳 <b>Карта:</b> <code>{html.escape(card_num)}</code>\n"
+                f"📱 <b>Телефон (СБП):</b> <code>{html.escape(phone)}</code>"
+                f"</blockquote>\n\n"
+                f"<i>После перевода нажмите кнопку ниже:</i>"
+            )
+            paid_btn_text = "💸 Выплата СБП / на карту отправлена"
+        else:
+            payout_usdt = req.get("payout_usdt") or round(stars_amt * SELL_STARS_RATE_USDT, 2)
+            wallet = req.get("ton_wallet") or "-"
+            bot_db.add_transaction(
+                order_id=req_id,
+                user_id=buyer.id,
+                amount=stars_amt,
+                provider="Выкуп Stars -> USDT",
+                status="in_progress",
+            )
+            await message.answer(
+                t(
+                    lang,
+                    "sell_stars_received",
+                    req_id=req_id,
+                    stars=stars_amt,
+                    usdt=payout_usdt,
+                    wallet=html.escape(wallet),
+                ),
+                reply_markup=get_main_reply_keyboard(buyer.id, buyer.username or "", lang=lang),
+                parse_mode="HTML",
+            )
+            admin_text = (
+                f"<b>💸 [ВЫКУП ЗВЁЗД · USDT] ЗАЯВКА #{req_id}</b>\n\n"
+                f"<blockquote>"
+                f"👤 <b>Продавец:</b> {buyer_label} (ID: <code>{buyer.id}</code>)\n"
+                f"📱 <b>Телефон:</b> <code>{html.escape(phone)}</code>\n"
+                f"⭐ <b>Получено в бота:</b> <b>{stars_amt} ⭐</b>\n"
+                f"💰 <b>Выплатить:</b> <b>{payout_usdt} USDT</b>\n"
+                f"👛 <b>Кошелёк (TON):</b> <code>{html.escape(wallet)}</code>"
+                f"</blockquote>\n\n"
+                f"<i>После перевода USDT нажмите кнопку ниже:</i>"
+            )
+            paid_btn_text = "💸 Выплата USDT отправлена"
+
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="💸 Выплата USDT отправлена", callback_data=f"admin_sell_paid_{req_id}")],
+                [InlineKeyboardButton(text=paid_btn_text, callback_data=f"admin_sell_paid_{req_id}")],
                 [InlineKeyboardButton(text="✉️ Написать продавцу", callback_data=f"admin_reply_{buyer.id}_{req_id}")],
             ]
         )

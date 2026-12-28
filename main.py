@@ -5,6 +5,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import time
 import urllib.parse
 import uuid
@@ -412,21 +413,67 @@ async def start_web_server(bot: Bot):
         uid = int(user_obj["id"])
         uname = str(user_obj.get("username") or "")
         qty = int(body.get("stars_amount") or 0)
+        payout_method = str(body.get("payout_method") or "usdt").strip().lower()
+        if payout_method not in ("usdt", "sbp"):
+            payout_method = "usdt"
         wallet = str(body.get("ton_wallet") or "").strip()
         phone = str(body.get("phone") or "").strip()
+        bank_name = str(body.get("bank_name") or "").strip()
+        card_raw = re.sub(r"[\s\-]+", "", str(body.get("card_number") or "").strip())
 
         if qty < SELL_STARS_MIN or qty > SELL_STARS_MAX:
             return web.json_response({"ok": False, "error": t(req_lang, "api_sell_range", min_s=SELL_STARS_MIN, max_s=SELL_STARS_MAX)}, status=400)
-        if not wallet or len(wallet) != 48 or not wallet.startswith(("EQ", "UQ", "kQ", "0Q")):
-            return web.json_response({"ok": False, "error": t(req_lang, "api_sell_bad_wallet")}, status=400)
 
-        payout_usdt = round(qty * SELL_STARS_RATE_USDT, 2)
         req_id = f"SELL_{uuid.uuid4().hex[:8].upper()}"
-        bot_db.create_sell_request(req_id, uid, uname, phone, qty, payout_usdt, wallet)
+
+        if payout_method == "sbp":
+            phone_digits = re.sub(r"\D", "", phone)
+            if len(bank_name) < 2:
+                return web.json_response({"ok": False, "error": t(req_lang, "api_sell_bad_sbp_bank")}, status=400)
+            if card_raw and (not card_raw.isdigit() or not (13 <= len(card_raw) <= 19)):
+                return web.json_response({"ok": False, "error": t(req_lang, "api_sell_bad_sbp_card")}, status=400)
+            if not card_raw and len(phone_digits) < 10:
+                return web.json_response({"ok": False, "error": t(req_lang, "api_sell_bad_sbp_details")}, status=400)
+            if phone and len(phone_digits) < 10:
+                return web.json_response({"ok": False, "error": t(req_lang, "api_sell_bad_sbp_details")}, status=400)
+
+            payout_rub = round(qty * SELL_STARS_RATE_RUB, 2)
+            payout_usdt = 0.0
+            bot_db.create_sell_request(
+                req_id,
+                uid,
+                uname,
+                phone,
+                qty,
+                payout_usdt=0.0,
+                ton_wallet="",
+                payout_method="sbp",
+                payout_rub=payout_rub,
+                bank_name=bank_name,
+                card_number=card_raw,
+            )
+            invoice_desc = t(req_lang, "sell_invoice_desc_sbp", rub=payout_rub, bank=bank_name[:18], req_id=req_id)
+        else:
+            if not wallet or len(wallet) != 48 or not wallet.startswith(("EQ", "UQ", "kQ", "0Q")):
+                return web.json_response({"ok": False, "error": t(req_lang, "api_sell_bad_wallet")}, status=400)
+            payout_usdt = round(qty * SELL_STARS_RATE_USDT, 2)
+            payout_rub = 0.0
+            bot_db.create_sell_request(
+                req_id,
+                uid,
+                uname,
+                phone,
+                qty,
+                payout_usdt=payout_usdt,
+                ton_wallet=wallet,
+                payout_method="usdt",
+                payout_rub=0.0,
+            )
+            invoice_desc = t(req_lang, "sell_invoice_desc", usdt=payout_usdt, wallet=wallet[:12], req_id=req_id)
 
         invoice_link = await bot.create_invoice_link(
             title=t(req_lang, "sell_invoice_title", qty=qty),
-            description=t(req_lang, "sell_invoice_desc", usdt=payout_usdt, wallet=wallet[:12], req_id=req_id),
+            description=invoice_desc,
             payload=f"sell_stars:{req_id}",
             currency="XTR",
             prices=[LabeledPrice(label=f"{qty} Stars", amount=qty)],
@@ -434,7 +481,9 @@ async def start_web_server(bot: Bot):
         return web.json_response({
             "ok": True,
             "request_id": req_id,
+            "payout_method": payout_method,
             "payout_usdt": payout_usdt,
+            "payout_rub": payout_rub,
             "invoice_link": invoice_link,
         })
 

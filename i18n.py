@@ -366,18 +366,52 @@ STRINGS: dict[str, dict[str, str]] = {
             "👛 Кошелёк: <code>{wallet}</code></blockquote>\n\n"
             "Спасибо за продажу звёзд в <b>GumStars</b>!"
         ),
+        "buyer_sell_paid_sbp": (
+            "💸 <b>Выплата по СБП / на карту отправлена!</b>\n\n"
+            "<blockquote>🆔 Заявка: <code>#{req_id}</code>\n"
+            "⭐ Звёзд продано: <b>{stars} ⭐</b>\n"
+            "💰 Сумма выплаты: <b>{rub} ₽</b>\n"
+            "🏦 Банк: <b>{bank}</b>\n"
+            "💳 Карта: <code>{card}</code>\n"
+            "📱 Телефон: <code>{phone}</code></blockquote>\n\n"
+            "Спасибо за продажу звёзд в <b>GumStars</b>!"
+        ),
 
         "sell_intro": (
             "<b>💸 Продажа Telegram Stars</b>\n\n"
             "<blockquote>"
             "• ⏳ <b>Полуавтомат (5–20 мин)</b>\n"
-            "• Курс: <b>1 ⭐ = ${rate_usdt:.4f} USDT</b> (~{rate_rub:.2f} ₽)\n"
-            "• Заявка: <b>{min_s}–{max_s} ⭐</b> · выплата в <b>USDT (TON)</b>"
+            "• Курс: <b>1 ⭐ = {rate_rub:.2f} ₽ (СБП / карта)</b> или <b>${rate_usdt:.4f} USDT</b>\n"
+            "• Заявка: <b>{min_s}–{max_s} ⭐</b> · вывод в <b>разные банки РФ/СНГ (СБП / карта)</b> или <b>USDT (TON)</b>"
             "</blockquote>\n\n"
             "👇 Выберите количество звёзд или напишите число:"
         ),
         "sell_bad_int": "❌ Введите целое число звёзд (например: <code>250</code>):",
         "sell_range_err": "❌ Допустимый диапазон: от <b>{min_s}</b> до <b>{max_s} ⭐</b>.",
+        "sell_choose_method": (
+            "<b>💳 Куда выплатить за {qty} ⭐?</b>\n\n"
+            "<blockquote>"
+            "🇷🇺 <b>СБП / Карта банка:</b> <b>{rub} ₽</b> (разные банки, по номеру карты или телефона)\n"
+            "💎 <b>USDT (TON):</b> <b>{usdt} USDT</b>"
+            "</blockquote>\n\n"
+            "Выберите способ выплаты 👇"
+        ),
+        "sell_method_sbp_btn": "🇷🇺 СБП / Карта ({rub} ₽)",
+        "sell_method_usdt_btn": "💎 USDT TON (${usdt})",
+        "sell_ask_sbp_bank": (
+            "<b>🏦 Укажите ваш банк для выплаты {rub} ₽</b>\n\n"
+            "<blockquote>⭐ Отдаёте: <b>{qty} ⭐</b>\n"
+            "💰 Получите: <b>{rub} ₽</b></blockquote>\n\n"
+            "Выберите банк кнопкой ниже или напишите название любого банка вручную:"
+        ),
+        "sell_ask_sbp_card": (
+            "<b>💳 Укажите номер карты ({bank})</b>\n\n"
+            "<blockquote>Отправьте 16–19 цифр номера карты — удобно если перевод на карту.\n"
+            "Либо нажмите «Пропустить», если нужен перевод только по номеру телефона (СБП):</blockquote>"
+        ),
+        "sell_card_skip_btn": "⏭ Пропустить (только по СБП телефону)",
+        "sell_bad_card": "❌ Введите корректный номер карты (13–19 цифр без букв) или нажмите «Пропустить».",
+        "sell_bad_phone": "❌ Введите корректный номер телефона (например <code>+79991234567</code>) или поделитесь контактом.",
         "sell_ask_wallet": (
             "<b>👛 Укажите ваш TON-кошелёк для получения USDT</b>\n\n"
             "<blockquote>⭐ Отдаёте: <b>{qty} ⭐</b>\n"
@@ -386,17 +420,29 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "sell_bad_wallet": "❌ Неверный формат адреса TON.\nАдрес должен начинаться с <code>UQ</code> или <code>EQ</code> (ровно 48 символов).",
         "sell_share_contact_btn": "📱 Поделиться контактом для проверки",
-        "sell_share_contact_text": "<b>🛡 Проверка безопасности</b>\n\n<blockquote>Нажмите кнопку «📱 Поделиться контактом» ниже - номер нужен для защиты от фрода перед отправкой инвойса звёзд.</blockquote>",
-        "sell_bad_contact": "❌ Нужно поделиться именно своим контактом через кнопку!",
-        "sell_invoice_sent": "✅ Контакт подтверждён! Отправляю счёт для списания звёзд 👇",
+        "sell_share_contact_text": "<b>📱 Телефон и проверка безопасности</b>\n\n<blockquote>Нажмите кнопку «📱 Поделиться контактом» ниже или напишите номер телефона для СБП (<code>+7...</code>).</blockquote>",
+        "sell_bad_contact": "❌ Нужно поделиться именно своим контактом через кнопку или написать номер текстом!",
+        "sell_invoice_sent": "✅ Реквизиты подтверждены! Отправляю счёт для списания звёзд 👇",
         "sell_invoice_title": "Продажа {qty} Telegram Stars",
         "sell_invoice_desc": "Выплата {usdt} USDT на кошелёк {wallet}... (Заявка #{req_id})",
+        "sell_invoice_desc_sbp": "Выплата {rub} ₽ ({bank}) · Заявка #{req_id}",
         "sell_stars_received": (
             "<b>✅ Звёзды получены! Заявка <code>#{req_id}</code> принята в работу.</b>\n\n"
             "<blockquote>"
             "⭐ <b>Отправлено звёзд:</b> <b>{stars} ⭐</b>\n"
             "💰 <b>К выплате:</b> <b>{usdt} USDT</b>\n"
             "👛 <b>Кошелёк:</b> <code>{wallet}</code>\n"
+            "⏳ Ожидайте перевод от администратора (обычно 5–20 минут)."
+            "</blockquote>"
+        ),
+        "sell_stars_received_sbp": (
+            "<b>✅ Звёзды получены! Заявка <code>#{req_id}</code> принята в работу.</b>\n\n"
+            "<blockquote>"
+            "⭐ <b>Отправлено звёзд:</b> <b>{stars} ⭐</b>\n"
+            "💰 <b>К выплате:</b> <b>{rub} ₽</b>\n"
+            "🏦 <b>Банк:</b> <b>{bank}</b>\n"
+            "💳 <b>Карта:</b> <code>{card}</code>\n"
+            "📱 <b>Телефон (СБП):</b> <code>{phone}</code>\n"
             "⏳ Ожидайте перевод от администратора (обычно 5–20 минут)."
             "</blockquote>"
         ),
@@ -471,6 +517,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "api_prod_not_found": "Товар не найден",
         "api_sell_range": "От {min_s} до {max_s} звёзд",
         "api_sell_bad_wallet": "Неверный TON-адрес (48 символов, EQ/UQ...)",
+        "api_sell_bad_sbp_bank": "Укажите название банка для выплаты",
+        "api_sell_bad_sbp_card": "Неверный номер карты (нужно 13–19 цифр)",
+        "api_sell_bad_sbp_details": "Укажите корректный номер телефона для СБП и/или номер карты",
         "api_no_draft": "Не указан ID черновика",
         "buyer_msg_caption": "💬 <b>Сообщение от GumStars:</b>\n\n{body}",
         "buyer_delivery_caption": "📦 <b>Выдача от GumStars</b>",
@@ -736,18 +785,51 @@ STRINGS: dict[str, dict[str, str]] = {
             "👛 Wallet: <code>{wallet}</code></blockquote>\n\n"
             "Thanks for selling Stars with <b>GumStars</b>!"
         ),
+        "buyer_sell_paid_sbp": (
+            "💸 <b>Bank / SBP payout sent!</b>\n\n"
+            "<blockquote>🆔 Request: <code>#{req_id}</code>\n"
+            "⭐ Stars sold: <b>{stars} ⭐</b>\n"
+            "💰 Payout: <b>{rub} ₽</b>\n"
+            "🏦 Bank: <b>{bank}</b>\n"
+            "💳 Card: <code>{card}</code>\n"
+            "📱 Phone: <code>{phone}</code></blockquote>\n\n"
+            "Thanks for selling Stars with <b>GumStars</b>!"
+        ),
 
         "sell_intro": (
             "<b>💸 Sell Telegram Stars</b>\n\n"
             "<blockquote>"
             "• ⏳ <b>Semi-auto (5–20 min)</b>\n"
-            "• Rate: <b>1 ⭐ = ${rate_usdt:.4f} USDT</b> (~{rate_rub:.2f} ₽)\n"
-            "• Limits: <b>{min_s}–{max_s} ⭐</b> · payout in <b>USDT (TON)</b>"
+            "• Rate: <b>1 ⭐ = {rate_rub:.2f} ₽ (SBP / Card)</b> or <b>${rate_usdt:.4f} USDT</b>\n"
+            "• Limits: <b>{min_s}–{max_s} ⭐</b> · payout to <b>Bank / SBP</b> or <b>USDT (TON)</b>"
             "</blockquote>\n\n"
             "👇 Pick an amount or type a number:"
         ),
         "sell_bad_int": "❌ Enter a whole number of Stars (e.g. <code>250</code>):",
         "sell_range_err": "❌ Allowed range: from <b>{min_s}</b> to <b>{max_s} ⭐</b>.",
+        "sell_choose_method": (
+            "<b>💳 Choose payout method for {qty} ⭐</b>\n\n"
+            "<blockquote>"
+            "🇷🇺 <b>SBP / Bank Card:</b> <b>{rub} ₽</b> (to card or SBP phone)\n"
+            "💎 <b>USDT (TON):</b> <b>{usdt} USDT</b>"
+            "</blockquote>\n\n"
+            "Select payout method 👇"
+        ),
+        "sell_method_sbp_btn": "🇷🇺 SBP / Bank Card ({rub} ₽)",
+        "sell_method_usdt_btn": "💎 USDT TON (${usdt})",
+        "sell_ask_sbp_bank": (
+            "<b>🏦 Enter your bank name for {rub} ₽ payout</b>\n\n"
+            "<blockquote>⭐ Selling: <b>{qty} ⭐</b>\n"
+            "💰 Payout: <b>{rub} ₽</b></blockquote>\n\n"
+            "Tap a bank button below or type any bank name:"
+        ),
+        "sell_ask_sbp_card": (
+            "<b>💳 Enter your bank card number ({bank})</b>\n\n"
+            "<blockquote>Send 13–19 card digits, or tap «Skip» if you want SBP transfer by phone number only:</blockquote>"
+        ),
+        "sell_card_skip_btn": "⏭ Skip (SBP phone only)",
+        "sell_bad_card": "❌ Enter a valid card number (13–19 digits) or tap «Skip».",
+        "sell_bad_phone": "❌ Enter a valid phone number (e.g. <code>+79991234567</code>) or share your contact.",
         "sell_ask_wallet": (
             "<b>👛 Enter your TON wallet to receive USDT</b>\n\n"
             "<blockquote>⭐ Selling: <b>{qty} ⭐</b>\n"
@@ -756,17 +838,29 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "sell_bad_wallet": "❌ Invalid TON address.\nAddress must start with <code>UQ</code> or <code>EQ</code> (48 chars).",
         "sell_share_contact_btn": "📱 Share Contact to Verify",
-        "sell_share_contact_text": "<b>🛡 Security Check</b>\n\n<blockquote>Tap «📱 Share Contact» below - needed for anti-fraud protection before sending the Stars invoice.</blockquote>",
-        "sell_bad_contact": "❌ Please share your own contact using the button!",
-        "sell_invoice_sent": "✅ Contact verified! Sending Stars invoice 👇",
+        "sell_share_contact_text": "<b>📱 Phone & Security Check</b>\n\n<blockquote>Tap «📱 Share Contact» below or type your phone number for SBP transfer.</blockquote>",
+        "sell_bad_contact": "❌ Please share your own contact or enter a phone number!",
+        "sell_invoice_sent": "✅ Details confirmed! Sending Stars invoice 👇",
         "sell_invoice_title": "Sell {qty} Telegram Stars",
         "sell_invoice_desc": "Payout {usdt} USDT to {wallet}... (Request #{req_id})",
+        "sell_invoice_desc_sbp": "Payout {rub} ₽ ({bank}) · Request #{req_id}",
         "sell_stars_received": (
             "<b>✅ Stars received! Request <code>#{req_id}</code> is in progress.</b>\n\n"
             "<blockquote>"
             "⭐ <b>Stars sent:</b> <b>{stars} ⭐</b>\n"
             "💰 <b>Payout:</b> <b>{usdt} USDT</b>\n"
             "👛 <b>Wallet:</b> <code>{wallet}</code>\n"
+            "⏳ Please wait for the transfer from an admin (usually 5–20 min)."
+            "</blockquote>"
+        ),
+        "sell_stars_received_sbp": (
+            "<b>✅ Stars received! Request <code>#{req_id}</code> is in progress.</b>\n\n"
+            "<blockquote>"
+            "⭐ <b>Stars sent:</b> <b>{stars} ⭐</b>\n"
+            "💰 <b>Payout:</b> <b>{rub} ₽</b>\n"
+            "🏦 <b>Bank:</b> <b>{bank}</b>\n"
+            "💳 <b>Card:</b> <code>{card}</code>\n"
+            "📱 <b>Phone:</b> <code>{phone}</code>\n"
             "⏳ Please wait for the transfer from an admin (usually 5–20 min)."
             "</blockquote>"
         ),
@@ -841,6 +935,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "api_prod_not_found": "Product not found",
         "api_sell_range": "From {min_s} to {max_s} Stars",
         "api_sell_bad_wallet": "Invalid TON address (48 chars, EQ/UQ...)",
+        "api_sell_bad_sbp_bank": "Enter your bank name",
+        "api_sell_bad_sbp_card": "Invalid card number (13–19 digits required)",
+        "api_sell_bad_sbp_details": "Enter a valid SBP phone number and/or card number",
         "api_no_draft": "Missing draft ID",
         "buyer_msg_caption": "💬 <b>Message from GumStars:</b>\n\n{body}",
         "buyer_delivery_caption": "📦 <b>Delivery from GumStars</b>",
@@ -1106,18 +1203,51 @@ STRINGS: dict[str, dict[str, str]] = {
             "👛 Wallet: <code>{wallet}</code></blockquote>\n\n"
             "¡Gracias por vender Stars en <b>GumStars</b>!"
         ),
+        "buyer_sell_paid_sbp": (
+            "💸 <b>¡Pago por SBP / Tarjeta enviado!</b>\n\n"
+            "<blockquote>🆔 Solicitud: <code>#{req_id}</code>\n"
+            "⭐ Stars vendidas: <b>{stars} ⭐</b>\n"
+            "💰 Pago: <b>{rub} ₽</b>\n"
+            "🏦 Banco: <b>{bank}</b>\n"
+            "💳 Tarjeta: <code>{card}</code>\n"
+            "📱 Teléfono: <code>{phone}</code></blockquote>\n\n"
+            "¡Gracias por vender Stars en <b>GumStars</b>!"
+        ),
 
         "sell_intro": (
             "<b>💸 Vender Telegram Stars</b>\n\n"
             "<blockquote>"
             "• ⏳ <b>Semiautomático (5–20 min)</b>\n"
-            "• Tasa: <b>1 ⭐ = ${rate_usdt:.4f} USDT</b> (~{rate_rub:.2f} ₽)\n"
-            "• Rango: <b>{min_s}–{max_s} ⭐</b> · pago en <b>USDT (TON)</b>"
+            "• Tasa: <b>1 ⭐ = {rate_rub:.2f} ₽ (SBP / Tarjeta)</b> o <b>${rate_usdt:.4f} USDT</b>\n"
+            "• Rango: <b>{min_s}–{max_s} ⭐</b> · pago en <b>SBP / Tarjeta</b> o <b>USDT (TON)</b>"
             "</blockquote>\n\n"
             "👇 Elige una cantidad o escribe un número:"
         ),
         "sell_bad_int": "❌ Introduce un número entero de Stars (ej: <code>250</code>):",
         "sell_range_err": "❌ Rango permitido: de <b>{min_s}</b> a <b>{max_s} ⭐</b>.",
+        "sell_choose_method": (
+            "<b>💳 Elige método de cobro por {qty} ⭐</b>\n\n"
+            "<blockquote>"
+            "🇷🇺 <b>SBP / Tarjeta:</b> <b>{rub} ₽</b>\n"
+            "💎 <b>USDT (TON):</b> <b>{usdt} USDT</b>"
+            "</blockquote>\n\n"
+            "Elige cómo recibir el pago 👇"
+        ),
+        "sell_method_sbp_btn": "🇷🇺 SBP / Tarjeta ({rub} ₽)",
+        "sell_method_usdt_btn": "💎 USDT TON (${usdt})",
+        "sell_ask_sbp_bank": (
+            "<b>🏦 Indica tu banco para recibir {rub} ₽</b>\n\n"
+            "<blockquote>⭐ Entregas: <b>{qty} ⭐</b>\n"
+            "💰 Recibes: <b>{rub} ₽</b></blockquote>\n\n"
+            "Elige un banco abajo o escribe el nombre manualmente:"
+        ),
+        "sell_ask_sbp_card": (
+            "<b>💳 Indica tu número de tarjeta ({bank})</b>\n\n"
+            "<blockquote>Envía 13–19 dígitos o pulsa «Omitir» para cobrar solo por teléfono SBP:</blockquote>"
+        ),
+        "sell_card_skip_btn": "⏭ Omitir (solo teléfono SBP)",
+        "sell_bad_card": "❌ Número de tarjeta inválido (13–19 dígitos) o pulsa «Omitir».",
+        "sell_bad_phone": "❌ Introduce un teléfono válido o comparte tu contacto.",
         "sell_ask_wallet": (
             "<b>👛 Indica tu wallet TON para recibir USDT</b>\n\n"
             "<blockquote>⭐ Entregas: <b>{qty} ⭐</b>\n"
@@ -1126,17 +1256,29 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "sell_bad_wallet": "❌ Formato TON inválido.\nDebe empezar por <code>UQ</code> o <code>EQ</code> (48 caracteres).",
         "sell_share_contact_btn": "📱 Compartir contacto para verificar",
-        "sell_share_contact_text": "<b>🛡 Verificación de seguridad</b>\n\n<blockquote>Pulsa «📱 Compartir contacto» abajo para protegerte contra fraudes antes de enviar la factura de Stars.</blockquote>",
-        "sell_bad_contact": "❌ ¡Debes compartir tu propio contacto usando el botón!",
-        "sell_invoice_sent": "✅ ¡Contacto verificado! Enviando factura de Stars 👇",
+        "sell_share_contact_text": "<b>📱 Teléfono y verificación</b>\n\n<blockquote>Pulsa «📱 Compartir contacto» abajo o escribe tu número de teléfono para SBP.</blockquote>",
+        "sell_bad_contact": "❌ ¡Comparte tu contacto o escribe tu número!",
+        "sell_invoice_sent": "✅ ¡Datos confirmados! Enviando factura de Stars 👇",
         "sell_invoice_title": "Venta de {qty} Telegram Stars",
         "sell_invoice_desc": "Pago de {usdt} USDT a {wallet}... (#{req_id})",
+        "sell_invoice_desc_sbp": "Pago de {rub} ₽ ({bank}) · #{req_id}",
         "sell_stars_received": (
             "<b>✅ ¡Stars recibidas! Solicitud <code>#{req_id}</code> en proceso.</b>\n\n"
             "<blockquote>"
             "⭐ <b>Stars enviadas:</b> <b>{stars} ⭐</b>\n"
             "💰 <b>A recibir:</b> <b>{usdt} USDT</b>\n"
             "👛 <b>Wallet:</b> <code>{wallet}</code>\n"
+            "⏳ Espera la transferencia del administrador (5–20 min)."
+            "</blockquote>"
+        ),
+        "sell_stars_received_sbp": (
+            "<b>✅ ¡Stars recibidas! Solicitud <code>#{req_id}</code> en proceso.</b>\n\n"
+            "<blockquote>"
+            "⭐ <b>Stars enviadas:</b> <b>{stars} ⭐</b>\n"
+            "💰 <b>A recibir:</b> <b>{rub} ₽</b>\n"
+            "🏦 <b>Banco:</b> <b>{bank}</b>\n"
+            "💳 <b>Tarjeta:</b> <code>{card}</code>\n"
+            "📱 <b>Teléfono:</b> <code>{phone}</code>\n"
             "⏳ Espera la transferencia del administrador (5–20 min)."
             "</blockquote>"
         ),
@@ -1211,6 +1353,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "api_prod_not_found": "Producto no encontrado",
         "api_sell_range": "De {min_s} a {max_s} Stars",
         "api_sell_bad_wallet": "Dirección TON inválida (48 caracteres, EQ/UQ...)",
+        "api_sell_bad_sbp_bank": "Indica el nombre del banco",
+        "api_sell_bad_sbp_card": "Número de tarjeta inválido (13–19 dígitos)",
+        "api_sell_bad_sbp_details": "Indica un teléfono válido para SBP y/o número de tarjeta",
         "api_no_draft": "Falta el ID de borrador",
         "buyer_msg_caption": "💬 <b>Mensaje de GumStars:</b>\n\n{body}",
         "buyer_delivery_caption": "📦 <b>Entrega de GumStars</b>",
@@ -1476,18 +1621,51 @@ STRINGS: dict[str, dict[str, str]] = {
             "👛 Гаманець: <code>{wallet}</code></blockquote>\n\n"
             "Дякуємо за продаж зірок у <b>GumStars</b>!"
         ),
+        "buyer_sell_paid_sbp": (
+            "💸 <b>Виплату на банк / СБП надіслано!</b>\n\n"
+            "<blockquote>🆔 Заявка: <code>#{req_id}</code>\n"
+            "⭐ Зірок продано: <b>{stars} ⭐</b>\n"
+            "💰 Сума виплати: <b>{rub} ₽</b>\n"
+            "🏦 Банк: <b>{bank}</b>\n"
+            "💳 Картка: <code>{card}</code>\n"
+            "📱 Телефон: <code>{phone}</code></blockquote>\n\n"
+            "Дякуємо за продаж зірок у <b>GumStars</b>!"
+        ),
 
         "sell_intro": (
             "<b>💸 Продаж Telegram Stars</b>\n\n"
             "<blockquote>"
             "• ⏳ <b>Напівавтомат (5–20 хв)</b>\n"
-            "• Курс: <b>1 ⭐ = ${rate_usdt:.4f} USDT</b> (~{rate_rub:.2f} ₽)\n"
-            "• Заявка: <b>{min_s}–{max_s} ⭐</b> · виплата в <b>USDT (TON)</b>"
+            "• Курс: <b>1 ⭐ = {rate_rub:.2f} ₽ (СБП / картка)</b> або <b>${rate_usdt:.4f} USDT</b>\n"
+            "• Заявка: <b>{min_s}–{max_s} ⭐</b> · виплата на <b>банк (СБП / картка)</b> або <b>USDT (TON)</b>"
             "</blockquote>\n\n"
             "👇 Оберіть кількість зірок або напишіть число:"
         ),
         "sell_bad_int": "❌ Введіть ціле число зірок (наприклад: <code>250</code>):",
         "sell_range_err": "❌ Допустимий діапазон: від <b>{min_s}</b> до <b>{max_s} ⭐</b>.",
+        "sell_choose_method": (
+            "<b>💳 Куди виплатити за {qty} ⭐?</b>\n\n"
+            "<blockquote>"
+            "🇷🇺 <b>СБП / Картка банку:</b> <b>{rub} ₽</b>\n"
+            "💎 <b>USDT (TON):</b> <b>{usdt} USDT</b>"
+            "</blockquote>\n\n"
+            "Оберіть спосіб виплати 👇"
+        ),
+        "sell_method_sbp_btn": "🇷🇺 СБП / Картка ({rub} ₽)",
+        "sell_method_usdt_btn": "💎 USDT TON (${usdt})",
+        "sell_ask_sbp_bank": (
+            "<b>🏦 Вкажіть ваш банк для виплати {rub} ₽</b>\n\n"
+            "<blockquote>⭐ Віддаєте: <b>{qty} ⭐</b>\n"
+            "💰 Отримаєте: <b>{rub} ₽</b></blockquote>\n\n"
+            "Оберіть банк кнопкою нижче або напишіть назву вручну:"
+        ),
+        "sell_ask_sbp_card": (
+            "<b>💳 Вкажіть номер картки ({bank})</b>\n\n"
+            "<blockquote>Надішліть 13–19 цифр номера картки або натисніть «Пропустити», якщо переказ лише за телефоном (СБП):</blockquote>"
+        ),
+        "sell_card_skip_btn": "⏭ Пропустити (лише СБП телефон)",
+        "sell_bad_card": "❌ Введіть коректний номер картки (13–19 цифр) або натисніть «Пропустити».",
+        "sell_bad_phone": "❌ Введіть коректний номер телефону або поділіться контактом.",
         "sell_ask_wallet": (
             "<b>👛 Вкажіть ваш TON-гаманець для отримання USDT</b>\n\n"
             "<blockquote>⭐ Віддаєте: <b>{qty} ⭐</b>\n"
@@ -1496,17 +1674,29 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "sell_bad_wallet": "❌ Невірний формат адреси TON.\nАдреса має починатися з <code>UQ</code> або <code>EQ</code> (48 символів).",
         "sell_share_contact_btn": "📱 Поділитися контактом для перевірки",
-        "sell_share_contact_text": "<b>🛡 Перевірка безпеки</b>\n\n<blockquote>Натисніть кнопку «📱 Поділитися контактом» нижче - номер потрібен для захисту від фрода перед відправкою інвойсу.</blockquote>",
-        "sell_bad_contact": "❌ Потрібно поділитися саме своїм контактом через кнопку!",
-        "sell_invoice_sent": "✅ Контакт підтверджено! Надсилаю рахунок для списання зірок 👇",
+        "sell_share_contact_text": "<b>📱 Телефон і перевірка безпеки</b>\n\n<blockquote>Натисніть «📱 Поділитися контактом» нижче або напишіть номер телефону для СБП.</blockquote>",
+        "sell_bad_contact": "❌ Потрібно поділитися контактом або ввести номер телефону!",
+        "sell_invoice_sent": "✅ Реквізити підтверджено! Надсилаю рахунок для списання зірок 👇",
         "sell_invoice_title": "Продаж {qty} Telegram Stars",
         "sell_invoice_desc": "Виплата {usdt} USDT на гаманець {wallet}... (Заявка #{req_id})",
+        "sell_invoice_desc_sbp": "Виплата {rub} ₽ ({bank}) · Заявка #{req_id}",
         "sell_stars_received": (
             "<b>✅ Зірки отримано! Заявку <code>#{req_id}</code> прийнято в роботу.</b>\n\n"
             "<blockquote>"
             "⭐ <b>Надіслано зірок:</b> <b>{stars} ⭐</b>\n"
             "💰 <b>До виплати:</b> <b>{usdt} USDT</b>\n"
             "👛 <b>Гаманець:</b> <code>{wallet}</code>\n"
+            "⏳ Очікуйте переказ від адміністратора (зазвичай 5–20 хв)."
+            "</blockquote>"
+        ),
+        "sell_stars_received_sbp": (
+            "<b>✅ Зірки отримано! Заявку <code>#{req_id}</code> прийнято в роботу.</b>\n\n"
+            "<blockquote>"
+            "⭐ <b>Надіслано зірок:</b> <b>{stars} ⭐</b>\n"
+            "💰 <b>До виплати:</b> <b>{rub} ₽</b>\n"
+            "🏦 <b>Банк:</b> <b>{bank}</b>\n"
+            "💳 <b>Картка:</b> <code>{card}</code>\n"
+            "📱 <b>Телефон (СБП):</b> <code>{phone}</code>\n"
             "⏳ Очікуйте переказ від адміністратора (зазвичай 5–20 хв)."
             "</blockquote>"
         ),
@@ -1581,6 +1771,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "api_prod_not_found": "Товар не знайдено",
         "api_sell_range": "Від {min_s} до {max_s} зірок",
         "api_sell_bad_wallet": "Невірна TON-адреса (48 символів, EQ/UQ...)",
+        "api_sell_bad_sbp_bank": "Вкажіть назву банку для виплати",
+        "api_sell_bad_sbp_card": "Невірний номер картки (потрібно 13–19 цифр)",
+        "api_sell_bad_sbp_details": "Вкажіть коректний номер телефону для СБП та/або картки",
         "api_no_draft": "Не вказано ID чернетки",
         "buyer_msg_caption": "💬 <b>Повідомлення від GumStars:</b>\n\n{body}",
         "buyer_delivery_caption": "📦 <b>Видача від GumStars</b>",
