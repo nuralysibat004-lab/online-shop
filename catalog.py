@@ -792,7 +792,8 @@ VPN_PLATFORM_GUIDES = {
     "ios": {
         "app": "V2Box",
         "url": "https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690?l=ru",
-        "photos": ["ios_1.png", "ios_2.png", "ios_3.png", "ios_4.png"],
+        "photos_ru": ["ios_ru.jpg"],
+        "photos_en": ["ios_en.jpg"],
         "label": {"ru": "🍎 iOS (V2Box)", "en": "🍎 iOS (V2Box)", "es": "🍎 iOS (V2Box)", "uk": "🍎 iOS (V2Box)"},
         "caption": {
             "ru": (
@@ -828,7 +829,8 @@ VPN_PLATFORM_GUIDES = {
     "android": {
         "app": "Hiddify",
         "url": "https://play.google.com/store/apps/details?id=app.hiddify.com",
-        "photos": ["android_1.png", "android_2.png", "android_3.png", "android_4.png"],
+        "photos_ru": ["android_ru.jpg"],
+        "photos_en": ["android_en.jpg"],
         "label": {"ru": "🤖 Android (Hiddify)", "en": "🤖 Android (Hiddify)", "es": "🤖 Android (Hiddify)", "uk": "🤖 Android (Hiddify)"},
         "caption": {
             "ru": (
@@ -864,7 +866,8 @@ VPN_PLATFORM_GUIDES = {
     "windows": {
         "app": "Hiddify",
         "url": "https://hiddify.com",
-        "photos": ["windows_1.png", "windows_2.png", "windows_3.png", "windows_4.png", "windows_5.png"],
+        "photos_ru": ["windows_ru.jpg"],
+        "photos_en": ["windows_en.jpg"],
         "label": {"ru": "💻 Windows (Hiddify)", "en": "💻 Windows (Hiddify)", "es": "💻 Windows (Hiddify)", "uk": "💻 Windows (Hiddify)"},
         "caption": {
             "ru": (
@@ -910,11 +913,12 @@ def get_vpn_platform_guide(os_key: str, lang: str = "ru") -> dict:
     if k not in VPN_PLATFORM_GUIDES:
         k = "ios"
     raw = VPN_PLATFORM_GUIDES[k]
+    photos = list(raw["photos_ru"] if l == "ru" else raw["photos_en"])
     return {
         "os": k,
         "app": raw["app"],
         "url": raw["url"],
-        "photos": list(raw["photos"]),
+        "photos": photos,
         "label": raw["label"].get(l) or raw["label"]["ru"],
         "caption": raw["caption"].get(l) or raw["caption"]["ru"],
     }

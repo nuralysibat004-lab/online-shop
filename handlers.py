@@ -2635,7 +2635,17 @@ async def vpn_os_guide_callback(callback: CallbackQuery):
             )
         )
 
-    if media:
+    if len(media) == 1:
+        try:
+            await callback.message.bot.send_photo(
+                chat_id=callback.from_user.id,
+                photo=media[0].media,
+                caption=media[0].caption,
+                parse_mode="HTML",
+            )
+        except Exception as e:
+            logger.warning("Failed to send VPN photo guide (%s): %s", os_key, e)
+    elif media:
         try:
             await callback.message.bot.send_media_group(
                 chat_id=callback.from_user.id,

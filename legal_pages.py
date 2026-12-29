@@ -95,7 +95,6 @@ _STYLE = """
 
 def _wrap_page(page_key: str, title: str, body_html: str) -> str:
     tabs = [
-        ("/", "store", "Магазин GumStars"),
         ("/terms", "terms", "Пользовательское соглашение"),
         ("/privacy", "privacy", "Политика конфиденциальности"),
         ("/refund", "refund", "Политика возврата"),
