@@ -44,6 +44,7 @@ from handlers import (
     rt,
 )
 from i18n import normalize_lang, t
+from legal_pages import render_privacy_page, render_refund_page, render_terms_page
 from payments import (
     check_coinso_status,
     check_cryptobot_invoice,
@@ -172,8 +173,31 @@ async def handle_health(_request: web.Request):
 
 async def start_web_server(bot: Bot):
     app = web.Application()
-    app.router.add_get("/", handle_health)
     app.router.add_get("/health", handle_health)
+
+    async def serve_terms(_request: web.Request):
+        return web.Response(
+            text=render_terms_page(),
+            content_type="text/html",
+            charset="utf-8",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
+
+    async def serve_privacy(_request: web.Request):
+        return web.Response(
+            text=render_privacy_page(),
+            content_type="text/html",
+            charset="utf-8",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
+
+    async def serve_refund(_request: web.Request):
+        return web.Response(
+            text=render_refund_page(),
+            content_type="text/html",
+            charset="utf-8",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
 
     async def coinso_webhook(request: web.Request):
         raw_body = await request.read()
@@ -188,7 +212,7 @@ async def start_web_server(bot: Bot):
     async def serve_webapp(_request: web.Request):
         if os.path.exists(WEBAPP_HTML_PATH):
             return web.FileResponse(WEBAPP_HTML_PATH, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
-        return web.Response(text="Mini App not found", status=404)
+        return web.Response(text="Bot is running!")
 
     async def serve_webapp_logo(_request: web.Request):
         if os.path.exists(WEBAPP_LOGO_PATH):
@@ -521,10 +545,14 @@ async def start_web_server(bot: Bot):
         )
         return web.json_response(res, status=200 if res.get("ok") else 400)
 
+    app.router.add_get("/", serve_webapp)
     app.router.add_post("/coinso/webhook", coinso_webhook)
     app.router.add_post("/xrocket/webhook", xrocket_webhook)
     app.router.add_get("/webapp", serve_webapp)
     app.router.add_get("/webapp/logo.jpg", serve_webapp_logo)
+    app.router.add_get("/terms", serve_terms)
+    app.router.add_get("/privacy", serve_privacy)
+    app.router.add_get("/refund", serve_refund)
     app.router.add_get("/api/qr", api_qr_code)
     app.router.add_get("/api/miniapp/captcha", api_miniapp_captcha)
     app.router.add_post("/api/miniapp/verify-draft", api_miniapp_verify_draft)

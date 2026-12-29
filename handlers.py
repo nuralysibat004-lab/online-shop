@@ -270,6 +270,10 @@ DOCS_URL = os.getenv(
     "DOCS_URL",
     "https://telegra.ph/Dokumenty-servisa-i-Politika-konfidencialnosti-GumStars-12-05",
 ).strip()
+_BASE_WEB_URL = (WEBAPP_URL or "").rstrip("/")
+TERMS_URL = os.getenv("TERMS_URL", f"{_BASE_WEB_URL}/terms" if _BASE_WEB_URL else OFERTA_URL).strip()
+PRIVACY_URL = os.getenv("PRIVACY_URL", f"{_BASE_WEB_URL}/privacy" if _BASE_WEB_URL else DOCS_URL).strip()
+REFUND_URL = os.getenv("REFUND_URL", f"{_BASE_WEB_URL}/refund" if _BASE_WEB_URL else OFERTA_URL).strip()
 
 
 def is_admin(user_id: int) -> bool:
@@ -1458,8 +1462,10 @@ def back_keyboard(lang: str = "ru"):
 def get_other_inline_keyboard(lang: str = "ru"):
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text=t(lang, "btn_oferta"), url=OFERTA_URL)],
-            [InlineKeyboardButton(text=t(lang, "btn_docs"), url=DOCS_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_oferta"), url=TERMS_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_privacy"), url=PRIVACY_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_refund"), url=REFUND_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_support_dm"), url="https://t.me/bull9bull")],
             [InlineKeyboardButton(text=t(lang, "btn_contacts"), callback_data="show_contacts_only")],
             [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
@@ -4745,8 +4751,9 @@ async def text_support_and_other(message: Message, state: FSMContext):
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=t(lang, "btn_support_dm"), url="https://t.me/bull9bull")],
-            [InlineKeyboardButton(text=t(lang, "btn_oferta"), url=OFERTA_URL)],
-            [InlineKeyboardButton(text=t(lang, "btn_docs"), url=DOCS_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_oferta"), url=TERMS_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_privacy"), url=PRIVACY_URL)],
+            [InlineKeyboardButton(text=t(lang, "btn_refund"), url=REFUND_URL)],
             [InlineKeyboardButton(text=t(lang, "btn_back_menu"), callback_data="back_to_menu")],
         ]
     )

@@ -118,7 +118,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_lang": "🌐 Язык / Language",
         "btn_my_orders": "📦 Мои заказы",
         "btn_ref_sys": "👥 Реферальная система",
-        "btn_oferta": "📑 Публичная оферта",
+        "btn_oferta": "📄 Пользовательское соглашение",
+        "btn_privacy": "🔒 Политика конфиденциальности",
+        "btn_refund": "↩️ Политика возврата",
         "btn_docs": "📄 Документы сервиса",
         "btn_contacts": "📬 Контакты поддержки",
         "btn_support_dm": "💬 Написать в ЛС (@bull9bull)",
@@ -499,15 +501,20 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "support_text": (
             "<b>🛟 Поддержка и документы GumStars</b>\n\n"
-            "<blockquote>Опишите вашу проблему или номер заказа прямо в этот чат - сообщение попадёт администратору.\n\n"
+            "<blockquote>Опишите вашу проблему или номер заказа прямо в этот чат — сообщение попадёт администратору.\n\n"
             "👤 <b>Telegram:</b> @bull9bull\n"
-            "📧 <b>Почта:</b> <code>gumsupport@gmail.com</code></blockquote>"
+            "📢 <b>Канал:</b> @GumStars\n"
+            "💬 <b>Чат:</b> @GumsChat\n"
+            "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
         "contacts_text": (
-            "<b>⚙️ Документы и контакты GumStars</b>\n\n"
-            "<blockquote>👤 Telegram: @bull9bull\n📧 Почта: <code>gumsupport@gmail.com</code></blockquote>"
+            "<b>⚙️ Контакты и документы GumStars</b>\n\n"
+            "<blockquote>👤 <b>Telegram:</b> @bull9bull\n"
+            "📢 <b>Канал:</b> @GumStars\n"
+            "💬 <b>Чат:</b> @GumsChat\n"
+            "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
-        "docs_title": "📑 <b>Оферта, документы и политика возврата GumStars</b>",
+        "docs_title": "📑 <b>Пользовательское соглашение, конфиденциальность и возврат GumStars</b>",
         "support_sent": "✅ Сообщение отправлено в поддержку!",
 
         "api_open_from_bot": "Откройте витрину через /start в Telegram-боте",
@@ -537,7 +544,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_lang": "🌐 Язык / Language",
         "btn_my_orders": "📦 My Orders",
         "btn_ref_sys": "👥 Referral System",
-        "btn_oferta": "📑 Public Offer",
+        "btn_oferta": "📄 Terms of Service",
+        "btn_privacy": "🔒 Privacy Policy",
+        "btn_refund": "↩️ Refund Policy",
         "btn_docs": "📄 Service Docs",
         "btn_contacts": "📬 Support Contacts",
         "btn_support_dm": "💬 Message Support (@bull9bull)",
@@ -919,13 +928,18 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>🛟 Support & Docs - GumStars</b>\n\n"
             "<blockquote>Describe your issue or order ID right here in chat - your message goes straight to an admin.\n\n"
             "👤 <b>Telegram:</b> @bull9bull\n"
+            "📢 <b>Channel:</b> @GumStars\n"
+            "💬 <b>Chat:</b> @GumsChat\n"
             "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
         "contacts_text": (
-            "<b>⚙️ Docs & Contacts - GumStars</b>\n\n"
-            "<blockquote>👤 Telegram: @bull9bull\n📧 Email: <code>gumsupport@gmail.com</code></blockquote>"
+            "<b>⚙️ Contacts & Docs - GumStars</b>\n\n"
+            "<blockquote>👤 <b>Telegram:</b> @bull9bull\n"
+            "📢 <b>Channel:</b> @GumStars\n"
+            "💬 <b>Chat:</b> @GumsChat\n"
+            "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
-        "docs_title": "📑 <b>Terms, Documents & Refund Policy - GumStars</b>",
+        "docs_title": "📑 <b>Terms of Service, Privacy & Refund Policy - GumStars</b>",
         "support_sent": "✅ Message sent to support!",
 
         "api_open_from_bot": "Open the store via /start in the Telegram bot",
@@ -955,7 +969,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_lang": "🌐 Idioma / Language",
         "btn_my_orders": "📦 Mis pedidos",
         "btn_ref_sys": "👥 Referidos",
-        "btn_oferta": "📑 Oferta pública",
+        "btn_oferta": "📄 Términos de uso",
+        "btn_privacy": "🔒 Política de privacidad",
+        "btn_refund": "↩️ Política de reembolso",
         "btn_docs": "📄 Documentos",
         "btn_contacts": "📬 Contacto de soporte",
         "btn_support_dm": "💬 Escribir al soporte (@bull9bull)",
@@ -1337,13 +1353,18 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>🛟 Soporte y documentos GumStars</b>\n\n"
             "<blockquote>Describe tu problema o número de pedido aquí - tu mensaje llegará al administrador.\n\n"
             "👤 <b>Telegram:</b> @bull9bull\n"
+            "📢 <b>Canal:</b> @GumStars\n"
+            "💬 <b>Chat:</b> @GumsChat\n"
             "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
         "contacts_text": (
-            "<b>⚙️ Documentos y contacto GumStars</b>\n\n"
-            "<blockquote>👤 Telegram: @bull9bull\n📧 Email: <code>gumsupport@gmail.com</code></blockquote>"
+            "<b>⚙️ Contacto y documentos GumStars</b>\n\n"
+            "<blockquote>👤 <b>Telegram:</b> @bull9bull\n"
+            "📢 <b>Canal:</b> @GumStars\n"
+            "💬 <b>Chat:</b> @GumsChat\n"
+            "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
-        "docs_title": "📑 <b>Oferta pública, documentos y reembolsos - GumStars</b>",
+        "docs_title": "📑 <b>Términos, privacidad y reembolsos - GumStars</b>",
         "support_sent": "✅ ¡Mensaje enviado a soporte!",
 
         "api_open_from_bot": "Abre la tienda desde /start en el bot de Telegram",
@@ -1373,7 +1394,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_lang": "🌐 Мова / Language",
         "btn_my_orders": "📦 Мої замовлення",
         "btn_ref_sys": "👥 Реферальна система",
-        "btn_oferta": "📑 Публічна оферта",
+        "btn_oferta": "📄 Угода користувача",
+        "btn_privacy": "🔒 Політика конфіденційності",
+        "btn_refund": "↩️ Політика повернення",
         "btn_docs": "📄 Документи сервісу",
         "btn_contacts": "📬 Контакти підтримки",
         "btn_support_dm": "💬 Написати в ПП (@bull9bull)",
@@ -1755,13 +1778,18 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>🛟 Підтримка та документи GumStars</b>\n\n"
             "<blockquote>Опишіть вашу проблему або номер замовлення прямо в цей чат - повідомлення потрапить адміністратору.\n\n"
             "👤 <b>Telegram:</b> @bull9bull\n"
-            "📧 <b>Пошта:</b> <code>gumsupport@gmail.com</code></blockquote>"
+            "📢 <b>Канал:</b> @GumStars\n"
+            "💬 <b>Чат:</b> @GumsChat\n"
+            "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
         "contacts_text": (
-            "<b>⚙️ Документи та контакти GumStars</b>\n\n"
-            "<blockquote>👤 Telegram: @bull9bull\n📧 Пошта: <code>gumsupport@gmail.com</code></blockquote>"
+            "<b>⚙️ Контакти та документи GumStars</b>\n\n"
+            "<blockquote>👤 <b>Telegram:</b> @bull9bull\n"
+            "📢 <b>Канал:</b> @GumStars\n"
+            "💬 <b>Чат:</b> @GumsChat\n"
+            "📧 <b>Email:</b> <code>gumsupport@gmail.com</code></blockquote>"
         ),
-        "docs_title": "📑 <b>Оферта, документи та політика повернення GumStars</b>",
+        "docs_title": "📑 <b>Угода, конфіденційність та повернення GumStars</b>",
         "support_sent": "✅ Повідомлення надіслано в підтримку!",
 
         "api_open_from_bot": "Відкрийте вітрину через /start у Telegram-боті",

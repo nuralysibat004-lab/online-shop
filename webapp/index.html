@@ -666,6 +666,37 @@
       background: linear-gradient(90deg, var(--pink), var(--gold), var(--teal));
       transition: width 1.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .site-footer {
+      max-width: 540px;
+      margin: 18px auto 0;
+      padding: 14px 16px 26px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.55;
+      text-align: center;
+    }
+    .site-footer-desc {
+      margin-bottom: 8px;
+      color: #c2c6d6;
+      font-weight: 600;
+    }
+    .site-footer-contacts {
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+    .site-footer-contacts a,
+    .site-footer-docs a {
+      color: var(--teal);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .site-footer-docs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 14px;
+    }
   </style>
 </head>
 <body>
@@ -684,6 +715,16 @@
   </div>
 
   <div class="wrap" id="appRoot">Загрузка каталога...</div>
+
+  <footer class="site-footer" id="siteFooter">
+    <div class="site-footer-desc" id="footerDesc"></div>
+    <div class="site-footer-contacts" id="footerContacts"></div>
+    <div class="site-footer-docs">
+      <a href="/terms" target="_blank" id="footerTerms">Пользовательское соглашение</a>
+      <a href="/privacy" target="_blank" id="footerPrivacy">Политика конфиденциальности</a>
+      <a href="/refund" target="_blank" id="footerRefund">Политика возврата</a>
+    </div>
+  </footer>
 
   <div class="modal-bg" id="checkoutModal" onclick="if(event.target===this)closeModal()">
     <div class="modal">
@@ -842,6 +883,11 @@
         chkPaidOk: "✅ Оплачено! Проверьте чат с ботом.",
         chkWaiting: "⏳ Оплата пока не поступила.",
         methodSbp: "🇷🇺 СБП",
+        footerDesc: "GumStars — сервис цифровых товаров: Telegram Stars и Premium, VPN, eSIM, подписки и выкуп звёзд.",
+        footerContactsHtml: "Контакты: <a href=\"https://t.me/GumStars_bot\" target=\"_blank\">@GumStars_bot</a> · Поддержка: <a href=\"https://t.me/bull9bull\" target=\"_blank\">@bull9bull</a> · Канал: <a href=\"https://t.me/GumStars\" target=\"_blank\">@GumStars</a> · Чат: <a href=\"https://t.me/GumsChat\" target=\"_blank\">@GumsChat</a> · Email: <a href=\"mailto:gumsupport@gmail.com\">gumsupport@gmail.com</a>",
+        footerTerms: "Пользовательское соглашение",
+        footerPrivacy: "Политика конфиденциальности",
+        footerRefund: "Политика возврата",
       },
       en: {
         docTitle: "Store",
@@ -958,6 +1004,11 @@
         chkPaidOk: "✅ Paid! Check the bot chat.",
         chkWaiting: "⏳ Payment not received yet.",
         methodSbp: "🇷🇺 SBP",
+        footerDesc: "GumStars — digital storefront for Telegram Stars & Premium, VPN keys, eSIM plans, subscriptions and Stars buyback.",
+        footerContactsHtml: "Contacts: <a href=\"https://t.me/GumStars_bot\" target=\"_blank\">@GumStars_bot</a> · Support: <a href=\"https://t.me/bull9bull\" target=\"_blank\">@bull9bull</a> · Channel: <a href=\"https://t.me/GumStars\" target=\"_blank\">@GumStars</a> · Chat: <a href=\"https://t.me/GumsChat\" target=\"_blank\">@GumsChat</a> · Email: <a href=\"mailto:gumsupport@gmail.com\">gumsupport@gmail.com</a>",
+        footerTerms: "Terms of Service",
+        footerPrivacy: "Privacy Policy",
+        footerRefund: "Refund Policy",
       },
       es: {
         docTitle: "Tienda",
@@ -1074,6 +1125,11 @@
         chkPaidOk: "✅ ¡Pagado! Revisa el chat del bot.",
         chkWaiting: "⏳ Pago aún no recibido.",
         methodSbp: "🇷🇺 SBP",
+        footerDesc: "GumStars — tienda digital de Telegram Stars y Premium, VPN, eSIM, suscripciones y compra de estrellas.",
+        footerContactsHtml: "Contacto: <a href=\"https://t.me/GumStars_bot\" target=\"_blank\">@GumStars_bot</a> · Soporte: <a href=\"https://t.me/bull9bull\" target=\"_blank\">@bull9bull</a> · Canal: <a href=\"https://t.me/GumStars\" target=\"_blank\">@GumStars</a> · Chat: <a href=\"https://t.me/GumsChat\" target=\"_blank\">@GumsChat</a> · Email: <a href=\"mailto:gumsupport@gmail.com\">gumsupport@gmail.com</a>",
+        footerTerms: "Términos de uso",
+        footerPrivacy: "Política de privacidad",
+        footerRefund: "Política de reembolso",
       },
       uk: {
         docTitle: "Вітрина",
@@ -1190,6 +1246,11 @@
         chkPaidOk: "✅ Сплачено! Перевірте чат із ботом.",
         chkWaiting: "⏳ Оплата ще не надійшла.",
         methodSbp: "🇷🇺 СБП",
+        footerDesc: "GumStars — сервіс цифрових товарів: Telegram Stars та Premium, VPN, eSIM, підписки й викуп зірок.",
+        footerContactsHtml: "Контакти: <a href=\"https://t.me/GumStars_bot\" target=\"_blank\">@GumStars_bot</a> · Підтримка: <a href=\"https://t.me/bull9bull\" target=\"_blank\">@bull9bull</a> · Канал: <a href=\"https://t.me/GumStars\" target=\"_blank\">@GumStars</a> · Чат: <a href=\"https://t.me/GumsChat\" target=\"_blank\">@GumsChat</a> · Email: <a href=\"mailto:gumsupport@gmail.com\">gumsupport@gmail.com</a>",
+        footerTerms: "Угода користувача",
+        footerPrivacy: "Політика конфіденційності",
+        footerRefund: "Політика повернення",
       },
     };
 
@@ -1214,6 +1275,12 @@
       setTxt("tabBtnSell", tr("tabSell"));
       setTxt("modalTitle", tr("modalDefaultTitle"));
       setTxt("modalCloseBtn", tr("btnClose"));
+      setTxt("footerDesc", tr("footerDesc"));
+      setTxt("footerTerms", tr("footerTerms"));
+      setTxt("footerPrivacy", tr("footerPrivacy"));
+      setTxt("footerRefund", tr("footerRefund"));
+      const fc = document.getElementById("footerContacts");
+      if (fc) fc.innerHTML = tr("footerContactsHtml");
       const rootEl = document.getElementById("appRoot");
       if (rootEl && !catalog && appMode !== "verify") {
         rootEl.textContent = tr("loadingCatalog");
@@ -1247,6 +1314,8 @@
     if (appMode === "verify") {
       const tb = document.querySelector(".topbar");
       if (tb) tb.classList.add("hidden");
+      const ft = document.getElementById("siteFooter");
+      if (ft) ft.classList.add("hidden");
     }
 
     if (tgUser) {
