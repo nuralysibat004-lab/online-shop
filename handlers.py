@@ -3921,7 +3921,8 @@ async def process_successful_gateway_payment(
             elif ptype == "subscription":
                 svc = pinfo.get("service", "")
                 tpl_hint = "yt" if svc == "youtube" else ("sp" if svc == "spotify" else "nf")
-                eta_line = t(buyer_lang, "paid_yt_eta" if svc == "youtube" else "paid_sub_eta")
+                eta_key = "paid_yt_eta" if svc == "youtube" else ("paid_sp_eta" if svc == "spotify" else "paid_sub_eta")
+                eta_line = t(buyer_lang, eta_key)
             else:
                 eta_line = t(buyer_lang, "paid_other_eta")
             user_msg = t(

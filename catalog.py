@@ -146,17 +146,18 @@ PRICES = {
     },
     "prod_sub_sp_1": {
         "amount": 439, "crypto_rub": 439, "usdt": 4.85,
-        "title": "Spotify Premium · 1 месяц (Индивидуальная)", "type": "subscription",
+        "title": "Spotify Premium · 1 месяц (На ваш аккаунт)", "type": "subscription",
         "service": "spotify",
-        "eta_label": "5–20 мин (06:00–21:00 МСК)",
-        "input_prompt": "Введите почту и пароль от Spotify",
-        "note": "5–20 мин в рабочее время (06:00–21:00 МСК). Ночные заказы выполняются утром.",
-        "card_summary": "Музыка без рекламы + офлайн · Личный аккаунт",
+        "eta_label": "обычно ~1 ч, макс. до 6 ч (08:00–22:00 МСК)",
+        "input_prompt": "Введите логин (или email) и пароль от вашего аккаунта Spotify",
+        "note": "Ручная активация на ваш аккаунт: обычно до 1 часа, максимум до 6 часов (08:00–22:00 МСК). Ночные заказы выполняются утром.",
+        "card_summary": "На ваш аккаунт · Гарантия 30 дней · Обычно ~1 ч (до 6 ч)",
         "card_guide": [
-            "🎧 Музыка без рекламы, офлайн-загрузка, подкасты и звук до 320 кбит/с на 30 дней.",
-            "⏰ График выдачи: 5–20 мин (06:00–21:00 МСК). Ночные заказы обрабатываются утром.",
-            "🔐 Подключение напрямую на ваш личный аккаунт Spotify (понадобятся почта и пароль).",
-            "⚡ Подписка видна в профиле сразу после активации; при входе из РФ может понадобиться VPN.",
+            "🎧 Официальная подписка Spotify Premium на 30 дней на ваш личный аккаунт (музыка без рекламы, офлайн, подкасты, 320 кбит/с).",
+            "🌍 Работает в любой стране и регионе (при входе из РФ может понадобиться VPN).",
+            "⏰ График выдачи: обычно ~1 час, максимум до 6 часов (08:00–22:00 МСК). Ночные заказы обрабатываются утром.",
+            "🔐 Понадобятся логин (или email) и пароль от Spotify; на аккаунте не должно быть активной подписки Premium.",
+            "🛡 Полная гарантия на весь период (30 дней): при сбое или отмене напишите в @bull9bull для замены или возврата.",
         ],
     },
     "prod_sub_nf_1": {
@@ -257,9 +258,9 @@ DELIVERY_TEMPLATES = {
     "sp": {
         "btn": "🎧 Шаблон Spotify (активировано)",
         "text": (
-            "🎧 <b>Spotify Premium (1 месяц) активирован!</b>\n\n"
-            "<blockquote>Подписка подключена на 30 дней. Перезапустите приложение Spotify, чтобы обновился статус аккаунта.</blockquote>\n\n"
-            "<i>Если подписка не отобразилась сразу - напишите в поддержку @bull9bull.</i>"
+            "🎧 <b>Spotify Premium (1 месяц) активирован на ваш аккаунт!</b>\n\n"
+            "<blockquote>Подписка подключена на 30 дней (полная гарантия на весь период). Перезапустите приложение Spotify, чтобы статус обновился.</blockquote>\n\n"
+            "<i>При входе из РФ может понадобиться VPN. Если возникнут вопросы — напишите в @bull9bull.</i>"
         ),
     },
     "nf": {
@@ -465,9 +466,9 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>⚠️ If the link expires or you see a region issue, message @bull9bull for a reissue.</i>"
         ),
         "sp": (
-            "🎧 <b>Spotify Premium (1 month) activated!</b>\n\n"
-            "<blockquote>Subscription is active for 30 days. Restart the Spotify app to refresh your account status.</blockquote>\n\n"
-            "<i>If it doesn't show right away, contact @bull9bull.</i>"
+            "🎧 <b>Spotify Premium (1 month) activated on your account!</b>\n\n"
+            "<blockquote>Subscription is active for 30 days (full warranty for the whole period). Restart the Spotify app to refresh your status.</blockquote>\n\n"
+            "<i>If you need help or a replacement, contact @bull9bull.</i>"
         ),
         "nf": (
             "🍿 <b>Netflix Premium 4K (1 month) is ready!</b>\n\n"
@@ -500,9 +501,9 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>⚠️ Si caduca el enlace o hay error de región, escribe a @bull9bull para reemitirlo.</i>"
         ),
         "sp": (
-            "🎧 <b>¡Spotify Premium (1 mes) activado!</b>\n\n"
-            "<blockquote>Suscripción activa por 30 días. Reinicia la app de Spotify para actualizar tu cuenta.</blockquote>\n\n"
-            "<i>¿Dudas? Escribe a @bull9bull.</i>"
+            "🎧 <b>¡Spotify Premium (1 mes) activado en tu cuenta!</b>\n\n"
+            "<blockquote>Suscripción activa por 30 días (garantía total durante todo el período). Reinicia la app de Spotify para ver el estado.</blockquote>\n\n"
+            "<i>¿Dudas o soporte? Escribe a @bull9bull.</i>"
         ),
         "nf": (
             "🍿 <b>¡Netflix Premium 4K (1 mes) listo!</b>\n\n"
@@ -535,9 +536,9 @@ DELIVERY_TEMPLATES_L10N = {
             "<i>⚠️ Якщо посилання спливло або виникла помилка регіону - напишіть @bull9bull для перевипуску.</i>"
         ),
         "sp": (
-            "🎧 <b>Spotify Premium (1 місяць) активовано!</b>\n\n"
-            "<blockquote>Підписку підключено на 30 днів. Перезапустіть додаток Spotify, щоб оновився статус акаунту.</blockquote>\n\n"
-            "<i>Якщо не відобразилась одразу - напишіть @bull9bull.</i>"
+            "🎧 <b>Spotify Premium (1 місяць) активовано на ваш акаунт!</b>\n\n"
+            "<blockquote>Підписку підключено на 30 днів (повна гарантія на весь період). Перезапустіть додаток Spotify, щоб оновився статус.</blockquote>\n\n"
+            "<i>Якщо виникнуть питання — напишіть @bull9bull.</i>"
         ),
         "nf": (
             "🍿 <b>Netflix Premium 4K (1 місяць) готовий до видачі!</b>\n\n"
@@ -586,16 +587,17 @@ PRODUCT_L10N = {
             ],
         },
         "prod_sub_sp_1": {
-            "title": "Spotify Premium · 1 month (Individual)",
-            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
-            "input_prompt": "Enter your Spotify email and password",
-            "note": "5–20 min (06:00–21:00 MSK). Night orders are fulfilled next morning.",
-            "card_summary": "Ad-free music + offline · Personal account",
+            "title": "Spotify Premium · 1 month (On your account)",
+            "eta_label": "usually ~1h, max 6h (08:00–22:00 MSK / UTC+3)",
+            "input_prompt": "Enter your Spotify username (or email) and password",
+            "note": "Manual activation on your account: usually within 1 hour, max up to 6 hours (08:00–22:00 MSK). Night orders fulfilled next morning.",
+            "card_summary": "On your account · 30-day warranty · Usually ~1h (up to 6h)",
             "card_guide": [
-                "🎧 Ad-free music, offline downloads, podcasts, 320 kbps audio for 30 days.",
-                "⏰ Delivery hours: 5–20 min (06:00–21:00 MSK / UTC+3). Night orders are processed next morning.",
-                "🔐 Activated directly on your personal Spotify account (email & password required).",
-                "⚡ Shows up immediately after activation; VPN may be needed in restricted regions.",
+                "🎧 Official Spotify Premium for 30 days on your personal account (ad-free, offline, podcasts, 320 kbps).",
+                "🌍 Works in any country/region (VPN may be needed in restricted regions).",
+                "⏰ Delivery schedule: usually ~1 hour, max up to 6 hours (08:00–22:00 MSK / UTC+3). Night orders are processed next morning.",
+                "🔐 Enter your Spotify username (or email) and password; your account must have no active Premium plan.",
+                "🛡 Full warranty for the entire paid period (30 days): contact @bull9bull for replacement or refund if needed.",
             ],
         },
         "prod_sub_nf_1": {
@@ -650,16 +652,17 @@ PRODUCT_L10N = {
             ],
         },
         "prod_sub_sp_1": {
-            "title": "Spotify Premium · 1 mes (Individual)",
-            "eta_label": "5–20 min (06:00–21:00 MSK / UTC+3)",
-            "input_prompt": "Escribe tu correo y contraseña de Spotify",
-            "note": "5–20 min (06:00–21:00 MSK). Pedidos nocturnos se atienden por la mañana.",
-            "card_summary": "Música sin anuncios + offline · Cuenta personal",
+            "title": "Spotify Premium · 1 mes (En tu cuenta)",
+            "eta_label": "normalmente ~1h, máx. 6h (08:00–22:00 MSK / UTC+3)",
+            "input_prompt": "Escribe tu usuario (o correo) y contraseña de Spotify",
+            "note": "Activación manual en tu cuenta: normalmente en 1 hora, máx. 6 horas (08:00–22:00 MSK). Los pedidos nocturnos se entregan por la mañana.",
+            "card_summary": "En tu cuenta · Garantía 30 días · Normalmente ~1h (máx. 6h)",
             "card_guide": [
-                "🎧 Música sin anuncios, modo offline, podcasts y audio 320 kbps durante 30 días.",
-                "⏰ Horario: 5–20 min (06:00–21:00 MSK / UTC+3). Pedidos nocturnos se atienden por la mañana.",
-                "🔐 Activación directa en tu cuenta personal de Spotify.",
-                "⚡ Visible inmediatamente tras la activación.",
+                "🎧 Spotify Premium oficial por 30 días en tu cuenta personal (sin anuncios, offline, podcasts, 320 kbps).",
+                "🌍 Funciona en cualquier país y región (puede requerir VPN en regiones restringidas).",
+                "⏰ Horario de entrega: normalmente ~1 hora, máx. 6 horas (08:00–22:00 MSK / UTC+3). Los pedidos nocturnos se atienden por la mañana.",
+                "🔐 Necesitamos tu usuario (o correo) y contraseña de Spotify; la cuenta no debe tener Premium activo.",
+                "🛡 Garantía completa durante todo el período (30 días): escribe a @bull9bull para reemplazo o reembolso si falla.",
             ],
         },
         "prod_sub_nf_1": {
@@ -714,16 +717,17 @@ PRODUCT_L10N = {
             ],
         },
         "prod_sub_sp_1": {
-            "title": "Spotify Premium · 1 місяць (Індивідуальна)",
-            "eta_label": "5–20 хв (06:00–21:00 МСК)",
-            "input_prompt": "Введіть пошту та пароль від Spotify",
-            "note": "5–20 хв у робочий час (06:00–21:00 МСК). Нічні замовлення виконуються вранці.",
-            "card_summary": "Музика без реклами + офлайн · Особистий акаунт",
+            "title": "Spotify Premium · 1 місяць (На ваш акаунт)",
+            "eta_label": "зазвичай ~1 год, макс. 6 год (08:00–22:00 МСК)",
+            "input_prompt": "Введіть логін (або email) та пароль від вашого акаунту Spotify",
+            "note": "Ручна активація на ваш акаунт: зазвичай протягом 1 години, максимум до 6 годин (08:00–22:00 МСК). Нічні замовлення вранці.",
+            "card_summary": "На ваш акаунт · Гарантія 30 днів · Зазвичай ~1 год (до 6 год)",
             "card_guide": [
-                "🎧 Музика без реклами, офлайн-завантаження, подкасти та звук 320 кбіт/с на 30 днів.",
-                "⏰ Графік видачі: 5–20 хв (06:00–21:00 МСК). Нічні замовлення оформлюються вранці.",
-                "🔐 Підключення напряму на ваш особистий акаунт Spotify (пошта та пароль).",
-                "⚡ Підписка з'являється одразу після активації.",
+                "🎧 Офіційна підписка Spotify Premium на 30 днів на ваш особистий акаунт (без реклами, офлайн, подкасти, 320 кбіт/с).",
+                "🌍 Працює в будь-якій країні та регіоні (при вході з РФ може знадобитися VPN).",
+                "⏰ Графік видачі: зазвичай ~1 година, максимум до 6 годин (08:00–22:00 МСК). Нічні замовлення виконуються вранці.",
+                "🔐 Потрібні логін (або email) та пароль від Spotify; на акаунті не повинно бути активної підписки Premium.",
+                "🛡 Повна гарантія на весь оплачений період (30 днів): за потреби напишіть @bull9bull для заміни або повернення.",
             ],
         },
         "prod_sub_nf_1": {

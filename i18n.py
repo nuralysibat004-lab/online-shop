@@ -226,8 +226,10 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "subs_section_text": (
             "<b>🎬 Подписки (1 месяц)</b>\n\n"
-            "<blockquote>⏳ Полуавтомат: 5–20 мин в рабочее время (06:00–21:00 МСК). Ночные заказы выполняются утром.\n"
-            "📖 Подробные условия и инструкция - в карточке каждого сервиса.</blockquote>\n\n"
+            "<blockquote>⏳ <b>Полуавтомат:</b>\n"
+            "• YouTube и Netflix — 5–20 мин (06:00–21:00 МСК)\n"
+            "• Spotify — обычно ~1 ч, макс. до 6 ч (08:00–22:00 МСК)\n"
+            "🌅 Ночные заказы выполняются утром. Подробные условия — в карточке каждого сервиса.</blockquote>\n\n"
             "Выберите сервис 👇"
         ),
         "sub_yt_btn": "▶️ YouTube",
@@ -354,6 +356,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "paid_esim_eta": "⏳ Администратор отправит вам QR-код eSIM за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы выполняются утром. Сканируйте QR по Wi-Fi.",
         "paid_yt_eta": "⏳ Ссылку активации отправим за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы оформляются утром (ссылка действует 2 часа после выдачи).",
+        "paid_sp_eta": "⏳ Активируем Spotify на ваш аккаунт обычно за 1 час, максимум до 6 часов (08:00–22:00 МСК).\n🌅 Ночные заказы выполняются утром.",
         "paid_sub_eta": "⏳ Активируем подписку за 5–20 мин (06:00–21:00 МСК).\n🌅 Ночные заказы выполняются утром.",
         "paid_other_eta": "⏳ Обработаем заказ за 5–20 мин (06:00–21:00 МСК). Ночные заказы выполняются утром.",
         "paid_generic_accepted": "<b>✅ Оплата получена! Заказ <code>#{order_id}</code> принят!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n{eta}</blockquote>",
@@ -652,8 +655,10 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "subs_section_text": (
             "<b>🎬 Subscriptions (1 month)</b>\n\n"
-            "<blockquote>⏳ Semi-auto: 5–20 min (06:00–21:00 MSK / UTC+3). Night orders are fulfilled next morning.\n"
-            "📖 Full terms, schedule, and setup guide inside each service card.</blockquote>\n\n"
+            "<blockquote>⏳ <b>Semi-auto:</b>\n"
+            "• YouTube & Netflix — 5–20 min (06:00–21:00 MSK / UTC+3)\n"
+            "• Spotify — usually ~1h, max 6h (08:00–22:00 MSK / UTC+3)\n"
+            "🌅 Night orders are fulfilled next morning. Full terms are inside each service card.</blockquote>\n\n"
             "Select a service 👇"
         ),
         "sub_yt_btn": "▶️ YouTube",
@@ -780,6 +785,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "paid_esim_eta": "⏳ Admin will send your eSIM QR code within 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning. Scan QR on Wi-Fi.",
         "paid_yt_eta": "⏳ Activation link will be sent in 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning (link stays valid for 2 hours).",
+        "paid_sp_eta": "⏳ Admin will activate Spotify on your account usually within 1 hour, max up to 6 hours (08:00–22:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning.",
         "paid_sub_eta": "⏳ Admin will activate your subscription in 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Night orders are fulfilled next morning.",
         "paid_other_eta": "⏳ Admin will process your order within 5–20 min (06:00–21:00 MSK). Night orders are processed next morning.",
         "paid_generic_accepted": "<b>✅ Payment received! Order <code>#{order_id}</code> accepted!</b>\n\n<blockquote>📦 <b>Product:</b> {title}\n{eta}</blockquote>",
@@ -1077,8 +1083,10 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "subs_section_text": (
             "<b>🎬 Suscripciones (1 mes)</b>\n\n"
-            "<blockquote>⏳ Semiautomático: 5–20 min (06:00–21:00 MSK / UTC+3). Los pedidos nocturnos se atienden por la mañana.\n"
-            "📖 Términos y guía de activación dentro de cada servicio.</blockquote>\n\n"
+            "<blockquote>⏳ <b>Semiautomático:</b>\n"
+            "• YouTube y Netflix — 5–20 min (06:00–21:00 MSK / UTC+3)\n"
+            "• Spotify — normalmente ~1h, máx. 6h (08:00–22:00 MSK / UTC+3)\n"
+            "🌅 Los pedidos nocturnos se atienden por la mañana. Términos completos en cada servicio.</blockquote>\n\n"
             "Elige servicio 👇"
         ),
         "sub_yt_btn": "▶️ YouTube",
@@ -1205,6 +1213,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "paid_esim_eta": "⏳ Un admin enviará tu código QR eSIM en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana. Escanea con Wi-Fi.",
         "paid_yt_eta": "⏳ El enlace de activación se envía en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana (enlace válido 2 horas).",
+        "paid_sp_eta": "⏳ El admin activará Spotify en tu cuenta normalmente en 1 hora, máx. 6 horas (08:00–22:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana.",
         "paid_sub_eta": "⏳ El admin activará tu suscripción en 5–20 min (06:00–21:00 MSK / UTC+3).\n🌅 Pedidos nocturnos se atienden por la mañana.",
         "paid_other_eta": "⏳ Un admin procesará tu pedido en 5–20 min (06:00–21:00 MSK). Pedidos nocturnos por la mañana.",
         "paid_generic_accepted": "<b>✅ ¡Pago recibido! ¡Pedido <code>#{order_id}</code> aceptado!</b>\n\n<blockquote>📦 <b>Producto:</b> {title}\n{eta}</blockquote>",
@@ -1502,8 +1511,10 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "subs_section_text": (
             "<b>🎬 Підписки (1 місяць)</b>\n\n"
-            "<blockquote>⏳ Напівавтомат: 5–20 хв у робочий час (06:00–21:00 МСК). Нічні замовлення виконуються вранці.\n"
-            "📖 Детальні умови та інструкція - у картці кожного сервісу.</blockquote>\n\n"
+            "<blockquote>⏳ <b>Напівавтомат:</b>\n"
+            "• YouTube і Netflix — 5–20 хв (06:00–21:00 МСК)\n"
+            "• Spotify — зазвичай ~1 год, макс. 6 год (08:00–22:00 МСК)\n"
+            "🌅 Нічні замовлення виконуються вранці. Детальні умови — у картці кожного сервісу.</blockquote>\n\n"
             "Оберіть сервіс 👇"
         ),
         "sub_yt_btn": "▶️ YouTube",
@@ -1630,6 +1641,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "paid_esim_eta": "⏳ Адміністратор надішле вам QR-код eSIM за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення виконуються вранці. Скануйте QR по Wi-Fi.",
         "paid_yt_eta": "⏳ Посилання активації надішлемо за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення оформлюються вранці (посилання діє 2 години після видачі).",
+        "paid_sp_eta": "⏳ Активуємо Spotify на ваш акаунт зазвичай за 1 годину, максимум до 6 годин (08:00–22:00 МСК).\n🌅 Нічні замовлення виконуються вранці.",
         "paid_sub_eta": "⏳ Адміністратор активує підписку за 5–20 хв (06:00–21:00 МСК).\n🌅 Нічні замовлення виконуються вранці.",
         "paid_other_eta": "⏳ Адміністратор обробить ваше замовлення за 5–20 хв (06:00–21:00 МСК). Нічні замовлення виконуються вранці.",
         "paid_generic_accepted": "<b>✅ Оплату отримано! Замовлення <code>#{order_id}</code> прийнято!</b>\n\n<blockquote>📦 <b>Товар:</b> {title}\n{eta}</blockquote>",
